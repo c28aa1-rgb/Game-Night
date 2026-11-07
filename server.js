@@ -27,6 +27,9 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const HUB_DIR = path.join(__dirname, 'hub');
 const hubTemplate = fs.readFileSync(path.join(HUB_DIR, 'template.html'), 'utf8');
+// Optional canonical domain; otherwise use the request's host and proxy-aware
+// protocol so previews work on both local development and deployed domains.
+const siteOrigin = process.env.SITE_URL ? new URL(process.env.SITE_URL).origin : null;
 
 /** Escape anything from the registry before it lands in the hub's markup. */
 function esc(value) {
@@ -65,10 +68,12 @@ function renderCards() {
 
 app.get('/', (req, res) => {
   const count = `${games.length} game${games.length === 1 ? '' : 's'}`;
+  const origin = siteOrigin || new URL(`${req.protocol}://${req.get('host')}`).origin;
   res.type('html').send(
     hubTemplate
       .replace('<!--TILES-->', renderCards())
       .replace('<!--COUNT-->', count)
+      .replaceAll('<!--SITE_ORIGIN-->', esc(origin))
   );
 });
 

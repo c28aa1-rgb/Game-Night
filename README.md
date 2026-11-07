@@ -68,6 +68,23 @@ node scripts/build-art.js draft="C:/path/to/source.png"
 Output lands in `hub/public/art/<id>.webp`, which is what the registry's `art`
 field points at. Sources are not kept in the repo.
 
+## Link previews
+
+The homepage includes server-rendered Open Graph and large-image card metadata.
+Its primary share image is `hub/public/art/game-night-share-square-v2.jpg`
+(1200 × 1200 JPEG), composed for iPhone Messages with centered artwork and
+no embedded text. The title is supplied separately by the metadata. The wide
+`game-night-share-v1.jpg` (1200 × 630) remains assigned to Twitter cards.
+Both images are served under `/hub/art/`; a 180 × 180 PNG Apple touch icon
+provides a fallback. No client JavaScript is needed
+for a link-preview crawler to read the tags or fetch the image.
+
+URLs use the incoming domain and proxy-aware protocol by default. Optionally
+set `SITE_URL=https://your-domain.example` to pin the canonical domain. The
+generated image prompt is recorded in `design/game-night-share.md`. Use a new
+image filename and update the template when replacing the artwork; services
+may cache previews for links they have already seen.
+
 ## Adding another game
 
 **Static game** — drop the bundle in `games/<id>/static/` and add an entry to
