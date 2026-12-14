@@ -1,9 +1,9 @@
 ﻿/* ==========================================================================
-   MAFIA â€” the phone
+   MAFIA — the phone
 
    The private half of the game. Everything secret happens here: your role,
    your teammates, your scan, your vote. Nothing on this screen is ever loud
-   enough to be read over somebody's shoulder from across a sofa â€” no full-
+   enough to be read over somebody's shoulder from across a sofa — no full-
    bleed red for mafia, no colour anyone could learn to spot. The role
    lives behind a chip you have to open.
    ========================================================================== */
@@ -91,7 +91,7 @@ body.phone {
 .bar__clock { color: var(--amber); font-size: 1.15rem; }
 .bar__clock.is-urgent { color: var(--klaxon); }
 
-/* Host controls. Small on purpose â€” they are not part of playing. */
+/* Host controls. Small on purpose — they are not part of playing. */
 .minibtn {
   padding: 0.4rem 0.7rem;
   border: 1px solid var(--line-solid);
@@ -172,7 +172,7 @@ body.phone {
 .swatch:disabled { opacity: 0.26; cursor: not-allowed; filter: grayscale(0.82); }
 .swatch:disabled i { box-shadow: 0 0 0 1px rgba(255,255,255,.16) inset; }
 
-/* The name of whoever holds it â€” colour is never the only signal. */
+/* The name of whoever holds it — colour is never the only signal. */
 .swatch::after {
   content: attr(data-label);
   position: absolute;

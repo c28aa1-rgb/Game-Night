@@ -1,12 +1,12 @@
 ﻿/**
- * MAFIA â€” the phone.
+ * MAFIA — the phone.
  *
  * Everything private in this game happens on this screen: your role, your
  * teammates, your scan result, your vote. Two rules shape it.
  *
- *   Â· It renders what the server told *this* socket. The phone never receives
+ *   · It renders what the server told *this* socket. The phone never receives
  *     another living player's role, so it cannot leak one.
- *   Â· It stays quiet. No sound, no full-bleed mafia red â€” a phone held at
+ *   · It stays quiet. No sound, no full-bleed mafia red — a phone held at
  *     arm's length on a sofa should not tell the room anything. The role sits
  *     behind a chip you deliberately open.
  */
@@ -22,7 +22,7 @@ let pub = null;
 let priv = null;
 /**
  * The deal card. It opens itself once, when the roles land, and then gets out
- * of the way at the next phase â€” a player who never taps "Understood" must
+ * of the way at the next phase — a player who never taps "Understood" must
  * still be shown their night action and their vote. Opening it from the suit
  * chip pins it, because then it was asked for.
  */
@@ -64,7 +64,7 @@ const saveIdentity = (next) => localStorage.setItem(STORE, JSON.stringify(next))
 /**
  * The name you go by, shared with every other game on the site.
  *
- * Deliberately not namespaced under `mafia.` â€” typing your name again is the
+ * Deliberately not namespaced under `mafia.` — typing your name again is the
  * dullest thing about arriving at a game, and there is no reason it should
  * have to happen once per game. Hitster and Hues & Cues read and write this
  * same key.
@@ -81,8 +81,8 @@ const rememberName = (name) => { try { localStorage.setItem(SHARED_NAME, name); 
   } else if (saved?.code) {
     el('code-input').value = saved.code;
   }
-  // This room's own name first â€” it is the one the server will match on a
-  // reconnect â€” then whatever was used last anywhere on the site.
+  // This room's own name first — it is the one the server will match on a
+  // reconnect — then whatever was used last anywhere on the site.
   el('name-input').value = saved?.name || localStorage.getItem(SHARED_NAME) || '';
 })();
 
@@ -90,14 +90,14 @@ const rememberName = (name) => { try { localStorage.setItem(SHARED_NAME, name); 
  * Reconnect by name is the server's job; this just asks. Read storage fresh on
  * every connect so a phone that locked, died or reloaded mid-game gets its
  * role, its alive-or-dead status and its half-finished action back with the
- * next state â€” no re-entering anything.
+ * next state — no re-entering anything.
  */
 socket.on('connect', () => {
   const saved = readIdentity();
   if (!saved?.playerId) return;
   socket.emit('rejoin', saved, (res) => {
     if (res?.error) {
-      // The room is gone or this is a different game â€” fall back to joining by
+      // The room is gone or this is a different game — fall back to joining by
       // name, which is also how a phone recovers after a server restart.
       socket.emit('join_game', { name: saved.name, code: saved.code }, (retry) => {
         if (retry?.error) {
@@ -277,7 +277,7 @@ socket.on('private_state', (next) => {
   render();
 });
 
-socket.on('disconnect', () => toast('Lost the table. Reconnectingâ€¦'));
+socket.on('disconnect', () => toast('Lost the table. Reconnecting…'));
 
 /** The TV closed the room. Everybody is back at the join screen. */
 socket.on('room_closed', ({ code }) => {
@@ -367,8 +367,15 @@ function renderLobby() {
   const host = pub.hostName || 'the host';
   el('lobby-note').textContent = short > 0
     ? `${short} more player${short === 1 ? '' : 's'} needed before the game can start.`
-    : iAmHost() ? 'The table is full. Set the roles and begin.' : `Ready when ${host} begins.`;
+    : iAmHost() ? 'Choose your house rules or play with the defaults.' : `Ready when ${host} begins.`;
 
+  el('guests-label').textContent = `Other players (${pub.players.length - 1})`;
+  const guests = el('lobby-town').parentElement;
+  guests.hidden = pub.players.length === 1;
+  if (guests.dataset.host !== pub.hostId) {
+    guests.dataset.host = pub.hostId;
+    guests.open = !iAmHost();
+  }
   el('lobby-town').innerHTML = pub.players
     .filter((player) => player.id !== mine.id)
     .map((player) => townRow(player, player.id === pub.hostId ? 'Host' : player.colour.name))
@@ -387,11 +394,12 @@ function renderHostPanel() {
   for (const button of panel.querySelectorAll('.toggle')) {
     const on = !!config[button.dataset.key];
     button.classList.toggle('is-on', on);
+    button.setAttribute('aria-pressed', String(on));
     button.querySelector('.toggle__state').textContent = on ? 'On' : 'Off';
   }
 
   // The Godfather takes a Mafia slot, and below seven players there is only one
-  // â€” turning the only Mafia into a Godfather would mean no scan could ever
+  // — turning the only Mafia into a Godfather would mean no scan could ever
   // come back positive.
   const godfatherUseless = pub.players.length < 7;
   const godfather = panel.querySelector('.toggle[data-key="godfather"]');
@@ -425,7 +433,7 @@ function townRow(player, meta, extraClass = '') {
 function renderRole() {
   const hostile = priv.team === 'mafia';
   const mine = me();
-  el('role-eyebrow').textContent = hostile ? 'Assignment â€” keep it shut' : 'Assignment';
+  el('role-eyebrow').textContent = hostile ? 'Private role · Mafia' : 'Private role · Town';
 
   if (mine) el('role-figure').innerHTML = A.svg({ hex: mine.colour.hex, size: 92, idle: true });
   el('role-win').textContent = hostile
@@ -455,7 +463,7 @@ function renderRole() {
       <div class="scan">
         ${A.svg({ hex: scan.colour.hex, size: 26 })}
         <span>${A.escapeHtml(scan.name)}</span>
-        <span class="scan__reading is-${scan.reading}">${scan.reading === 'mafia' ? 'Mafia' : 'Human'}</span>
+        <span class="scan__reading is-${scan.reading}">${scan.reading === 'mafia' ? 'Mafia' : 'Innocent'}</span>
       </div>`).join('');
   }
 }
@@ -481,7 +489,7 @@ function renderPlay() {
   const alive = !!mine?.alive;
 
   // The parting shot belongs to somebody who has just been ejected, so it has
-  // to be checked before the "you are gone" screen â€” otherwise the one player
+  // to be checked before the "you are gone" screen — otherwise the one player
   // the game is waiting on is the one player who cannot answer.
   if (phase === 'revenge' && pub.revengeBy?.id === priv.playerId) return revengeAct();
 
@@ -522,8 +530,8 @@ function deadNote() {
   if (!mine) return '';
   const how = mine.deathBy === 'hit' ? 'Taken in the night.'
     : mine.deathBy === 'revenge' ? 'Taken along by Vigilante.'
-      : 'Ejected by vote.';
-  return `${how} You keep your phone, you lose your voice. No talking, no voting â€” just watching.`;
+      : 'Voted out.';
+  return `${how} You keep your phone, you lose your voice. No talking, no voting — just watching.`;
 }
 
 function morningTitle() {
@@ -534,7 +542,7 @@ function morningTitle() {
 
 function eliminationTitle() {
   const beat = pub.beat || {};
-  if (beat.kind === 'vote_out') return `${beat.victim.name} was ejected`;
+  if (beat.kind === 'vote_out') return `${beat.victim.name} was voted out`;
   if (beat.kind === 'revenge_kill') return `${beat.victim.name} went too`;
   if (beat.kind === 'revenge_none') return 'No one was named';
   return 'No majority';
@@ -627,8 +635,8 @@ function mafiaAct() {
 function detectiveAct() {
   actScreen({
     eyebrow: 'Night action',
-    title: 'Scan one townmate',
-    note: 'The array reports Human or Mafia. One scan a night.',
+    title: 'Investigate a player',
+    note: 'Check one player each night. The Godfather appears innocent.',
   });
 
   picker(el('act-picker'), {
@@ -643,7 +651,7 @@ function detectiveAct() {
     const result = el('act-result');
     result.hidden = false;
     result.className = `act__result is-${latest.reading}`;
-    result.textContent = `${latest.name} reads ${latest.reading === 'mafia' ? 'Mafia' : 'Human'}`;
+    result.textContent = `${latest.name} reads ${latest.reading === 'mafia' ? 'Mafia' : 'Innocent'}`;
   }
 }
 
@@ -651,9 +659,9 @@ function doctorAct() {
   const blocked = priv.blockedProtectId;
   actScreen({
     eyebrow: 'Night action',
-    title: 'Seal a door',
+    title: 'Protect a player',
     note: blocked
-      ? 'Blocks tonight\'s hit if it lands on them. You protected someone last night â€” not them again.'
+      ? 'Blocks tonight\'s hit if it lands on them. You protected someone last night — not them again.'
       : 'Blocks tonight\'s hit if it lands on them. You may protect yourself.',
   });
 
@@ -677,15 +685,15 @@ function revengeAct() {
 function voteAct() {
   const early = pub.phase === 'discussion';
   el('vote-note').textContent = early
-    ? `Lock it in now if you are sure â€” you can change it until the count. ${pub.votesIn} of ${pub.aliveCount} have voted.`
-    : `${pub.voteNeeded} of ${pub.aliveCount} ejects. No majority and nobody goes. `
+    ? `Lock it in now if you are sure — you can change it until the count. ${pub.votesIn} of ${pub.aliveCount} have voted.`
+    : `${pub.voteNeeded} of ${pub.aliveCount} votes needed. Without a majority, everyone stays. `
       + `${pub.votesIn} ballot${pub.votesIn === 1 ? '' : 's'} in.`;
   picker(el('vote-picker'), { targets: living(), chosenId: priv.myVote });
   el('vote-back').hidden = !early;
   show('screen-vote');
 }
 
-/** One handler for every picker â€” the phase decides what the tap means. */
+/** One handler for every picker — the phase decides what the tap means. */
 function onPick(event) {
   const button = event.target.closest('.target');
   if (!button || button.disabled) return;
@@ -771,7 +779,7 @@ function tickClock() {
 
   node.textContent = !running ? ''
     : pub.paused ? 'Paused'
-      : pub.holding ? 'â€¢â€¢â€¢'
+      : pub.holding ? '•••'
         : `${Math.ceil(left / 1000)}`;
   node.classList.toggle('is-urgent', running && !pub.paused && !pub.holding && left <= 5000);
 }

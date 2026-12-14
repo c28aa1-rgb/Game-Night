@@ -22,14 +22,17 @@ window.MafiaAvatar = (() => {
     const tilt = dead ? 'rotate(-9 64 67)' : (idle ? 'rotate(-1.5 64 67)' : '');
     return `<svg class="fedora${dead ? ' is-dead' : ''}${idle ? ' is-idle' : ''}" width="${size}" height="${size}" viewBox="0 0 128 128" aria-hidden="true">
       <g transform="${tilt}">
-        <ellipse cx="64" cy="113" rx="43" ry="7" fill="#100b09" opacity="${dead ? '0.18' : '0.34'}"/>
-        <path d="M39 78 C39 58 45 40 64 36 C83 40 89 58 89 78 L94 108 L34 108 Z" fill="${cloth}"/>
-        <path d="M42 77 C49 84 79 84 86 77 L89 91 C79 97 49 97 39 91 Z" fill="${ribbon}"/>
-        <path d="M33 73 C39 67 89 67 95 73 L104 84 C93 91 35 91 24 84 Z" fill="${cloth}"/>
-        <path d="M42 64 L48 28 L72 17 L85 31 L88 68 C76 72 52 72 42 64 Z" fill="${cloth}"/>
-        <path d="M48 28 L72 17 L85 31 L82 43 C69 35 58 36 48 43 Z" fill="${lighten(cloth, 0.16)}" opacity="0.55"/>
-        <path d="M42 64 C54 70 76 70 88 64" fill="none" stroke="${shadow}" stroke-width="4" opacity="0.75"/>
-        <circle cx="64" cy="81" r="4" fill="${lighten(cloth, 0.25)}" opacity="0.65"/>
+        <path fill="${shadow}" d="M10 113l6-18 27-12 7-23h28l7 23 27 12 6 18-23 6H33Z"/>
+        <path fill="${cloth}" d="M10 113l6-18 30-15 17 39H32Zm108 0-6-18-30-15-17 39h31Z"/>
+        <path fill="${ribbon}" d="M36 48h56l-7 28-21 18-21-18Z"/>
+        <path fill="#ffdda0" d="m45 61 12 1 1 4-10-1Zm38 0-12 1-1 4 10-1ZM46 78l18 16 18-16-18 38Z"/>
+        <path fill="${ribbon}" d="m57 91 7 3 7-3-4 9 2 13-5 5-5-5 2-13Z"/>
+        <path fill="${shadow}" d="m28 85 16-11 18 45-24-17 5-6Zm72 0L84 74l-18 45 24-17-5-6Z"/>
+        <path fill="${cloth}" d="m29 48 7-28 6-5 22 4 22-4 6 5 7 28 19 5-5 5-56 2-46-5-2-4Z"/>
+        <path fill="${lighten(cloth,.44)}" d="M34 31 39 19l24 5 22-5-18 9-18-1-11 13Z"/>
+        <path fill="${shadow}" d="M79 29l8-9 4 4 8 24 19 5-32-2Z"/>
+        <path fill="${ribbon}" d="M31 39q33 6 66 0l2 9q-30 6-70 0Z"/>
+        <path stroke="${lighten(cloth,.45)}" stroke-width="2" fill="none" d="M10 51q52 10 106 2"/>
         ${dead ? '<path d="M36 103 L91 49" stroke="#8E1B22" stroke-width="5" stroke-linecap="round"/>' : ''}
       </g>
     </svg>`;

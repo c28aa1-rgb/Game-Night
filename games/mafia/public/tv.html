@@ -4,38 +4,24 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0A0D0F" />
-  <title>Mafia â€” TV</title>
+  <title>Mafia — TV</title>
   <link rel="icon" href="/mafia/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/mafia/theme.css" />
   <link rel="stylesheet" href="/mafia/tv.css" />
   <link rel="stylesheet" href="/mafia/cinematics.css" />
+  <link rel="stylesheet" href="/mafia/noir.css" />
+  <script defer src="/mafia/skyline.js"></script>
 </head>
 <body class="tv">
+  <div class="skyline" aria-hidden="true"></div>
 
   <div class="alarm-wash" id="wash" aria-hidden="true"></div>
   <div class="klaxon-flash" id="flash" aria-hidden="true"></div>
 
-  <!-- Browsers refuse to let a page make a sound until it has been interacted
-       with, and every control moved to the host's phone â€” so without this the
-       TV would narrate an entire game in silence. -->
-  <section class="gate" id="gate" hidden>
-    <div class="gate__inner">
-      <p class="readout">This screen does the talking</p>
-      <h1 class="display gate__title">Mafia</h1>
-      <p class="gate__body">
-        The House calls the game from here, so turn the sound up. Everything
-        else happens on the players' phones.
-      </p>
-      <button class="btn btn--alert" id="gate-btn" type="button">Turn the sound on</button>
-      <p class="gate__note readout">Captions run under every line either way</p>
-    </div>
-  </section>
-
-  <!-- House ledger --------------------------------------------------------- -->
   <header class="hud">
     <div class="hud__left">
       <span class="hud__mark display">Mafia</span>
-      <span class="readout" id="hud-code">Room Â·Â·Â·Â·</span>
+      <span class="readout" id="hud-code">Room ····</span>
     </div>
 
     <div class="hud__mid">
@@ -49,6 +35,7 @@
         <span class="visually-hidden">Narrator voice</span>
         <select id="voice-select"></select>
       </label>
+      <button class="chip" id="voice-test" type="button">Test voice</button>
       <button class="chip" id="sound-btn" type="button" aria-pressed="true">Sound on</button>
       <!-- The lobby bed, separately silenceable and remembered across every
            game on the site. Its own control because it is not this game's
@@ -86,19 +73,21 @@
     <!-- Lobby and setup ---------------------------------------------------- -->
     <section class="screen screen--lobby" id="screen-lobby">
       <div class="join panel bracket">
-        <p class="readout">Join the table</p>
-        <p class="join__code display" id="join-code">Â·Â·Â·Â·</p>
+        <p class="readout">Table code</p>
+        <p class="join__code display" id="join-code">····</p>
         <div class="join__qr"><img id="join-qr" alt="" width="200" height="200" /></div>
+        <p class="scan-copy">Scan to take a seat</p>
         <p class="readout join__url" id="join-url"></p>
       </div>
 
       <div class="muster">
+        <div class="house-sign"><span>New York ◆ 1931</span><strong>Mafia</strong></div>
         <div class="muster__head">
           <p class="readout">Seats at the table</p>
           <p class="muster__count figure" id="muster-count">0 / 12</p>
         </div>
         <div class="muster__grid" id="muster-grid"></div>
-        <p class="muster__empty readout" id="muster-empty">Waiting for the first phone to connectâ€¦</p>
+        <p class="muster__empty" id="muster-empty">The first player to join becomes the host.</p>
       </div>
 
       <!-- The setup itself lives on the host's phone; this is the read-out. -->
@@ -107,8 +96,8 @@
         <ul class="briefing" id="briefing"></ul>
 
         <div class="setup__host">
-          <p class="readout">Running the table</p>
-          <p class="setup__hostname display" id="host-name">â€”</p>
+          <p class="readout">Table host</p>
+          <p class="setup__hostname display" id="host-name">—</p>
           <p class="setup__brief" id="setup-brief">Waiting for town</p>
         </div>
       </div>
@@ -128,7 +117,7 @@
       <div class="report panel bracket" id="report-card">
         <div class="report__figure" id="report-figure"></div>
         <p class="readout" id="report-label">Morning report</p>
-        <h2 class="display report__line" id="report-line">â€”</h2>
+        <h2 class="display report__line" id="report-line">—</h2>
         <p class="report__sub" id="report-sub"></p>
       </div>
     </section>
@@ -139,7 +128,7 @@
         <div class="talk__spotlight" id="talk-spotlight" hidden>
           <p class="readout">The floor is yours</p>
           <div class="talk__figure" id="talk-figure"></div>
-          <p class="display talk__name" id="talk-name">â€”</p>
+          <p class="display talk__name" id="talk-name">—</p>
           <p class="talk__prompt">Account for your night.</p>
         </div>
         <div class="talk__open" id="talk-open">
@@ -156,6 +145,7 @@
       <div class="vote">
         <p class="readout vote__hint">Votes stay sealed until the window shuts</p>
         <div class="vote__grid" id="vote-grid"></div>
+        <div class="vote-progress" aria-hidden="true"><i id="vote-progress"></i></div>
         <p class="vote__count figure" id="vote-count">0 of 0 ballots in</p>
       </div>
     </section>
@@ -182,7 +172,7 @@
     <section class="screen screen--over" id="screen-over" hidden>
       <div class="over">
       <p class="readout" id="over-label">Final report</p>
-      <h2 class="display over__title" id="over-title">â€”</h2>
+      <h2 class="display over__title" id="over-title">—</h2>
       <section class="over__tally" id="over-tally" hidden aria-label="Final ballot count">
         <p class="readout">Last ballot</p>
         <div class="over__tally-rows" id="over-tally-rows"></div>
@@ -209,6 +199,7 @@
   <script src="/hub/lobby-music.js"></script>
   <script src="/mafia/avatar.js"></script>
   <script src="/mafia/sfx.js"></script>
+  <script src="/mafia/house/lines.js"></script>
   <script src="/mafia/narration.js"></script>
   <script src="/mafia/cinematics.js"></script>
   <script src="/mafia/tv.js"></script>

@@ -8,15 +8,18 @@
   <link rel="icon" href="/mafia/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/mafia/theme.css" />
   <link rel="stylesheet" href="/mafia/play.css" />
+  <link rel="stylesheet" href="/mafia/noir.css" />
+  <script defer src="/mafia/skyline.js"></script>
 </head>
 <body class="phone">
+  <div class="skyline" aria-hidden="true"></div>
 
   <!-- Your suit, always in reach -------------------------------------------- -->
   <header class="bar" id="bar" hidden>
     <button class="bar__role" id="role-chip" type="button" aria-expanded="false">
       <span class="bar__figure" id="bar-figure"></span>
       <span class="bar__text">
-        <span class="bar__name" id="bar-name">â€”</span>
+        <span class="bar__name" id="bar-name">—</span>
         <span class="bar__label readout" id="bar-label">Town</span>
       </span>
     </button>
@@ -32,6 +35,7 @@
 
     <!-- Join ---------------------------------------------------------------- -->
     <section class="card screen" id="screen-join">
+      <a class="phone-back" href="/mafia">← Back</a>
       <h1 class="display card__title">Mafia</h1>
       <p class="card__sub">The House is open. Somebody at the table is lying.</p>
 
@@ -53,23 +57,25 @@
 
     <!-- Lobby --------------------------------------------------------------- -->
     <section class="card screen" id="screen-lobby" hidden>
-      <p class="readout">You are</p>
+      <p class="readout">Your calling card</p>
       <div class="me">
         <div class="me__figure" id="me-figure"></div>
         <div class="me__text">
-          <p class="me__name display" id="me-name">â€”</p>
-          <p class="me__colour readout" id="me-colour">â€”</p>
+          <p class="me__name display" id="me-name">—</p>
+          <p class="me__colour readout" id="me-colour">—</p>
         </div>
       </div>
 
-      <p class="readout swatch__label">Colour locked</p>
-      <p class="note">Your colour is your calling card for this game.</p>
-
       <p class="note" id="lobby-note">Waiting for the host to start the game.</p>
-      <div class="townlist" id="lobby-town"></div>
+      <details class="guest-list">
+        <summary id="guests-label">At the table</summary>
+        <div class="townlist" id="lobby-town"></div>
+      </details>
 
       <!-- Host only. The first person to join runs the game. -->
       <div class="hostpanel" id="hostpanel" hidden>
+        <p class="readout hostpanel__brief" id="setup-brief">5 players minimum</p>
+        <button class="btn btn--alert btn--block" id="start-btn" type="button" disabled>Start game</button>
         <p class="readout">House rules</p>
 
         <div class="toggles" id="setup-roles">
@@ -108,9 +114,6 @@
             <button type="button" data-ms="300000">5 min</button>
           </div>
         </div>
-
-        <p class="readout hostpanel__brief" id="setup-brief">5 players minimum</p>
-        <button class="btn btn--alert btn--block" id="start-btn" type="button" disabled>Open the game</button>
       </div>
     </section>
 
@@ -127,7 +130,7 @@
       <p class="role__brief" id="role-brief"></p>
 
       <div class="role__team" id="role-team" hidden>
-        <p class="readout">Also not human</p>
+        <p class="readout">Your fellow Mafia</p>
         <div class="townlist" id="role-teammates"></div>
       </div>
 
@@ -152,7 +155,7 @@
     <section class="card screen" id="screen-vote" hidden>
       <p class="readout">Voting</p>
       <h2 class="display act__title">Who goes out?</h2>
-      <p class="act__note" id="vote-note">A strict majority ejects. No majority, nobody goes.</p>
+      <p class="act__note" id="vote-note">Without a majority, everyone stays.</p>
       <div class="picker" id="vote-picker"></div>
       <button class="btn btn--ghost btn--block" id="vote-back" type="button" hidden>Back to the room</button>
     </section>
@@ -162,7 +165,7 @@
       <div class="quiet">
         <div class="quiet__glyph" id="quiet-glyph" aria-hidden="true"></div>
         <h2 class="display quiet__title" id="quiet-title">Eyes closed</h2>
-        <p class="quiet__note" id="quiet-note">The ship will tell you when to open them.</p>
+        <p class="quiet__note" id="quiet-note">The House will tell you when to open them.</p>
         <!-- You can vote whenever you like; the voting phase is only the time
              set aside for people who have not decided yet. -->
         <button class="btn btn--block" id="vote-early-btn" type="button" hidden>Vote now</button>
@@ -172,7 +175,7 @@
     <!-- Game over -------------------------------------------------------------- -->
     <section class="card screen" id="screen-over" hidden>
       <p class="readout" id="over-eyebrow">Final report</p>
-      <h2 class="display over__title" id="over-title">â€”</h2>
+      <h2 class="display over__title" id="over-title">—</h2>
       <p class="over__line" id="over-line"></p>
       <div class="townlist" id="over-town"></div>
       <button class="btn btn--block" id="again-btn" type="button" hidden>Back to the lobby</button>

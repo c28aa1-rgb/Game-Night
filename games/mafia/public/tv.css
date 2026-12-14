@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
-   MAFIA â€” the TV
+   MAFIA — the TV
 
    The shared screen. It is the ship's own console: a status bar that never
    lies, a depleting clock, whatever the current phase needs in the middle, the
@@ -41,43 +41,6 @@ body.tv::before {
 .deck, .hud, .roster, .caption, .meter { position: relative; z-index: 2; }
 
 /* --------------------------------------------------------------------------
-   Sound gate
-   -------------------------------------------------------------------------- */
-
-.gate {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  display: grid;
-  place-items: center;
-  padding: 2rem;
-  background:
-    radial-gradient(80% 60% at 50% 40%, rgba(255, 59, 31, 0.14), transparent 70%),
-    #05080A;
-}
-
-.gate__inner {
-  display: grid;
-  justify-items: center;
-  gap: 0.9rem;
-  text-align: center;
-  max-width: 44ch;
-}
-
-.gate__title {
-  margin: 0;
-  font-size: clamp(4rem, 14vw, 10rem);
-  letter-spacing: 0.22em;
-  /* Half the tracking balances the final letter-space. */
-  text-indent: 0.11em;
-  color: var(--klaxon);
-  text-shadow: 0 0 60px var(--klaxon-glow);
-}
-
-.gate__body { margin: 0 0 0.6rem; color: var(--muted); line-height: 1.6; }
-.gate__note { margin: 0.4rem 0 0; }
-
-/* --------------------------------------------------------------------------
    Status bar
    -------------------------------------------------------------------------- */
 
@@ -91,7 +54,7 @@ body.tv::before {
   border-bottom: 1px solid var(--line);
   /*
    * Above the cutscenes. The overlay is allowed to take the screen, but not the
-   * controls â€” the only way out of a game lives in this bar, and a room in the
+   * controls — the only way out of a game lives in this bar, and a room in the
    * middle of a five-minute opening still has to be able to reach it.
    */
   z-index: 96;
@@ -161,7 +124,7 @@ body.tv::before {
 .chip:hover { color: var(--frost); border-color: var(--frost); }
 .chip.is-live { color: var(--amber); border-color: var(--amber); }
 
-/* The narrator's voice is this screen's business â€” it is the one speaking. */
+/* The narrator's voice is this screen's business — it is the one speaking. */
 .chip--select { padding: 0.2rem 0.4rem 0.2rem 0.7rem; }
 
 .chip--select select {
@@ -183,7 +146,7 @@ body.tv::before {
 
    Deliberately two taps from anywhere: one to open it, one to confirm. It can
    end a game in progress, so it should never be something a passing elbow can
-   do â€” but it also has to be reachable in every phase, which is why it lives in
+   do — but it also has to be reachable in every phase, which is why it lives in
    the status bar rather than on a screen.
    -------------------------------------------------------------------------- */
 
@@ -547,7 +510,7 @@ body.tv::before {
 
 .ballot__name { font-weight: 700; }
 
-/* A ballot is in â€” never who it was for. */
+/* A ballot is in — never who it was for. */
 .ballot.is-in { border-color: var(--terminal); box-shadow: 0 0 0 1px var(--terminal-glow); }
 .ballot__state { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .ballot.is-in .ballot__state { color: var(--terminal); }
@@ -707,7 +670,7 @@ body.tv::before {
 .pip.is-dead .pip__name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--klaxon); }
 .pip.is-dead .pip__colour { color: var(--klaxon); }
 .pip.is-speaking { background: rgba(255, 176, 32, 0.14); box-shadow: 0 0 0 1px var(--amber) inset; }
-.pip.is-away .pip__name::after { content: ' â»'; color: var(--amber); }
+.pip.is-away .pip__name::after { content: ' ⏻'; color: var(--amber); }
 
 /* --------------------------------------------------------------------------
    Captions
@@ -727,8 +690,8 @@ body.tv::before {
   min-height: 4.2rem;
   /*
    * Above the cutscenes. Captions are how the narration is actually carried,
-   * so the one stretch where the story matters most â€” the opening, and every
-   * role reveal â€” is exactly where they must not be covered up.
+   * so the one stretch where the story matters most — the opening, and every
+   * role reveal — is exactly where they must not be covered up.
    */
   z-index: 95;
 }
@@ -744,7 +707,7 @@ body.tv::before {
 }
 
 .caption__line::after {
-  content: 'â–®';
+  content: '▮';
   margin-left: 0.4ch;
   color: var(--amber);
   animation: caret 1.1s steps(2, end) infinite;
@@ -782,7 +745,7 @@ body.tv::before {
 }
 
 /*
- * The TV screen, opened on a phone â€” which happens, because the screen picker
+ * The TV screen, opened on a phone — which happens, because the screen picker
  * offers it and people tap it on the device in their hand. It is still the
  * wrong screen for the job, but the one thing it must not do is hide the room
  * code and the QR behind a three-column layout running off the side.
@@ -831,7 +794,7 @@ body.tv::before {
 
 /*
  * A short viewport: a phone held sideways, which is the way anybody would
- * actually open this on a phone, and the odd small laptop. Width is fine here â€”
+ * actually open this on a phone, and the odd small laptop. Width is fine here —
  * height is the problem, and at 390px of it the room code and the QR were
  * falling off the bottom. Everything scales down against the height rather than
  * the width, because that is the axis that ran out.

@@ -1,39 +1,11 @@
-﻿/**
- * MAFIA â€” the ship's voice.
- *
- * The AI reports a death the way it would report a maintenance fault: flat,
- * procedural, and occasionally, accidentally, very funny about it. Never
- * horror-dramatic. Never chipper. If a line could be read by an enthusiastic
- * host, it does not belong in here.
- *
- * Speech is Web Speech API, spoken from the TV only â€” it is the one device the
- * whole room can hear. Phones stay silent.
- *
- * The caption is not a fallback. Synthesised voices vary wildly by device and
- * plenty of them mumble, so the caption is what actually carries the line and
- * the voice is texture on top of it. It is also what makes the game playable
- * with the sound off, or by anyone hard of hearing. It is never optional.
- */
-
+/** TV only. Use local House recordings by default, with optional device voices
+ * for groups that want player names spoken. Every line has timed captions. */
 window.MafiaNarrator = (() => {
   /**
    * Several interchangeable variants per event, so a full game never repeats
    * itself. {name}, {officer} and {count} are filled in at speak time.
    */
   const LINES = {
-    /**
-     * The opening's last word, and the only part of it the ship says.
-     *
-     * The disaster itself is now told by the town who did not survive it, in
-     * pre-rendered audio â€” see scripts/build-voices.js. By the time these lines
-     * arrive the channel has been dead for three seconds and the room has just
-     * worked out that nobody is coming. So the ship does not narrate the story;
-     * it arrives late, counts the survivors, and states the problem.
-     *
-     * Told in order, so this is a list of *sequences* and one whole sequence is
-     * picked. Both have to land the same three facts: the log has ended, the
-     * numbers are bad, and one of the suits in the room did this.
-     */
     intro: [
       [
         'The House is open. {count} names have been entered in the ledger.',
@@ -46,17 +18,6 @@ window.MafiaNarrator = (() => {
         'The House asks only one thing: make your case before somebody makes theirs for you.',
       ],
     ],
-
-    /**
-     * The whole story, for when the film cannot play.
-     *
-     * If the footage never loaded, nobody has told the room what happened â€” the
-     * three lines above assume a dying town already did. So this pool carries
-     * the original opening: six lines over the drawn sequence's six scenes,
-     * landing the same four facts on its own. It is a complete opening, not a
-     * message about a missing one, and nothing in it should read as degraded.
-     */
-    intro_full: [],
 
     /** Spoken once, to prove the speakers work and to set the register. */
     sound_check: [
@@ -192,7 +153,7 @@ window.MafiaNarrator = (() => {
 
   /**
    * The tag spoken over the reveal flourish, once the body is gone. The
-   * narrator naming the role is part of the reveal â€” the icon alone does not
+   * narrator naming the role is part of the reveal — the icon alone does not
    * land it.
    */
   const ROLE_TAG = {
@@ -256,8 +217,8 @@ window.MafiaNarrator = (() => {
    *
    * Browsers ship two very different classes of voice under one API. The old
    * built-in formant voices (eSpeak, Microsoft David, Fred) are the ones that
-   * sound like a 1998 answering machine; the newer cloud-backed ones â€” named
-   * "Natural", "Online" or "Neural", and reported with localService false â€”
+   * sound like a 1998 answering machine; the newer cloud-backed ones — named
+   * "Natural", "Online" or "Neural", and reported with localService false —
    * are genuinely good and cost nothing. Ranking rather than hard-coding names
    * means every device gets the best voice it happens to have, and a machine
    * with only the old ones still works.
@@ -286,32 +247,24 @@ window.MafiaNarrator = (() => {
     return (english.length ? english : all).slice().sort((a, b) => score(b) - score(a));
   }
 
+  const HOUSE = 'The House';
+  const clips = window.HouseLines || {};
+  const recording = new Audio();
+  let retryPlayback = null;
+  let onBlocked = () => {};
+  function setRetry(handler) {
+    retryPlayback = handler;
+    onBlocked(!!handler);
+  }
   function chooseVoice() {
-    const list = catalogue();
-    if (!list.length) return;
     const saved = localStorage.getItem(VOICE_KEY);
-    voice = (saved && list.find((v) => v.name === saved)) || list[0];
+    voice = catalogue().find(v => v.name === saved) || null;
   }
-
-  if (speech) {
-    chooseVoice();
-    // Voice lists load asynchronously, and on Chrome the first call almost
-    // always returns an empty array.
-    speech.addEventListener?.('voiceschanged', chooseVoice);
-  }
+  chooseVoice();
+  speech?.addEventListener?.('voiceschanged', chooseVoice);
 
   // --- The queue -----------------------------------------------------------
 
-  /**
-   * Lines are spoken one at a time, in order, and a line is never chopped off
-   * mid-word by the next one.
-   *
-   * The old version called speechSynthesis.cancel() on every new line, which is
-   * why lines were getting cut: two beats landing close together â€” a vote
-   * closing and the ejection that follows, or the spotlight opening under the
-   * discussion line â€” would talk over each other. Now a new beat clears
-   * whatever is *pending* and waits for the sentence in progress to finish.
-   */
   const queue = [];
   let speaking = null;
   let guard = null;
@@ -320,34 +273,13 @@ window.MafiaNarrator = (() => {
    *
    * This tracks the whole *run* of lines, not each line: between two queued
    * sentences there is a gap of a few milliseconds, and anything acting on
-   * "the narrator has stopped" â€” the ship's ambience ducking back up, or the
-   * server letting the next phase start â€” must not fire in that gap.
+   * "the narrator has stopped" — the room ambience ducking back up, or the
+   * server letting the next phase start — must not fire in that gap.
    */
   let announced = false;
 
-  /** Roughly how long a line takes to read aloud â€” the fallback clock. */
+  /** Roughly how long a line takes to read aloud — the fallback clock. */
   const readingTime = (text) => Math.min(9000, 600 + text.length * 62);
-
-  /**
-   * Speech engines lie in two opposite directions, and both have to be caught.
-   *
-   * Some platforms accept an utterance and then never fire `end`. That used to
-   * be survivable â€” the guard timer moved the queue on â€” but now that phases
-   * wait for the narrator, a device like that would make every line take its
-   * full guard and drag the whole game with it.
-   *
-   * Others accept an utterance and report it finished immediately, which is
-   * what a browser with no usable voice does. Believing that blows the entire
-   * queue in one frame: three lines land on the same millisecond and the room
-   * sees captions flicker past unread.
-   *
-   * Either way the answer is the same â€” stop believing the engine and drive the
-   * captions on the reading clock, which is what the caption is for.
-   */
-  let speechTrusted = true;
-  let naturalEnds = 0;
-  let guardFires = 0;
-  let instantEnds = 0;
 
   function pump() {
     if (speaking || !queue.length) return;
@@ -360,55 +292,62 @@ window.MafiaNarrator = (() => {
     announced = true;
     onSpeaking(true);
 
-    if (!speech || !enabled || !speechTrusted) {
-      // No voice, or one that cannot be relied on: the caption still needs to
-      // hold long enough to be read.
-      guard = setTimeout(done, readingTime(item.text));
+    const started = Date.now();
+    const duration = readingTime(item.text);
+    const finish = () => {
+      if (speaking !== item) return;
+      clearTimeout(guard);
+      speaking = null;
+      if (retryPlayback) setRetry(null);
+      if (queue.length) return pump();
+      announced = false;
+      onSpeaking(false);
+    };
+    // A blocked player or a missing voice can fail immediately. Give the
+    // caption its full reading time and ignore late events from a previous run.
+    const holdCaption = () => {
+      if (speaking !== item) return;
+      clearTimeout(guard);
+      guard = setTimeout(finish, Math.max(0, duration - (Date.now() - started)));
+    };
+    if (!enabled) return holdCaption();
+
+    if (item.clip) {
+      const stop = () => {
+        if (speaking !== item) return;
+        recording.onended = recording.onerror = null;
+        recording.pause();
+        holdCaption();
+      };
+      function play() {
+        clearTimeout(guard);
+        recording.src = '/mafia/house/' + item.clip + '.mp3';
+        recording.onended = finish;
+        recording.onerror = stop;
+        guard = setTimeout(stop, duration + 4500);
+        recording.play()?.catch(error => {
+          if (speaking !== item) return;
+          stop();
+          if (error.name === 'NotAllowedError') setRetry(play);
+        });
+      }
+      play();
       return;
     }
 
+    if (!speech || !voice) return holdCaption();
     const utterance = new SpeechSynthesisUtterance(item.text);
-    if (voice) utterance.voice = voice;
-    // The natural voices are already unhurried; pitch down a touch for the flat,
-    // procedural register without tipping into cartoon-villain.
+    utterance.voice = voice;
     utterance.rate = 0.96;
-    utterance.pitch = /natural|neural|online/i.test(voice?.name || '') ? 0.92 : 0.78;
-    utterance.volume = 1;
-    const startedAt = Date.now();
-    utterance.onend = () => {
-      guardFires = 0;
-      // A sentence that "finished" in a fraction of the time it takes to say it
-      // was never said. Two of those and the engine has stopped being evidence.
-      if (Date.now() - startedAt < readingTime(item.text) * 0.35) {
-        instantEnds += 1;
-        if (instantEnds >= 2) speechTrusted = false;
-      } else {
-        naturalEnds += 1;
-        instantEnds = 0;
-      }
-      done();
-    };
-    utterance.onerror = () => { naturalEnds += 1; done(); };
-    speech.speak(utterance);
-
-    // The safety net, kept close to the natural length of the line so that a
-    // silent engine costs a beat rather than doubling every phase.
+    utterance.pitch = 0.98;
+    utterance.onerror = holdCaption;
+    utterance.onend = () => Date.now() - started < duration * .35 ? holdCaption() : finish();
     guard = setTimeout(() => {
-      guardFires += 1;
-      if (naturalEnds === 0 && guardFires >= 2) speechTrusted = false;
-      done();
-    }, readingTime(item.text) * 1.25 + 1200);
-  }
-
-  function done() {
-    if (!speaking) return;
-    clearTimeout(guard);
-    guard = null;
-    speaking = null;
-    // Straight into the next sentence, still counting as speaking.
-    if (queue.length) return pump();
-    announced = false;
-    onSpeaking(false);
+      if (speaking !== item) return;
+      speech.cancel();
+      finish();
+    }, duration * 1.25 + 1200);
+    speech.speak(utterance);
   }
 
   /**
@@ -428,49 +367,36 @@ window.MafiaNarrator = (() => {
     return fill(pick(pool, key), vars);
   }
 
-  function push(text, kind, meta) {
+  function push(text, kind, meta, clip) {
     if (!text) return '';
-    queue.push({ text, kind, meta });
+    queue.push({ text, kind, meta, clip });
     pump();
     return text;
   }
 
-  /**
-   * Say a line, after whatever is already waiting.
-   *
-   * Nothing is ever dropped. An earlier version cleared the pending queue on
-   * every new line, which meant that when three beats landed during one long
-   * sentence â€” an ejection, then nightfall, then the mafia â€” the middle one
-   * was thrown away and the room never heard it. The game now waits for the
-   * narrator instead (see endPhase on the server), so the queue cannot run
-   * away, and every line the ship starts is a line the room gets to hear.
-   */
   function say(kind, vars = {}) {
+    if (!voice) {
+      const key = kind === 'role_tag' ? 'role_' + vars.role : kind;
+      const clip = ['morning_hit', 'vote_out', 'spotlight'].includes(key)
+        ? key + '-' + vars.colour
+        : pick(Object.keys(clips).filter(id => id.startsWith(key + '-')), 'house:' + key);
+      if (clips[clip]) {
+        const name = vars.name || vars.officer;
+        return push(name ? name + ' · ' + clips[clip] : clips[clip], kind, vars, clip);
+      }
+    }
     return push(textFor(kind, vars), kind, vars);
   }
 
-  /** Explicitly queue a line. Same thing as say(), kept for readability. */
-  function queueLine(kind, vars = {}) {
-    return push(textFor(kind, vars), kind, vars);
-  }
-
-  /**
-   * The ship's part of the opening, queued as one run of lines.
-   *
-   * `vars` carries the survivor count, which is the one thing in the opening
-   * that cannot be pre-rendered â€” it depends on who actually turned up.
-   *
-   * `full` asks for the whole story rather than just the closing, and is what
-   * the drawn opening uses when the film could not play. The two pools are
-   * different lengths on purpose, because they are doing different jobs: three
-   * lines over a roll call and a title, or six over six scenes.
-   */
-  function sayIntro(vars = {}, { full = false } = {}) {
-    queue.length = 0;
-    const key = full ? 'intro_full' : 'intro';
-    const sequence = pick(LINES[key], key).map((text) => fill(text, vars));
+  function sayIntro(vars = {}) {
+    cancel();
+    const key = 'intro';
+    const recorded = !voice && clips['intro-0'];
+    const sequence = recorded
+      ? [0, 1, 2].map(i => clips['intro-' + i])
+      : pick(LINES[key], key).map(text => fill(text, vars));
     sequence.forEach((text, index) => {
-      push(text, 'intro', { index, total: sequence.length });
+      push(text, 'intro', { index, total: sequence.length }, recorded && 'intro-' + index);
     });
     return sequence;
   }
@@ -480,11 +406,14 @@ window.MafiaNarrator = (() => {
     queue.length = 0;
     clearTimeout(guard);
     guard = null;
+    if (retryPlayback) setRetry(null);
     speaking = null;
     if (announced) {
       announced = false;
       onSpeaking(false);
     }
+    recording.onended = recording.onerror = null;
+    recording.pause();
     speech?.cancel();
   }
 
@@ -493,21 +422,27 @@ window.MafiaNarrator = (() => {
 
   return {
     say,
-    queue: queueLine,
+    queue: say,
     sayIntro,
     cancel,
     pending,
     get speaking() { return announced; },
+    get blocked() { return !!retryPlayback; },
+    onBlocked(handler) { onBlocked = handler; },
+    resume() {
+      const retry = retryPlayback;
+      setRetry(null);
+      retry?.();
+    },
     onLine(handler) { onLine = handler; },
     onSpeaking(handler) { onSpeaking = handler; },
 
-    /** The device's English voices, best first â€” for the TV's picker. */
-    voices: () => catalogue().map((v) => ({ name: v.name, lang: v.lang, local: v.localService })),
-    get voiceName() { return voice?.name || ''; },
+    voices: () => [{ name: HOUSE }, ...catalogue()],
+    get voiceName() { return voice?.name || HOUSE; },
     setVoice(name) {
-      const found = catalogue().find((v) => v.name === name);
-      if (!found) return false;
-      voice = found;
+      const found = catalogue().find(v => v.name === name);
+      if (name !== HOUSE && !found) return false;
+      voice = found || null;
       localStorage.setItem(VOICE_KEY, name);
       return true;
     },
@@ -518,6 +453,6 @@ window.MafiaNarrator = (() => {
       if (!enabled) cancel();
       return enabled;
     },
-    get available() { return !!speech; },
+    get available() { return !!clips['intro-0'] || !!speech; },
   };
 })();

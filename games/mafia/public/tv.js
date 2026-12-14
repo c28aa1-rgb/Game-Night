@@ -1,14 +1,14 @@
 ﻿/**
- * MAFIA â€” the TV.
+ * MAFIA — the TV.
  *
  * A thin client with one job the phones do not have: performing. It renders
  * whatever the server says the game looks like, and when the server hands it a
- * new beat it fires the whole sequence â€” klaxon flash, alarm tone, hard cut to
- * silence, narrator, cutscene, role reveal â€” in that order, every time.
+ * new beat it fires the whole sequence — klaxon flash, alarm tone, hard cut to
+ * silence, narrator, cutscene, role reveal — in that order, every time.
  *
  * It holds no game controls. Setup, start, pause and reset all live on the
  * host's phone; this screen only reports. The two things it does own are its
- * own speakers: the narrator's voice and the ship's ambience.
+ * own speakers: the narrator's voice and the room ambience.
  */
 
 const socket = io('/mafia');
@@ -70,9 +70,10 @@ async function loadJoinInfo(code) {
 // ---------------------------------------------------------------------------
 
 Narrator.onLine((text, kind, meta) => {
-  // The alarm dies the moment the voice starts â€” not when the line was queued.
+  // The alarm dies the moment the voice starts — not when the line was queued.
   // That is the signature beat, and it only lands if it happens on the syllable.
   SFX.cut();
+  if (kind === 'sound_check') return;
   el('caption').hidden = false;
   el('caption').querySelector('.caption__who').textContent = 'The House';
   el('caption-line').textContent = text;
@@ -81,8 +82,13 @@ Narrator.onLine((text, kind, meta) => {
 Narrator.onSpeaking((on) => {
   // The bed drops under the narrator and comes back up afterwards. Silence
   // between lines would read as the sound having broken.
+  document.body.classList.toggle('narrating', on);
   SFX.duck(on);
-  // And the ship waits: phases do not advance while this screen is mid-sentence.
+  // The room waits here. Phases do not advance while this screen is mid-sentence.
+  if (state?.phase === 'lobby') {
+    el('voice-test').textContent = on ? 'Stop test' : 'Test voice';
+    return;
+  }
   socket.emit('narration', { speaking: on });
 });
 
@@ -111,6 +117,7 @@ function klaxonFlash(amber = false) {
 async function alarmThen(kind, vars, amber = false) {
   klaxonFlash(amber);
   await sleep(amber ? 460 : 620);
+  if (!state || state.phase === 'lobby') return;
   return say(kind, vars);
 }
 
@@ -136,7 +143,7 @@ const AMBIENCE_FOR = {
  *
  * A separate thing from the ambience above, and from a different file: the bed
  * that plays on every game's waiting screen, shared from /hub/lobby-music.js.
- * It belongs to exactly one phase â€” the lobby â€” and has to be gone by the time
+ * It belongs to exactly one phase — the lobby — and has to be gone by the time
  * anything else on this screen makes a noise. The opening is the case that
  * matters: it is ninety seconds of recorded town dialogue over a score of its
  * own, and there is nothing this bed could add to it except a second key.
@@ -155,43 +162,12 @@ function syncLobbyMusic(phase) {
 // The opening
 // ---------------------------------------------------------------------------
 
-/**
- * Clear whatever is performing.
- *
- * There are two stages now â€” the filmed opening and the drawn cutscenes â€” and
- * every reason to stop one is a reason to stop the other. Anything that ends a
- * game abruptly (the menu, a reset, a room closing) goes through here, so a
- * ninety-second cinematic can never keep playing over a lobby.
- */
+let roleTimer;
 function stopShow() {
+  clearTimeout(roleTimer);
   Cinematics?.stop?.();
 }
 
-/**
- * Show a caption for somebody other than the ship.
- *
- * The town are pre-rendered audio, so they never touch the narrator â€” but the
- * caption is not decoration. Synthesised or recorded, the line on screen is
- * what actually carries the plot in a loud room, and with three voices it now
- * has to say who is talking as well as what they said.
- */
-function townCaption(who, text) {
-  el('caption').hidden = false;
-  el('caption').querySelector('.caption__who').textContent = who;
-  el('caption-line').textContent = text;
-}
-
-/**
- * The opening, in two halves.
- *
- * First the filmed disaster, told by three town who do not survive it. Then
- * three seconds of nothing. Then the ship â€” in the same synthesised voice it
- * will use for the rest of the game â€” counts the survivors over the roll call.
- *
- * If the film is not ready, the drawn opening plays instead and tells the whole
- * story itself. That path is not a degraded mode anyone should notice; it is
- * the opening this game shipped with, kept working on purpose.
- */
 async function playOpening(town) {
   stopShow();
   SFX.cut();
@@ -231,7 +207,7 @@ async function handleBeat(beat) {
       break;
 
     case 'morning_hit':
-      await alarmThen('morning_hit', { name: beat.victim.name });
+      await alarmThen('morning_hit', { name: beat.victim.name, colour: beat.victim.colour?.name });
       playDeath(beat.victim, 'hit', false);
       break;
 
@@ -256,7 +232,7 @@ async function handleBeat(beat) {
       say('vote_closes');
       // The tally gets a moment of its own before the verdict lands.
       await sleep(1500);
-      await alarmThen('vote_out', { name: beat.victim.name });
+      await alarmThen('vote_out', { name: beat.victim.name, colour: beat.victim.colour?.name });
       playDeath(beat.victim, 'vote', false);
       break;
     }
@@ -287,6 +263,7 @@ async function handleBeat(beat) {
       stopShow();
       klaxonFlash(town);
       await sleep(560);
+      if (state?.phase !== 'game_over') return;
       SFX.cut();
       SFX.win(town);
       Narrator.say(beat.kind, { count: state?.aliveCount ?? 0 });
@@ -302,14 +279,14 @@ async function handleBeat(beat) {
  * "Marlowe, defend yourself."
  *
  * The first spotlight lands in the same instant as the beat that opened the
- * discussion, and render() runs before the beat does â€” so without this the
+ * discussion, and render() runs before the beat does — so without this the
  * spotlight line would be spoken first and then immediately talked over. It
  * waits for the opening line to have had the floor.
  */
 function announceSpotlight(player) {
   const wait = Math.max(0, BEAT_FLOOR_MS - (Date.now() - lastBeatAt));
   setTimeout(() => {
-    if (state?.discussion?.spotlightId === player.id) say('spotlight', { name: player.name });
+    if (state?.discussion?.spotlightId === player.id) say('spotlight', { name: player.name, colour: player.colour?.name });
   }, wait);
 }
 
@@ -324,10 +301,11 @@ function flashReport(victimOrTitle, note) {
 }
 
 function playDeath(victim, method, harsh) {
+  if (!state || state.phase === 'lobby') return;
   flashReport(victim, method === 'hit' ? 'Gone before morning.' : 'The table has rendered its verdict.');
   Cinematics?.eliminate?.({ victim, method, seed: state?.beat?.id });
   // Give the visual impact room to land before the public role is printed.
-  setTimeout(() => say('role_tag', { role: victim.role }), harsh ? 2200 : 2600);
+  roleTimer = setTimeout(() => say('role_tag', { role: victim.role }), harsh ? 2200 : 2600);
 }
 
 // ---------------------------------------------------------------------------
@@ -344,7 +322,7 @@ const PHASE_LABEL = {
   morning: 'Morning ledger',
   discussion: 'Discussion',
   voting: 'Voting',
-  elimination: 'Ejection',
+  elimination: 'The verdict',
   revenge: 'Parting shot',
   game_over: 'Final report',
 };
@@ -403,18 +381,14 @@ socket.on('game_state', (next) => {
   // last moment at which the music is allowed to still be going.
   syncLobbyMusic(next.phase);
 
-  // Dropped back to the lobby mid-game â€” by this screen's menu or by the host's
+  // Dropped back to the lobby mid-game — by this screen's menu or by the host's
   // phone. Whatever was playing is now about a game that no longer exists.
   if (phaseChanged && next.phase === 'lobby') {
     stopShow();
     Narrator.cancel();
+    el('voice-test').textContent = 'Test voice';
     el('caption-line').textContent = '';
   }
-
-  // Every trip through the lobby is another chance to have the opening ready
-  // before it is wanted â€” including the second game of the night, and the case
-  // where this screen reconnected after the sound gate was already dealt with.
-  if (next.phase === 'lobby') warmTheFilm();
 
   render();
 
@@ -430,6 +404,10 @@ function render() {
   const phase = state.phase;
 
   document.body.classList.toggle('is-paused', state.paused);
+  document.body.dataset.phase = phase;
+  const day = ['morning', 'discussion', 'voting', 'elimination'].includes(phase) ||
+    (phase === 'game_over' && state.winner?.side === 'town');
+  document.body.dataset.light = day ? 'day' : 'night';
 
   // Cycle 0 is the deal: the game has started but the first night has not, and
   // the only thing anybody should be doing is reading their own phone.
@@ -437,7 +415,7 @@ function render() {
   el('hud-phase').textContent = dealing ? 'Roles dealt' : (PHASE_LABEL[phase] || phase);
   el('hud-cycle').textContent = phase === 'lobby' ? 'Standby'
     : phase === 'game_over' ? 'Game over'
-      : phase === 'intro' ? 'The House Â· opening the ledger'
+      : phase === 'intro' ? 'The House · opening the ledger'
         : dealing ? 'Town manifest' : `Cycle ${state.cycle}`;
 
   const wash = el('wash');
@@ -470,19 +448,41 @@ function renderLobby() {
   el('muster-count').textContent = `${players.length} / ${state.maxPlayers}`;
   el('muster-empty').hidden = players.length > 0;
 
-  el('muster-grid').innerHTML = players.map((player) => `
-    <div class="recruit${player.connected ? '' : ' is-away'}${player.id === state.hostId ? ' is-host' : ''}">
+  const grid = el('muster-grid');
+  const present = new Map(Array.from(grid.children, node => [node.dataset.id, node]));
+  const seats = players.map(player => {
+    const card = present.get(player.id) || document.createElement('div');
+    card.dataset.id = player.id;
+    card.className = 'recruit';
+    card.classList.toggle('is-away', !player.connected);
+    card.classList.toggle('is-host', player.id === state.hostId);
+    card.style.setProperty('--suit', player.colour.hex);
+    card.innerHTML = `
       ${A.svg({ hex: player.colour.hex, size: 62, idle: true })}
       <span class="recruit__name">${A.escapeHtml(player.name)}</span>
       <span class="recruit__colour">${player.id === state.hostId ? 'Host' : A.escapeHtml(player.colour.name)}</span>
-    </div>`).join('');
+    `;
+    return card;
+  });
+  for (let i = seats.length; i < state.maxPlayers; i++) {
+    const seat = document.createElement('div');
+    seat.className = 'vacancy';
+    seat.setAttribute('aria-hidden', 'true');
+    seat.textContent = String(i + 1).padStart(2, '0');
+    seats.push(seat);
+  }
+  seats.forEach((seat, i) => {
+    if (grid.children[i] !== seat) grid.insertBefore(seat, grid.children[i] || null);
+  });
+
+  while (grid.children.length > seats.length) grid.lastElementChild.remove();
 
   const config = state.config;
   const minutes = Math.round(config.discussionMs / 60000 * 10) / 10;
   const rows = [
-    ['Detective Officer', config.detective],
+    ['Detective', config.detective],
     ['Doctor', config.doctor],
-    ['Vigilante Officer', config.vigilante],
+    ['Vigilante', config.vigilante],
     ['Godfather', config.godfather && players.length >= 7],
     ['Spotlight', config.spotlight],
   ];
@@ -497,8 +497,8 @@ function renderLobby() {
 
   const enough = players.length >= state.minPlayers;
   el('setup-brief').textContent = enough
-    ? `${players.length} town Â· ${state.mafiaCount} mafia${state.mafiaCount === 1 ? '' : 's'} Â· start from the host's phone`
-    : `${state.minPlayers - players.length} more town needed`;
+    ? `${players.length} players · ${state.mafiaCount} Mafia. Start from the host’s phone.`
+    : `${state.minPlayers - players.length} more to start`;
 }
 
 // --- Night -----------------------------------------------------------------
@@ -508,6 +508,12 @@ function renderNight(phase) {
     : phase === 'night_intro' && state.cycle === 0 ? NIGHT_VIEW.deal
       : (NIGHT_VIEW[phase] || NIGHT_VIEW.night_intro);
   const glyph = el('night-glyph');
+  if (glyph.dataset.scene === view.title) return;
+  glyph.dataset.scene = view.title;
+  if (glyph.parentElement.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    glyph.parentElement.animate([{opacity:.25, transform:'translateY(8px)'}, {opacity:1, transform:'none'}],
+      {duration:460, easing:'ease-out'});
+  }
   glyph.innerHTML = view.glyph;
   glyph.style.color = view.tint;
   el('night-title').textContent = view.title;
@@ -522,10 +528,10 @@ function renderReport() {
   const fatal = beat.kind === 'morning_hit';
   card.classList.toggle('is-fatal', fatal);
   card.classList.toggle('is-quiet', !fatal);
-  el('report-label').textContent = `Cycle ${state.cycle} Â· overnight`;
+  el('report-label').textContent = `Cycle ${state.cycle} · overnight`;
   el('report-line').textContent = fatal ? `${beat.victim.name} was taken` : 'Nobody was taken';
   el('report-sub').textContent = fatal
-    ? `${beat.victim.colour?.name || ''} Â· ${beat.victim.roleLabel}`
+    ? `${beat.victim.colour?.name || ''} · ${beat.victim.roleLabel}`
     : 'The town is intact. Somebody is disappointed.';
   el('report-figure').innerHTML = fatal
     ? A.svg({ hex: beat.victim.colour?.hex, size: 120, state: 'dead' })
@@ -576,7 +582,8 @@ function renderVote() {
       <span class="ballot__state">${voted.has(player.id) ? 'Ballot in' : 'Waiting'}</span>
     </div>`).join('');
 
-  el('vote-count').textContent = `${state.votesIn} of ${alive.length} ballots in Â· ${state.voteNeeded} to eject`;
+  el('vote-progress').style.transform = `scaleX(${state.votesIn / Math.max(1, alive.length)})`;
+  el('vote-count').textContent = `${state.votesIn} of ${alive.length} ballots in · ${state.voteNeeded} for a majority`;
 }
 
 // --- Tally -----------------------------------------------------------------
@@ -589,7 +596,7 @@ function renderTally() {
   if (!vote) return;
 
   const top = Math.max(vote.needed, ...vote.tally.map((row) => row.votes), 1);
-  el('tally-label').textContent = vote.eliminatedId ? 'Ejected by majority' : 'No majority';
+  el('tally-label').textContent = vote.eliminatedId ? 'Voted out' : 'No majority';
 
   el('tally-rows').innerHTML = vote.tally.map((row) => `
     <div class="tally__row${row.id === vote.eliminatedId ? ' is-out' : ''}">
@@ -605,7 +612,7 @@ function renderTally() {
     }
   });
 
-  el('tally-need').textContent = `${vote.needed} needed Â· ${vote.abstained.length} did not vote`;
+  el('tally-need').textContent = `${vote.needed} needed · ${vote.abstained.length} did not vote`;
 
   // Count the ballots out loud, once per tally.
   const key = `${state.cycle}:${state.beat?.id}`;
@@ -637,7 +644,7 @@ function renderOver() {
   over.classList.toggle('is-town', town);
   over.classList.toggle('is-mafia', !town);
   el('over-title').textContent = town ? 'Town survives' : 'Mafia own the room';
-  el('over-label').textContent = `Cycle ${state.cycle} Â· final report`;
+  el('over-label').textContent = `Cycle ${state.cycle} · final report`;
 
   el('over-roster').innerHTML = winner.roster.map((player) => `
     <div class="final is-${player.team}${player.alive ? '' : ' is-dead'}">
@@ -703,7 +710,7 @@ function formatClock(ms) {
 /**
  * Milliseconds left, counted locally from the last state.
  *
- * A paused clock is genuinely frozen â€” the server stops counting, so this has
+ * A paused clock is genuinely frozen — the server stops counting, so this has
  * to stop counting too rather than draining towards zero behind the pause
  * overlay while nothing is actually happening.
  */
@@ -717,8 +724,8 @@ function tickClock() {
   const running = state.phase !== 'lobby' && state.phase !== 'game_over';
   const left = remaining(clockLeft);
 
-  // Holding: the phase is over and the ship is finishing a sentence.
-  el('hud-clock').textContent = !running ? '' : state.holding ? 'â€¢â€¢â€¢' : formatClock(left);
+  // Holding: the phase is over and the House is finishing a sentence.
+  el('hud-clock').textContent = !running ? '' : state.holding ? '•••' : formatClock(left);
   const urgent = running && !clockPaused && !state.holding && left <= 5000 && left > 0;
   el('hud-clock').classList.toggle('is-urgent', urgent);
 
@@ -739,67 +746,8 @@ function tickClock() {
 setInterval(tickClock, 250);
 
 // ---------------------------------------------------------------------------
-// This screen's own controls â€” sound, and which voice reads the lines
+// This screen's own controls — sound, and which voice reads the lines
 // ---------------------------------------------------------------------------
-
-/**
- * The gesture that unlocks audio.
- *
- * Both the Web Audio context and speechSynthesis stay muted until the page has
- * been interacted with, and every game control now lives on the host's phone â€”
- * so this screen has to ask for one click of its own, or it would narrate the
- * whole game silently.
- */
-function openTheDoors() {
-  if (!SFX.enabled || SFX.volumeLevel < 0.25) {
-    SFX.prime();
-    if (SFX.enabled) Narrator.say('sound_check');
-    const note = document.querySelector('.gate__note');
-    if (note) note.textContent = SFX.enabled
-      ? 'Sound check sent. If you heard it, turn the volume up and press retry.'
-      : 'Sound is muted. Turn it on, then press retry.';
-    el('gate-btn').textContent = SFX.enabled ? 'Retry after turning volume up' : 'Turn sound on, then retry';
-    return;
-  }
-  el('gate').hidden = true;
-  SFX.prime();
-  // The same gesture lets the lobby bed in. It would catch this click by itself
-  // â€” it listens for the first one anywhere on the page â€” but saying so here
-  // means the music comes up with everything else rather than a frame later.
-  if (Music) Music.unlock();
-  // Speaking one short line here is what actually unlocks speech synthesis for
-  // the rest of the session on the strict browsers.
-  if (SFX.enabled) Narrator.say('sound_check');
-  // Decoding the opening's dialogue needs a running AudioContext, which needs
-  // this gesture. Everything else could start earlier; the voices could not.
-  warmTheFilm();
-}
-
-/**
- * Fetch the opening ahead of time.
- *
- * The cinematic is about ten megabytes of footage, and there is exactly one
- * stretch of a Mafia session where nobody is waiting on the screen: the lobby,
- * while people find the room code and type their names. That is where this
- * belongs. By the time the host presses start it is either ready or it is not,
- * and if it is not the drawn opening plays instead â€” nobody waits on a loading
- * bar in front of a room.
- *
- * Safe to call repeatedly: the first call owns the work and the rest join it.
- */
-function warmTheFilm() {
-  return;
-  // Not `ready` alone: the pictures can be loaded while the dialogue is not,
-  // and stopping here on `ready` would mean a voice decode that failed before
-  // the sound gate never got a second chance.
-  if (!Film || (Film.ready && Film.voiced)) return;
-  Film.preload(document.body).then((res) => {
-    if (res && res.loaded) return;
-    // Not fatal, and not worth saying out loud on screen â€” the fallback is a
-    // complete opening. Leave a trace for whoever is looking at the console.
-    console.info('[mafia] filmed opening unavailable; using the drawn one', res);
-  });
-}
 
 document.addEventListener('click', () => SFX.prime(), { once: true });
 
@@ -807,7 +755,7 @@ document.addEventListener('click', () => SFX.prime(), { once: true });
 // The way out
 //
 // Available in every phase, from the screen that is physically in the room.
-// Two taps: one to open the menu, one to confirm â€” this can end a game that is
+// Two taps: one to open the menu, one to confirm — this can end a game that is
 // halfway through, so it should not be reachable by accident.
 // ---------------------------------------------------------------------------
 
@@ -860,7 +808,7 @@ el('menu-cancel').addEventListener('click', closeMenu);
  * Send a control and say what happened.
  *
  * A TV cannot have a silent failure: nobody is going to open a console in front
- * of a room full of people. Two things get reported â€” the server refusing, and
+ * of a room full of people. Two things get reported — the server refusing, and
  * the server not answering at all, which is what happens when the page is
  * talking to a process that was started before the event existed.
  */
@@ -872,7 +820,7 @@ function sendControl(name) {
   const giveUp = setTimeout(() => {
     if (answered) return;
     status.textContent = 'No answer from the House. If the server has been running since before this '
-      + 'control was added, restart it â€” then reload this screen.';
+      + 'control was added, restart it — then reload this screen.';
     el('menu').hidden = false;
     el('menu-btn').setAttribute('aria-expanded', 'true');
     SFX.nope();
@@ -905,7 +853,7 @@ el('menu-close').addEventListener('click', (event) => {
   });
 });
 
-// Somebody closed the room â€” this screen picks up the fresh code and starts over.
+// Somebody closed the room — this screen picks up the fresh code and starts over.
 socket.on('room_closed', ({ code }) => {
   stopShow();
   Narrator.cancel();
@@ -919,11 +867,18 @@ socket.on('room_closed', ({ code }) => {
   });
 });
 
+function paintSoundButton() {
+  const button = el('sound-btn');
+  button.textContent = Narrator.blocked ? 'Enable sound' : SFX.enabled ? 'Sound on' : 'Sound off';
+  button.classList.toggle('blocked', Narrator.blocked);
+  button.setAttribute('aria-pressed', String(!Narrator.blocked && SFX.enabled));
+}
+Narrator.onBlocked(paintSoundButton);
 el('sound-btn').addEventListener('click', () => {
-  const on = SFX.toggle();
-  Narrator.setEnabled(on);
-  el('sound-btn').textContent = on ? 'Sound on' : 'Sound off';
-  el('sound-btn').setAttribute('aria-pressed', String(on));
+  SFX.prime();
+  if (Narrator.blocked) return Narrator.resume();
+  Narrator.setEnabled(SFX.toggle());
+  paintSoundButton();
 });
 
 /**
@@ -931,7 +886,7 @@ el('sound-btn').addEventListener('click', () => {
  *
  * Deliberately not folded into the sound button: this game's alarms and its
  * narrator are the game, and the music is not. Somebody who wants one without
- * the other should be able to have it â€” and because the preference is stored
+ * the other should be able to have it — and because the preference is stored
  * site-wide, pressing it here settles the question for every game.
  */
 function paintMusicButton() {
@@ -970,29 +925,28 @@ function refreshVoices() {
 
 el('voice-select').addEventListener('change', (event) => {
   Narrator.setVoice(event.target.value);
-  SFX.prime();
-  // Say something in the new voice, so picking one is a decision you can hear.
-  Narrator.say('sound_check');
+  if (state?.phase === 'lobby') testVoice();
 });
+
+function testVoice() {
+  Narrator.cancel();
+  if (!SFX.enabled) el('sound-btn').click();
+  SFX.prime();
+  Narrator.say('sound_check');
+}
+el('voice-test').addEventListener('click', () => {
+  if (Narrator.speaking) Narrator.cancel();
+  else testVoice();
+});
+window.speechSynthesis?.addEventListener?.('voiceschanged', refreshVoices);
 
 refreshVoices();
 setTimeout(refreshVoices, 1200);
 setTimeout(refreshVoices, 3500);
 
-// Mount both stages once; every sequence reuses them. The film goes in after
-// the cutscene layer so the roll call and the title draw over it, not under.
-
-el('sound-btn').textContent = SFX.enabled ? 'Sound on' : 'Sound off';
+paintSoundButton();
 Narrator.setEnabled(SFX.enabled);
 paintMusicButton();
 
-/*
- * Ask for the bed before the first state arrives.
- *
- * This screen opens on the lobby and stays there until a host does something,
- * which can be several minutes. The request is safe this early: the module
- * remembers it and starts on the first gesture â€” the one the sound gate is
- * about to collect anyway â€” and the next game_state either confirms the lobby
- * or stops it.
- */
+// Music waits for a local gesture and stops when the game starts.
 syncLobbyMusic('lobby');

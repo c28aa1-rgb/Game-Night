@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
-   MAFIA â€” THE HOUSE STYLE
+   MAFIA — THE HOUSE STYLE
 
    A back room in 1931. Two surfaces, and which one you are looking at tells
    you what time it is without reading a word:
@@ -9,7 +9,7 @@
      day     the ledger. Aged paper, fountain-pen black, a red column rule.
              Everything is written down now, in front of everybody.
 
-   That flip is the signature. It is not decoration â€” night and day is the
+   That flip is the signature. It is not decoration — night and day is the
    state the whole game turns on, and a room glancing up from an argument
    should know which one it is from the doorway.
 
@@ -24,28 +24,31 @@
    nothing else.
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Limelight&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap');
+@font-face {font-family:Limelight;src:url('/mafia/limelight.woff2') format('woff2');font-display:swap}
+@font-face {font-family:'Bebas Neue';src:url('/mafia/bebas-neue.woff2') format('woff2');font-display:swap}
+@font-face {font-family:'DM Mono';src:url('/mafia/dm-mono.woff2') format('woff2');font-display:swap}
+@font-face {font-family:'DM Sans';src:url('/hub/fonts/dm-sans.woff2') format('woff2');font-weight:100 900;font-display:swap}
 
 :root {
-  /* Night â€” the club ------------------------------------------------------- */
+  /* Night — the club ------------------------------------------------------- */
   /* Warm blacks, never neutral: this room is lit by a filament, not a screen. */
-  --smoke: #14100E;
-  --velvet: #221A17;
-  --velvet-hi: #2E2320;
-  --line: #40342C88;
-  --line-solid: #40342C;
+  --smoke: #100e16;
+  --velvet: #221a20;
+  --velvet-hi: #322028;
+  --line: #6b453788;
+  --line-solid: #6b4537;
 
   /* Ink -------------------------------------------------------------------- */
-  --bone: #EDE3D0;
-  --muted: #93826D;
+  --bone: #fff1cc;
+  --muted: #d0b7a1;
 
   /* Signals ---------------------------------------------------------------- */
   /* Oxblood is the family's colour and the pen's. Brass is the house's. */
-  --oxblood: #8E1B22;
-  --brass: #C9A227;
+  --oxblood: #e84732;
+  --brass: #ffbf60;
   --bulb: #F0BE5C;
   /* Billiard cloth. "Clean", "confirmed", "your side won". */
-  --baize: #2F7D62;
+  --baize: #81daba;
 
   --oxblood-glow: rgba(142, 27, 34, 0.34);
   --brass-glow: rgba(201, 162, 39, 0.30);
@@ -65,7 +68,7 @@
   --terminal-glow: var(--baize-glow);
   --hull: var(--smoke);
 
-  /* Day â€” the ledger ------------------------------------------------------- */
+  /* Day — the ledger ------------------------------------------------------- */
   --paper: #E2D7C0;
   --paper-hi: #EFE7D6;
   --paper-edge: #C9BB9E;
@@ -76,14 +79,13 @@
 
   /* Type ------------------------------------------------------------------- */
   /* Bebas does the work: phase names, player names, the clock, read from ten
-     feet away. Limelight is genuine Deco and is rationed to three things â€”
-     the wordmark, the newspaper masthead, and the final verdict. Baskerville
-     is what the paper is set in. Courier is what a 1931 office typed on, and
-     it does every label, code and figure. */
+     feet away. Limelight is genuine Deco and is rationed to three things —
+     the wordmark, the newspaper masthead, and the final verdict. DM Sans handles body copy.
+     DM Mono handles labels, codes and figures. */
   --font-display: 'Bebas Neue', 'Haettenschweiler', Impact, sans-serif;
   --font-deco: 'Limelight', 'Bebas Neue', serif;
-  --font-body: 'Libre Baskerville', Georgia, 'Times New Roman', serif;
-  --font-mono: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+  --font-body: 'DM Sans',sans-serif;
+  --font-mono: 'DM Mono', 'Courier New', ui-monospace, monospace;
 
   /* Motion ----------------------------------------------------------------- */
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -99,7 +101,7 @@
  * Daylight. Set on the TV only, by tv.js, from the phase.
  *
  * Everything below re-points the *same* semantic tokens at the paper set, so
- * no component needs to know which surface it is being drawn on â€” a panel is
+ * no component needs to know which surface it is being drawn on — a panel is
  * a panel, and it turns from leather into a pasted card on its own.
  */
 .tv[data-surface='day'] {
@@ -148,7 +150,7 @@ html, body {
 
 /*
  * Deco display caps are drawn wide on purpose, and letter-spacing puts a gap
- * after the LAST glyph as well as between them â€” which drags centred text
+ * after the LAST glyph as well as between them — which drags centred text
  * half a gap to the left of true centre. Every tracked-out centred heading
  * gives exactly half of it back.
  *
@@ -234,7 +236,7 @@ html, body {
 }
 
 /*
- * Deco corner brackets. Two mitred rules per corner, stepped â€” the corner
+ * Deco corner brackets. Two mitred rules per corner, stepped — the corner
  * treatment on a 1930s menu card or a theatre bill.
  */
 .bracket { position: relative; }
@@ -315,7 +317,7 @@ html, body {
 }
 
 /* --------------------------------------------------------------------------
-   Player chips â€” colour swatch and name, never one without the other
+   Player chips — colour swatch and name, never one without the other
    -------------------------------------------------------------------------- */
 
 .town {
@@ -354,7 +356,7 @@ html, body {
 
    The signature transition. Press photographers at a crime scene: a white
    blowout that arrives in two frames and falls off slowly, with the pop and
-   the tinkle of the spent bulb under it. Fires before every hard cut â€” a body
+   the tinkle of the spent bulb under it. Fires before every hard cut — a body
    in the morning, a name voted out, a role turned face up.
 
    Replaces nothing gently: this is the moment the room looks up.
@@ -387,7 +389,7 @@ html, body {
    The bulb over the table
 
    Night only. A warm pool that drifts, because it is hanging off a flex and
-   somebody keeps knocking the table. Off by day â€” daylight has no source.
+   somebody keeps knocking the table. Off by day — daylight has no source.
    -------------------------------------------------------------------------- */
 
 .lamp {
