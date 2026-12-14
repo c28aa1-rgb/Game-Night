@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 
-export { React, AnimatePresence, motion, useEffect, useMemo, useRef, useState };
+export { React, AnimatePresence, motion, MotionConfig, useReducedMotion, useEffect, useMemo, useRef, useState };
 
 export const STORE_KEY = 'chameleon.player';
 export const SHARED_NAME = 'arcade.name';
@@ -96,18 +96,29 @@ export function formatClock(ms) {
 }
 
 export function Brand({ small = false }) {
-  return <div className={`brand ${small ? 'brand--small' : ''}`} aria-label="Chameleon">
-    {'CHAMELEON'.split('').map((letter, index) => (
-      <span key={`${letter}-${index}`} style={{ '--brand-color': SPECTRUM[index % SPECTRUM.length] }}>{letter}</span>
-    ))}
-  </div>;
+  return <div className={`brand ${small ? 'brand--small' : ''}`} role="img" aria-label="Chameleon" />;
 }
 
-export function ScoreStrip({ state, compact = false }) {
-  return <div className={`scorestrip ${compact ? 'scorestrip--compact' : ''}`} aria-label="Match score">
-    <div className="scorestrip__side scorestrip__side--town"><span>Town</span><strong>{state?.scores?.town ?? 0}</strong></div>
-    <div className="scorestrip__target"><span>First to</span><b>{state?.config?.targetScore ?? 10}</b></div>
-    <div className="scorestrip__side scorestrip__side--chameleon"><strong>{state?.scores?.chameleon ?? 0}</strong><span>Chameleon</span></div>
+export function ScoreStrip({ state, playerId, full = false }) {
+  const ranks = [...state.players].sort((a, b) => state.scores[b.id] - state.scores[a.id]);
+  const goal = state.config.targetScore;
+  if (playerId && !full) return <div className="myscore">
+    <b>You · {state.scores[playerId] ?? 0} pts</b>
+    <span>First to {goal}</span>
+    <span>Lead · {state.scores[ranks[0]?.id] ?? 0}</span>
+  </div>;
+  return <div className={`scorestrip ${full ? 'standings' : ''}`} aria-label="Individual scores">
+    {!full && <b className="goal">First to {goal}</b>}
+    <div className="scores" style={{ '--columns': Math.min(ranks.length, ranks.length > 6 ? Math.ceil(ranks.length / 2) : 6) }}>
+      {ranks.map((player) => {
+        const gained = state.roundResult?.awards?.[player.id];
+        return <div className="score" key={player.id} style={{ '--player': player.colour.hex }}>
+          <span>{player.name}</span>
+          {gained > 0 && <em>+{gained}</em>}
+          <b>{state.scores[player.id]}</b>
+        </div>;
+      })}
+    </div>
   </div>;
 }
 
@@ -123,8 +134,9 @@ export function PlayerChip({ player, active = false, voted = false, compact = fa
 }
 
 export function WordGrid({ words = [], targetWord = null, interactive = false, selected = null, onSelect, muted = false, compact = false, phaseKey = '' }) {
+  const reduced = useReducedMotion();
   return <motion.div className={`wordgrid ${interactive ? 'wordgrid--interactive' : ''} ${muted ? 'wordgrid--muted' : ''} ${compact ? 'wordgrid--compact' : ''}`}
-    key={`${phaseKey}:${words.join('|')}`} initial="hidden" animate="show"
+    key={`${phaseKey}:${words.join('|')}`} initial={reduced ? false : "hidden"} animate="show"
     variants={{ hidden: {}, show: { transition: { staggerChildren: 0.014, delayChildren: 0.05 } } }}>
     {words.map((word, index) => {
       const isTarget = targetWord && word === targetWord;
@@ -132,7 +144,8 @@ export function WordGrid({ words = [], targetWord = null, interactive = false, s
       const Cell = interactive ? motion.button : motion.div;
       return <Cell key={`${word}-${index}`} type={interactive ? 'button' : undefined}
         className={`wordcell ${isTarget ? 'is-target' : ''} ${isSelected ? 'is-selected' : ''}`}
-        style={{ '--cell-color': SPECTRUM[index % SPECTRUM.length], '--wave-delay': `${index * 18}ms` }}
+        data-long={word.length > 9}
+        style={{ '--cell-color': SPECTRUM[(index % 5) + Math.floor(index / 10)] }}
         onClick={interactive ? () => onSelect?.(word) : undefined}
         aria-pressed={interactive ? isSelected : undefined}
         variants={{ hidden: { opacity: 0, y: 10, scale: 0.97 }, show: { opacity: 1, y: 0, scale: 1 } }}
@@ -146,10 +159,11 @@ export function WordGrid({ words = [], targetWord = null, interactive = false, s
 }
 
 export function PhaseShell({ phase, children, className = '' }) {
+  const reduced = useReducedMotion();
   return <motion.section key={phase} className={`phase ${className}`}
     initial={{ opacity: 0, y: 14, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }}
     exit={{ opacity: 0, y: -8, scale: 0.995 }}
-    transition={{ duration: 0.36, ease: [0.05, 0.7, 0.1, 1] }}>
+    transition={{ duration: reduced ? 0 : 0.24, ease: [0.05, 0.7, 0.1, 1] }}>
     {children}
   </motion.section>;
 }
@@ -182,19 +196,14 @@ export function useChameleonAudio(state, enabled, options = {}) {
 export function resultCopy(state) {
   const result = state?.roundResult;
   if (!result) return { eyebrow: 'Round complete', title: 'Pattern exposed', detail: '' };
-  if (result.reason === 'wrong_accusation') return {
-    eyebrow: 'The room chose wrong',
-    title: 'The Chameleon blended in',
-    detail: `Chameleon +${result.chameleonPoints}`,
-  };
-  if (result.reason === 'runoff_tie') return {
-    eyebrow: 'The runoff tied',
-    title: result.guessCorrect ? 'The Chameleon found the word' : 'The room never found one voice',
-    detail: `Chameleon +${result.chameleonPoints}`,
+  if (!result.caught) return {
+    eyebrow: result.reason === 'runoff_tie' ? 'The runoff tied' : 'Wrong accusation',
+    title: 'The Chameleon escaped',
+    detail: 'Chameleon +2',
   };
   return {
-    eyebrow: result.caught ? 'Caught in the pattern' : 'Still hidden',
-    title: result.guessCorrect ? 'The Chameleon guessed it' : 'The disguise failed',
-    detail: `Town +${result.townPoints} · Chameleon +${result.chameleonPoints}`,
+    eyebrow: 'Caught in the act',
+    title: result.guessCorrect ? 'The Chameleon guessed it' : 'The word stayed secret',
+    detail: result.guessCorrect ? 'Chameleon +1' : 'Everyone else +2 each',
   };
 }

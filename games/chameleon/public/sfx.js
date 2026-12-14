@@ -135,7 +135,7 @@
         tone(164.81, at + .16, .86, { type: 'sine', to: 123.47, level: .1, filter: 720 });
       }
     } else if (kind === 'game_over') {
-      const townWon = detail.winner === 'town';
+      const townWon = detail.result?.caught && !detail.result.guessCorrect;
       const steps = townWon ? [0, 4, 7, 12, 16] : [0, 3, 7, 12, 15];
       steps.forEach((step, i) => tone(semitone(174.61, step), at + i * .11, 1.55, { type: 'triangle', level: .085, filter: townWon ? 3000 : 2200 }));
       tone(townWon ? 87.31 : 82.41, at + .34, 1.8, { type: 'sine', level: .12, filter: 600 });

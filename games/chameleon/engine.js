@@ -64,7 +64,7 @@ function createGameState(code) {
     players: [],
     hostId: null,
     config: defaultConfig(),
-    scores: { town: 0, chameleon: 0 },
+    scores: {},
     roundNo: 0,
     category: null,
     grid: [],
@@ -107,7 +107,7 @@ function startMatch(room, decks, random = Math.random) {
   validateDecks(decks);
   if (room.players.length < MIN_PLAYERS) throw new Error(`Chameleon needs ${MIN_PLAYERS} players.`);
   if (room.players.length > MAX_PLAYERS) throw new Error(`Chameleon supports at most ${MAX_PLAYERS} players.`);
-  room.scores = { town: 0, chameleon: 0 };
+  room.scores = Object.fromEntries(room.players.map(({ id }) => [id, 0]));
   room.roundNo = 0;
   room.history = [];
   room.winner = null;
@@ -215,24 +215,13 @@ function beginChameleonGuess(room, reason) {
     accusedId: room.accusedId,
     caught: room.accusedId === room.chameleonId,
     guessCorrect: null,
-    townPoints: room.accusedId === room.chameleonId ? 2 : 0,
-    chameleonPoints: 0,
   };
-  if (room.roundResult.townPoints) room.scores.town += room.roundResult.townPoints;
   return room;
 }
 
 function finishWithoutGuess(room, reason) {
   room.phase = PHASES.REVEAL;
-  room.roundResult = {
-    reason,
-    accusedId: room.accusedId,
-    caught: false,
-    guessCorrect: null,
-    townPoints: 0,
-    chameleonPoints: 2,
-  };
-  room.scores.chameleon += 2;
+  room.roundResult = { reason, accusedId: room.accusedId, caught: false, guessCorrect: null };
   sealRound(room);
   return room;
 }
@@ -265,7 +254,7 @@ function resolveRunoffVote(room) {
   const leaders = topIds(counts);
   if (leaders.length === 1) return accuse(room, leaders[0], 'runoff');
   room.accusedId = null;
-  return beginChameleonGuess(room, 'runoff_tie');
+  return finishWithoutGuess(room, 'runoff_tie');
 }
 
 function castVote(room, voterId, targetId) {
@@ -290,14 +279,21 @@ function closeVoteOnTimer(room) {
 }
 
 function calculateWinner(room) {
-  const { town, chameleon } = room.scores;
-  const target = room.config.targetScore;
-  if (town < target && chameleon < target) return null;
-  if (town === chameleon) return null;
-  return town > chameleon ? 'town' : 'chameleon';
+  const scores = new Map(room.players.map(({ id }) => [id, room.scores[id]]));
+  const leaders = topIds(scores);
+  return leaders.length === 1 && scores.get(leaders[0]) >= room.config.targetScore ? leaders[0] : null;
 }
 
 function sealRound(room) {
+  const { caught, guessCorrect } = room.roundResult;
+  const escapePoints = !caught ? 2 : guessCorrect ? 1 : 0;
+  const otherPoints = caught && !guessCorrect ? 2 : 0;
+  const awards = {};
+  for (const { id } of room.players) {
+    awards[id] = id === room.chameleonId ? escapePoints : otherPoints;
+    room.scores[id] += awards[id];
+  }
+  room.roundResult.awards = awards;
   const winner = calculateWinner(room);
   const record = {
     round: room.roundNo,
@@ -326,8 +322,6 @@ function submitChameleonGuess(room, playerId, word) {
   const correct = chosen === room.targetWord;
   room.chameleonGuess = chosen;
   room.roundResult.guessCorrect = correct;
-  room.roundResult.chameleonPoints = correct ? 3 : 2;
-  room.scores.chameleon += room.roundResult.chameleonPoints;
   room.phase = PHASES.REVEAL;
   sealRound(room);
   return room;
@@ -337,8 +331,6 @@ function closeGuessOnTimer(room) {
   if (room.phase !== PHASES.CHAMELEON_GUESS) throw new Error('The guess window is closed.');
   room.chameleonGuess = null;
   room.roundResult.guessCorrect = false;
-  room.roundResult.chameleonPoints = 2;
-  room.scores.chameleon += 2;
   room.phase = PHASES.REVEAL;
   sealRound(room);
   return room;
@@ -374,6 +366,7 @@ module.exports = {
   resolveRunoffVote,
   startMatch,
   startRound,
+  calculateWinner,
   submitChameleonGuess,
   validateDecks,
 };

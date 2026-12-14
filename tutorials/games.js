@@ -382,7 +382,7 @@ export const GAME_TUTORIALS = {
       },
       {
         title: 'Vote for the player who did not fit',
-        body: 'After all clues, choose one suspicious player on your phone. You cannot vote for yourself. The TV shows only how many ballots are in.',
+        body: 'After all clues, choose a player on your phone and confirm your vote. You cannot vote for yourself. The TV shows only how many ballots are in.',
         facts: ['Votes are private until the result.', 'A strict majority is needed to accuse someone immediately.'],
         scene: { layout: 'pair', action: 'chameleon-vote', phases: [
           { label: 'Choose a suspicious player' },
@@ -392,7 +392,7 @@ export const GAME_TUTORIALS = {
       },
       {
         title: 'No majority creates a runoff',
-        body: 'If nobody has a majority, the leading vote groups enter a second ballot. A single runoff leader is accused. Another tie sends the Chameleon to a final guess.',
+        body: 'If nobody has a majority, the leading vote groups enter a second ballot. A single runoff leader is accused. A tied runoff lets the Chameleon escape.',
         facts: ['Only runoff candidates appear on phones.', 'Runoff votes are also private.'],
         scene: { layout: 'phone', action: 'chameleon-runoff', phases: [
           { label: 'The top candidates enter the runoff' },
@@ -403,7 +403,7 @@ export const GAME_TUTORIALS = {
       {
         title: 'A caught Chameleon gets one final guess',
         body: 'If the accused player is the Chameleon, that phone chooses one word from the TV grid. Guessing the secret word is the Chameleon’s last escape.',
-        facts: ['Only the Chameleon can submit this guess.', 'A tied runoff also opens the final guess.'],
+        facts: ['Only the Chameleon can submit this guess.', 'Running out of time counts as a miss.'],
         scene: { layout: 'pair', action: 'chameleon-guess', phases: [
           { label: 'The Chameleon opens the word grid' },
           { label: 'One word is selected' },
@@ -412,17 +412,17 @@ export const GAME_TUTORIALS = {
       },
       {
         title: 'The round awards points',
-        body: 'A wrong Town accusation gives the Chameleon 2 points. Catching the Chameleon gives Town 2 points. The Chameleon also gets 3 for a correct final guess, or 2 for a miss or timeout.',
-        facts: ['The TV reveals the role, word, ballots, and final guess.', 'Both sides can score in a round where the Chameleon was caught.'],
+        body: 'Everyone scores individually. Escape for 2 points or guess correctly after being caught for 1 point. A miss or timeout gives everyone else 2 points each.',
+        facts: ['The TV shows the secret word and vote totals.', 'Keep your points as roles change.'],
         scene: { layout: 'tv', action: 'chameleon-score', phases: [
           { label: 'Wrong accusation · Chameleon +2' },
-          { label: 'Caught Chameleon · Town +2' },
-          { label: 'Correct final guess · Chameleon +3' },
+          { label: 'Missed guess · Others +2 each' },
+          { label: 'Correct final guess · Chameleon +1' },
         ] },
       },
       {
         title: 'Reach the target with a clear lead',
-        body: 'Deal new words and keep playing until Town or Chameleon reaches the target score and leads. Equal scores at the target mean one more round.',
+        body: 'Deal new words and keep playing until a player reaches the target and leads outright. If the leaders tie, keep playing.',
         facts: ['Play again keeps the room together.', 'Return to lobby goes back to setup with the same players.'],
         scene: { layout: 'tv', action: 'score-win', phases: [
           { label: 'New roles and a new secret word each round' },

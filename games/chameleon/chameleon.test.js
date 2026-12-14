@@ -66,7 +66,7 @@ test('clue advancement rejects a player speaking out of order', () => {
   assert.throws(() => Engine.advanceClue(room, wrong.id), /not your clue turn/i);
 });
 
-test('majority catch opens the Chameleon guess and awards both outcome scores', () => {
+test('only the caught Chameleon scores one point for a correct guess', () => {
   const room = start(roomWithPlayers());
   Engine.openClues(room);
   while (room.phase === Engine.PHASES.CLUE) Engine.advanceClue(room, Engine.activeSpeakerId(room));
@@ -77,26 +77,30 @@ test('majority catch opens the Chameleon guess and awards both outcome scores', 
   Engine.castVote(room, town[2].id, cham);
   Engine.castVote(room, cham, town[0].id);
   assert.equal(room.phase, Engine.PHASES.CHAMELEON_GUESS);
-  assert.equal(room.scores.town, 2);
+  assert.ok(Object.values(room.scores).every((score) => score === 0));
   Engine.submitChameleonGuess(room, cham, room.targetWord);
   assert.equal(room.phase, Engine.PHASES.REVEAL);
-  assert.deepEqual(room.scores, { town: 2, chameleon: 3 });
+  assert.deepEqual(room.scores, { p1: 1, p2: 0, p3: 0, p4: 0 });
   assert.equal(room.roundResult.guessCorrect, true);
   assert.equal(room.history.at(-1).ballots.length, 1);
   assert.equal(room.history.at(-1).ballots[0].counts[cham], 3);
 });
 
-test('failed Chameleon guess awards two points', () => {
+test('a miss gives two points to every other player, even one voting incorrectly', () => {
   const room = start(roomWithPlayers());
   Engine.openClues(room);
   while (room.phase === Engine.PHASES.CLUE) Engine.advanceClue(room, Engine.activeSpeakerId(room));
   const cham = room.chameleonId;
   const town = room.players.filter((player) => player.id !== cham);
-  town.forEach((player) => Engine.castVote(room, player.id, cham));
+  town.forEach((player, i) => Engine.castVote(room, player.id, i === 0 ? town[1].id : cham));
   Engine.castVote(room, cham, town[0].id);
+  if (room.phase === Engine.PHASES.RUNOFF) {
+    town.forEach((player) => Engine.castVote(room, player.id, cham));
+    Engine.castVote(room, cham, town[0].id);
+  }
   const wrong = room.grid.find((word) => word !== room.targetWord);
   Engine.submitChameleonGuess(room, cham, wrong);
-  assert.deepEqual(room.scores, { town: 2, chameleon: 2 });
+  assert.deepEqual(room.scores, { p1: 0, p2: 2, p3: 2, p4: 2 });
   assert.equal(room.roundResult.guessCorrect, false);
 });
 
@@ -118,10 +122,10 @@ test('plurality without a majority enters a runoff; a wrong runoff accusation re
   }
   assert.equal(room.phase, Engine.PHASES.REVEAL);
   assert.equal(room.roundResult.reason, 'wrong_accusation');
-  assert.equal(room.scores.chameleon, 2);
+  assert.deepEqual(room.scores, { p1: 2, p2: 0, p3: 0, p4: 0 });
 });
 
-test('a tied runoff gives the Chameleon a final guess', () => {
+test('a tied runoff means nobody caught the Chameleon', () => {
   const room = start(roomWithPlayers());
   Engine.openClues(room);
   while (room.phase === Engine.PHASES.CLUE) Engine.advanceClue(room, Engine.activeSpeakerId(room));
@@ -134,8 +138,9 @@ test('a tied runoff gives the Chameleon a final guess', () => {
   Engine.castVote(room, y, x);
   Engine.castVote(room, remaining[0], x);
   Engine.castVote(room, remaining[1], y);
-  assert.equal(room.phase, Engine.PHASES.CHAMELEON_GUESS);
+  assert.equal(room.phase, Engine.PHASES.REVEAL);
   assert.equal(room.roundResult.reason, 'runoff_tie');
+  assert.deepEqual(room.scores, { p1: 2, p2: 0, p3: 0, p4: 0 });
 });
 
 test('self-votes and out-of-grid guesses are rejected', () => {
@@ -144,17 +149,32 @@ test('self-votes and out-of-grid guesses are rejected', () => {
   while (room.phase === Engine.PHASES.CLUE) Engine.advanceClue(room, Engine.activeSpeakerId(room));
   assert.throws(() => Engine.castVote(room, 'p1', 'p1'), /somebody else/i);
   room.phase = Engine.PHASES.CHAMELEON_GUESS;
-  room.roundResult = { townPoints: 0, chameleonPoints: 0 };
+  room.roundResult = { caught: true };
   assert.throws(() => Engine.submitChameleonGuess(room, room.chameleonId, 'Not on the grid'), /from the grid/i);
+});
+
+test('timeout with 12 players scores once and names the individual winner', () => {
+  const room = start(roomWithPlayers(12), { targetScore: 5 });
+  room.scores.p12 = 4;
+  room.phase = Engine.PHASES.CHAMELEON_GUESS;
+  room.roundResult = { caught: true };
+  Engine.closeGuessOnTimer(room);
+  assert.equal(room.winner, 'p12');
+  assert.equal(room.scores.p12, 6);
+  assert.equal(room.scores.p1, 0);
+  assert.equal(room.scores.p3, 2);
+  assert.throws(() => Engine.closeGuessOnTimer(room), /closed/);
+  Engine.finishReveal(room, decks);
+  assert.equal(room.phase, Engine.PHASES.GAME_OVER);
 });
 
 test('equal scores at the target continue into sudden death', () => {
   const room = start(roomWithPlayers(), { targetScore: 5 });
-  room.scores = { town: 5, chameleon: 2 };
+  room.scores = { p1: 4, p2: 5, p3: 1, p4: 0 };
   room.phase = Engine.PHASES.CHAMELEON_GUESS;
-  room.roundResult = { reason: 'vote', accusedId: room.chameleonId, caught: true, guessCorrect: null, townPoints: 0, chameleonPoints: 0 };
+  room.roundResult = { reason: 'vote', accusedId: room.chameleonId, caught: true, guessCorrect: null };
   Engine.submitChameleonGuess(room, room.chameleonId, room.targetWord);
-  assert.deepEqual(room.scores, { town: 5, chameleon: 5 });
+  assert.deepEqual(room.scores, { p1: 5, p2: 5, p3: 1, p4: 0 });
   assert.equal(room.winner, null);
   Engine.finishReveal(room, decks, () => 0.5);
   assert.equal(room.phase, Engine.PHASES.DEAL);
@@ -215,6 +235,10 @@ test('full Socket.IO match keeps the secret private and reaches game over', { ti
   }, `server did not start:\n${stderr || stdout}`, 30000);
 
   const tv = makeClient(base);
+  const tallies = [];
+  tv.socket.on('state', (state) => {
+    if (state.phase === 'tally') tallies.push(state);
+  });
   const players = Array.from({ length: 4 }, () => makeClient(base));
   t.after(() => [tv, ...players].forEach((client) => client.socket.close()));
   await Promise.all([tv, ...players].map((client) => new Promise((resolve) => client.socket.on('connect', resolve))));
@@ -261,7 +285,8 @@ test('full Socket.IO match keeps the secret private and reaches game over', { ti
   assert.equal((await emitAck(cham.socket, 'submit_chameleon_guess', { word: target })).ok, true);
   await waitUntil(() => tv.state.phase === 'reveal', 'round did not reveal');
   assert.equal(tv.state.targetWord, target);
-  assert.deepEqual(tv.state.scores, { town: 2, chameleon: 3 });
+  const firstScores = Object.fromEntries(players.map((p) => [p.privateState.playerId, p === cham ? 1 : 0]));
+  assert.deepEqual(tv.state.scores, firstScores);
   assert.equal(tv.state.tally.ballots.at(-1).counts[cham.privateState.playerId], 3);
 
   await emitAck(players[0].socket, 'continue_round');
@@ -279,11 +304,25 @@ test('full Socket.IO match keeps the secret private and reaches game over', { ti
   for (const voter of voters) await emitAck(voter.socket, 'cast_vote', { targetId: wrong.privateState.playerId });
   await emitAck(wrong.socket, 'cast_vote', { targetId: voters[0].privateState.playerId });
   await waitUntil(() => tv.state.phase === 'reveal', 'wrong accusation did not resolve');
-  assert.deepEqual(tv.state.scores, { town: 2, chameleon: 5 });
-  await emitAck(players[0].socket, 'continue_round');
-  await waitUntil(() => tv.state.phase === 'game_over', 'target score did not end the match');
-  assert.equal(tv.state.winner, 'chameleon');
+  assert.deepEqual(tv.state.scores, { ...firstScores, [secondCham.privateState.playerId]: 2 });
+  assert.equal(tv.state.winner, null);
+  assert.equal(tv.state.history.length, 2);
+  assert.ok(tallies.some((state) => state.roundNo === 2));
+  for (const state of tallies) {
+    assert.equal(state.targetWord, null);
+    assert.equal(state.roundResult?.awards, undefined);
+    assert.equal(state.winner, null);
+    if (state.roundNo === 2) assert.deepEqual(state.scores, firstScores);
+    assert.equal(state.history.length, state.roundNo - 1);
+  }
+  for (const record of tv.state.history) {
+    assert.ok(record.ballots.length);
+    for (const ballot of record.ballots) {
+      assert.ok(ballot.counts);
+      assert.equal(ballot.ballots, undefined);
+    }
+  }
   assert.equal((await emitAck(tv.socket, 'end_game')).ok, true);
   await waitUntil(() => tv.state.phase === 'lobby', 'TV end-game control did not return to lobby');
-  assert.deepEqual(tv.state.scores, { town: 0, chameleon: 0 });
+  assert.deepEqual(Object.values(tv.state.scores), [0, 0, 0, 0]);
 });

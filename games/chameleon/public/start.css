@@ -1,15 +1,51 @@
-body { min-height: 100svh; overflow: hidden; }
-.start { position: relative; min-height: 100svh; display: grid; place-items: center; overflow: hidden; background: repeating-radial-gradient(circle at 78% 18%, transparent 0 72px, rgba(130,84,199,.08) 73px 88px, transparent 89px 132px), var(--night); }
-.start::before { content: "?"; position: absolute; right: 5vw; bottom: -16vw; color: rgba(246,212,71,.07); font: 900 58vw/.8 var(--display); pointer-events: none; }
-.start__choice { position: relative; z-index: 1; display: grid; width: min(700px, calc(100% - 2rem)); place-content: center; gap: 1.4rem; padding: clamp(2rem, 6vw, 6rem) 0; }
-.start__choice .brand { justify-content: flex-start; font-size: clamp(2.7rem, 6vw, 6.5rem); }
-.start__choice h1 { margin: 0; max-width: 12ch; font: 900 clamp(2.5rem, 5vw, 5rem)/.9 var(--display); letter-spacing: -.055em; }
-.start__choice p { max-width: 42ch; margin: 0; color: var(--muted); }
-.start__buttons { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
-.start__buttons a { display: grid; gap: .35rem; min-height: 105px; padding: 1rem; border: 1px solid #403946; border-radius: 6px; background: #121014; color: var(--chalk); text-decoration: none; transition: transform var(--standard) var(--ease), border-color var(--standard); }
-.start__buttons a:hover { transform: translateY(-4px); border-color: var(--pollen); }
-.start__buttons b { font: 900 1.5rem/1 var(--display); }
-.start__buttons span { color: var(--muted); font-size: .8rem; }
-.game-night-link { position: fixed; z-index: 4; left: clamp(1rem, 3vw, 2.5rem); top: clamp(1rem, 3vw, 2.5rem); color: #aaa397; font: 700 .7rem/1 var(--utility); letter-spacing: .08em; text-transform: uppercase; text-underline-offset: .25em; }
-.game-night-link:hover { color: var(--pollen); }
-@media (max-width: 780px) { body { overflow: auto; } .start__choice { padding-block: 2rem; } }
+.start {
+  min-height:100svh; padding:1.6vh 0 1vh; position:relative; display:flex;
+  flex-direction:column; align-items:center; justify-content:center; isolation:isolate;
+}
+.start .back { position:absolute; left:max(16px,env(safe-area-inset-left)); top:max(16px,env(safe-area-inset-top)); z-index:2 }
+.start .camouflage { background:#020203 }
+.start .camouflage::after { opacity:.14; mask:linear-gradient(black,transparent),repeating-radial-gradient(circle,transparent 0 2.6vw,#000 2.7vw 4.6vw,transparent 4.7vw 5.7vw); mask-composite:intersect }
+.start .poster { width:min(100%,130svh); animation:uncover .65s var(--ease) }
+@keyframes uncover { from { opacity:0; transform:translateY(15px) } }
+.start nav {
+  position:relative; margin-top:-2.4vh; display:grid; grid-template-columns:1fr 1fr; gap:18px;
+  width:min(92%,clamp(740px,58vw,1050px));
+}
+.start nav a {
+  display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:16px; padding:clamp(13px,2vh,22px) 22px;
+  border:1px solid #fdf2da52; border-radius:15px; background:#1f1d26; color:var(--chalk);
+  box-shadow:0 4px #393342; transition:transform .2s var(--ease), border-color .2s;
+}
+.start nav a:first-child { background:var(--leaf); color:var(--night); box-shadow:0 4px #718f23 }
+.start nav a:hover { transform:translateY(-4px); border-color:var(--chalk) }
+.start nav span { font-size:clamp(13px,1vw,17px); font-weight:600 }
+.start nav span:last-child { font-size:27px }
+.start nav strong { font:700 clamp(22px,1.8vw,32px)/1.22 var(--display); letter-spacing:-.035em; display:block }
+.start svg { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.start p { margin:clamp(18px,3.2vh,42px) 0 1vh; color:var(--muted); font-size:clamp(14px,1.06vw,22px); font-weight:700 }
+.start i { display:inline-block; width:6px; height:6px; border-radius:50%; margin:0 .7em; vertical-align:middle; background:var(--pink) }
+.start i+i { background:var(--teal) }
+.start footer { display:flex; gap:30px }
+.start footer button { display:flex; align-items:center; min-height:44px; gap:8px; font-weight:750; font-size:15px }
+.start footer button:hover { color:var(--gold) }
+.start footer svg { width:20px; height:20px; color:var(--gold) }
+@media(max-aspect-ratio: 3/2) { .start { padding-top:65px } }
+@media(max-width:750px) and (orientation:portrait) {
+  .start { padding: max(76px,env(safe-area-inset-top)) 0 24px; justify-content:start; overflow:hidden }
+  .start .poster { width:111%; margin-top:2vh }
+  .start nav { grid-template-columns:1fr; gap:16px; width:min(91%,440px); margin-top:3vh }
+  .start nav a { padding:16px; gap:11px }
+  .start nav span { font-size:clamp(11px,3.25vw,14px) }
+  .start nav strong { font-size:clamp(20px,5.7vw,25px) }
+  .start .back { top:max(12px,env(safe-area-inset-top)) }
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .start { padding-top:2vh }
+  .start .poster { width:115svh }
+  .start nav { width:min(88%,650px); gap:12px }
+  .start nav a { padding:10px 14px; gap:8px }
+  .start nav strong { font-size:18px }
+  .start nav span { font-size:11px }
+  .start nav svg { width:23px }
+  .start p { margin:14px 0 0; font-size:12px }
+}

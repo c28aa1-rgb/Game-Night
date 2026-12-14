@@ -139,7 +139,7 @@ function SceneEffect({ action, type, phase, reduced }) {
   if (action === 'chameleon-guess' && type === 'phone') return <ChoiceCard title="FINAL GUESS" items={['False Alarm', 'Missing Sock', 'Secret Note']} selected={phase % 3} />;
 
   if (action === 'chameleon-score' && type === 'tv') {
-    const points = ['CHAMELEON +2', 'TOWN +2', 'CHAMELEON +3'];
+    const points = ['CHAMELEON +2', 'OTHERS +2 EACH', 'CHAMELEON +1'];
     return <motion.div className="scene-effect scene-result-score" key={phase} initial={{ opacity: 0, y: 16, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }}>{points[phase]}</motion.div>;
   }
 

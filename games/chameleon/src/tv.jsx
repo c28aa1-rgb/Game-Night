@@ -1,5 +1,5 @@
 import {
-  React, AnimatePresence, motion, useEffect, useMemo, useRef, useState,
+  React, AnimatePresence, MotionConfig, motion, useEffect, useState,
   Brand, PHASE_LABELS, PhaseShell, PlayerChip, ScoreStrip, WordGrid,
   formatClock, playerById, resultCopy, roomFromUrl, useChameleonAudio, useClock, useRoomSocket,
 } from './shared.jsx';
@@ -12,14 +12,12 @@ function TV() {
   const [sound, setSound] = useState(() => localStorage.getItem('chameleon.sound') !== 'off');
   const [menuOpen, setMenuOpen] = useState(false);
   const [armedAction, setArmedAction] = useState(null);
-  const registered = useRef(false);
   const { connected, emit } = useRoomSocket(({ state: next }) => next && setState(next));
   const clock = useClock(state);
   useChameleonAudio(state, sound);
 
   useEffect(() => {
-    if (!connected || registered.current) return;
-    registered.current = true;
+    if (!connected) return;
     emit('register_tv', { code: roomFromUrl() }).then((result) => {
       if (result.error) return setNotice(result.error);
       window.history.replaceState({}, '', `/chameleon/tv?room=${result.code}`);
@@ -29,6 +27,7 @@ function TV() {
 
   useEffect(() => {
     if (!state?.code) return;
+    setJoin(null);
     fetch(`/chameleon/api/join-info?code=${encodeURIComponent(state.code)}`)
       .then((response) => response.json()).then(setJoin).catch(() => setJoin(null));
   }, [state?.code]);
@@ -68,24 +67,27 @@ function TV() {
   const guessingPlayer = playerById(state, state.guessingPlayerId);
 
   return <main className={`tv tv--${state.phase}`}>
-    <div className="camouflage" aria-hidden="true"><span /><span /><span /><span /><span /></div>
+    <div className="camouflage" aria-hidden="true"></div>
     <header className="tvbar">
-      <Brand small />
-      <div className="tvbar__phase"><span className="utility">Round {Math.max(1, state.roundNo)}</span><strong>{PHASE_LABELS[state.phase]}</strong></div>
+      {state.phase === 'lobby' ? <a className="back" href="/">← Game Night</a> : <>
+        <Brand small />
+        <div className="tvbar__phase"><span className="utility">Round {state.roundNo}</span><strong>{PHASE_LABELS[state.phase]}</strong></div>
+      </>}
+      {state.phaseMs > 0 && <div className="deadline" style={{ transform: `scaleX(${Math.min(1,clock / state.phaseMs)})` }} />}
       <div className="tvbar__actions">
-        {state.phase !== 'lobby' && state.phase !== 'game_over' && <span className={`clock ${clock > 0 && clock < 10000 ? 'is-urgent' : ''}`}>{state.paused ? 'PAUSED' : formatClock(clock)}</span>}
+        {state.phase !== 'lobby' && state.phase !== 'game_over' && (state.phaseMs > 0 || state.paused) && <span className={`clock ${clock > 0 && clock < 10000 ? 'is-urgent' : ''}`}>{state.paused ? 'PAUSED' : formatClock(clock)}</span>}
         {state.phase !== 'lobby' && <div className="gamemenu"><button className="newroombtn" type="button" onClick={() => { setMenuOpen(!menuOpen); setArmedAction(null); }} aria-expanded={menuOpen}>Game menu <span>⌄</span></button>{menuOpen && <motion.div className="gamemenu__list" initial={{ opacity: 0, y: -7, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }}><button onClick={() => requestAction('new')}>{armedAction === 'new' ? 'Tap again · New game' : 'New game'}</button><button onClick={() => requestAction('lobby')}>{armedAction === 'lobby' ? 'Tap again · Return to lobby' : 'Return to lobby'}</button><button onClick={() => requestAction('gamenight')}>{armedAction === 'gamenight' ? 'Tap again · Return to game night' : 'Return to game night'}</button></motion.div>}</div>}
         <button className="soundbtn" type="button" onClick={toggleSound} aria-pressed={sound}>{sound ? 'Sound on' : 'Sound off'}</button>
         <span className={`connection ${connected ? 'is-on' : ''}`} aria-label={connected ? 'Connected' : 'Reconnecting'} />
       </div>
     </header>
 
-    {state.phase !== 'lobby' && <ScoreStrip state={state} />}
+    {!['lobby', 'game_over'].includes(state.phase) && <ScoreStrip state={state} />}
 
     <AnimatePresence mode="wait">
       {state.phase === 'lobby' && <Lobby key="lobby" state={state} join={join} notice={notice} />}
       {state.phase === 'deal' && <Deal key="deal" state={state} />}
-      {state.phase === 'clue' && <Clue key={`clue-${state.clueRound}-${state.clueAt}`} state={state} speaker={activeSpeaker} />}
+      {state.phase === 'clue' && <Clue key="clue" state={state} speaker={activeSpeaker} />}
       {state.phase === 'voting' && <Vote key="voting" state={state} runoff={false} />}
       {state.phase === 'runoff' && <Vote key="runoff" state={state} runoff />}
       {state.phase === 'tally' && <Tally key={`tally-${state.roundNo}-${state.tally?.ballots?.length}`} state={state} />}
@@ -97,46 +99,50 @@ function TV() {
 }
 
 function Lobby({ state, join, notice }) {
+  const remaining = state.minPlayers - state.players.length;
   return <PhaseShell phase="lobby" className="lobby">
-    <div className="lobby__poster" aria-hidden="true"><div className="lobby__eye">?</div></div>
     <div className="lobby__copy">
-      <p className="kicker">Blend in. Figure it out. Don’t get caught.</p>
-      <h1>One word.<br />One player in the dark.</h1>
-      <p className="lede">Everyone sees the same grid. Everyone but the Chameleon knows which word matters.</p>
+      <h1 className="poster" aria-label="Chameleon" />
       <div className="lobby__join">
-        <div className="qrframe">{join?.qr ? <img src={join.qr} alt={`Join room ${state.code}`} /> : <span className="qrframe__empty" />}</div>
-        <div><span className="utility">Join on your phone</span><strong className="roomcode">{state.code}</strong><small>{join?.url || notice}</small></div>
+        <div className="qrframe">{join?.qr && <img src={join.qr} alt={`Join room ${state.code}`} />}</div>
+        <div><span className="utility">Scan to join on your phone</span><strong className="roomcode">{state.code}</strong><small>{join?.url?.split('://').at(-1) || notice}</small></div>
       </div>
     </div>
     <div className="lobby__roster">
-      <div className="rosterhead"><span className="utility">In the room</span><b>{state.players.length}/{state.maxPlayers}</b></div>
-      <div className="playerlist">
-        <AnimatePresence mode="popLayout">
-          {state.players.map((player) => <PlayerChip key={player.id} player={player} />)}
-        </AnimatePresence>
-        {!state.players.length && <p className="empty">The pattern is empty.</p>}
-      </div>
-      <p className="lobby__status">{state.players.length < state.minPlayers ? `Waiting for ${state.minPlayers - state.players.length} more` : `Ready when ${state.hostName} is`}</p>
+      <div className="rosterhead"><h2>In the room</h2><b>{state.players.length} / {state.maxPlayers}</b></div>
+      {state.players.length === 0 ? <div className="empty">
+        <span className="portrait" />
+        <strong>Who’s the Chameleon?</strong>
+        <p>Everyone but one player gets a secret word. Give a clue, listen closely and vote for the player bluffing.</p>
+      </div> : <div className="playerlist">
+        {state.players.map((player) => <PlayerChip key={player.id} player={player} />)}
+      </div>}
+      <p className="lobby__status">{remaining > 0 ? `Waiting for ${remaining} more player${remaining === 1 ? '' : 's'}` : `${state.hostName} can deal the roles`}</p>
     </div>
   </PhaseShell>;
 }
 
 function Deal({ state }) {
   return <PhaseShell phase="deal" className="boardphase boardphase--deal">
-    <div className="phasecopy"><span className="kicker">Category · {state.category}</span><h1>Check your cover.</h1><p>Your phone knows which side you’re on.</p></div>
+    <div className="phasecopy"><span className="kicker">Category · {state.category}</span><h1>Check your phone.</h1></div>
     <WordGrid words={state.grid} muted phaseKey={`deal-${state.roundNo}`} />
-    <div className="dealpulse"><span />Roles landing on phones</div>
+    <div className="dealpulse"><span />Peek at your role in private</div>
   </PhaseShell>;
 }
 
 function Clue({ state, speaker }) {
-  return <PhaseShell phase={`clue-${state.clueRound}-${state.clueAt}`} className="boardphase">
+  const nextId = state.clueOrder[state.clueAt + 1] ?? (state.clueRound < state.config.clueRounds ? state.clueOrder[0] : null);
+  const next = playerById(state, nextId);
+  return <PhaseShell phase="clue" className="boardphase">
     <div className="phasecopy phasecopy--row">
       <div><span className="kicker">{state.category} · clue round {state.clueRound} of {state.config.clueRounds}</span><h1><i style={{ '--speaker': speaker?.colour?.hex }}>{speaker?.name || 'Someone'}</i>, give one clue.</h1></div>
-      <div className="speakerbadge" style={{ '--speaker': speaker?.colour?.hex }}><span>{speaker?.name?.slice(0, 1)}</span><small>{state.clueAt + 1} of {state.clueOrder.length}</small></div>
+      <div key={speaker?.id} className="speakerbadge" style={{ '--speaker': speaker?.colour?.hex }}><span style={{ '--player-ink': speaker?.colour.ink }}>{speaker?.name?.slice(0, 1)}</span><small>{state.clueAt + 1} of {state.clueOrder.length}</small></div>
     </div>
     <WordGrid words={state.grid} phaseKey={`clue-${state.roundNo}`} />
-    <p className="instruction">Say something connected to the secret word—specific enough to help, vague enough to survive.</p>
+    <div className="instruction">
+      <div className="turns">{state.clueOrder.map((id, i) => <span key={id} className={i === state.clueAt ? 'now' : ''} style={{ background: playerById(state,id)?.colour.hex, opacity: i < state.clueAt ? .25 : 1 }} />)}</div>
+      <span>Up next <b>{next?.name || 'Secret ballot'}</b></span>
+    </div>
   </PhaseShell>;
 }
 
@@ -145,11 +151,11 @@ function Vote({ state, runoff }) {
   return <PhaseShell phase={runoff ? 'runoff' : 'voting'} className="votescene">
     <div className="phasecopy">
       <span className="kicker">{runoff ? 'Second ballot' : 'Secret ballot'}</span>
-      <h1>{runoff ? 'The pattern is still split.' : 'Who didn’t know the word?'}</h1>
-      <p>{runoff ? 'Choose between the tied names. Another tie lets the Chameleon slip away.' : 'Votes stay hidden until the room commits.'}</p>
+      <h1>{runoff ? 'No majority. Vote again.' : 'Who didn’t know the word?'}</h1>
+      <p>{runoff ? 'Choose a finalist on your phone. A tie lets the Chameleon escape.' : 'Vote on your phone. A check means that player has voted.'}</p>
     </div>
     <div className="suspects">
-      {eligible.map((player) => <PlayerChip key={player.id} player={player} compact voted={state.votedIds.includes(player.id)} />)}
+      {eligible.map((player) => <PlayerChip key={player.id} player={player} compact voted={!runoff && state.votedIds.includes(player.id)} />)}
     </div>
     <div className="voteprogress"><span style={{ width: `${(state.votesIn / Math.max(1, state.players.length)) * 100}%` }} /><b>{state.votesIn} / {state.players.length} votes</b></div>
   </PhaseShell>;
@@ -164,18 +170,18 @@ function Tally({ state }) {
   const accused = playerById(state, state.accusedId);
   let verdict = 'The room is split.';
   let next = 'A second ballot is coming.';
-  if (state.tallyNextPhase === 'chameleon_guess' && !accused) {
+  if (state.roundResult?.reason === 'runoff_tie') {
     verdict = 'The vote tied.';
-    next = 'The Chameleon gets one guess.';
+    next = 'The Chameleon escaped.';
   } else if (accused && state.roundResult?.caught) {
     verdict = `${accused.name} was the Chameleon.`;
-    next = 'One last guess can change the score.';
+    next = 'One last guess for 1 point.';
   } else if (accused) {
     verdict = `${accused.name} was not the Chameleon.`;
     next = 'The real Chameleon is about to be revealed.';
   }
   return <PhaseShell phase={`tally-${state.roundNo}`} className="tallyscene">
-    <div className="phasecopy"><span className="kicker">Ballot locked</span><h1>Count the room.</h1><p>Every vote is final.</p></div>
+    <div className="phasecopy"><span className="kicker">Ballot locked</span><h1>The votes are in.</h1></div>
     <motion.div className="tallyboard" initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: .11, delayChildren: .18 } } }}>
       {rows.map(({ player, count }) => <motion.div key={player.id} className="tallyrow" style={{ '--player': player.colour.hex }} variants={{ hidden: { opacity: 0, x: -22 }, show: { opacity: 1, x: 0 } }} transition={{ duration: .32, ease: [0.2, 0, 0, 1] }}><b>{player.name}</b><span><motion.i initial={{ scaleX: 0 }} animate={{ scaleX: count / max }} transition={{ duration: .68, delay: .45, ease: [0.05, .7, .1, 1] }} /></span><strong>{count}</strong></motion.div>)}
     </motion.div>
@@ -184,12 +190,12 @@ function Tally({ state }) {
 }
 
 function Guess({ state, player }) {
-  return <PhaseShell phase="chameleon_guess" className="guessscene">
-    <div className="guessscene__mark">?</div>
-    <span className="kicker">One last disguise</span>
-    <h1>{player?.name || 'The Chameleon'} is choosing.</h1>
-    <p>Find the secret word in the grid and the pattern may still break your way.</p>
-    <WordGrid words={state.grid} muted compact phaseKey={`guess-${state.roundNo}`} />
+  return <PhaseShell phase="chameleon_guess" className="boardphase">
+    <div className="phasecopy"><span className="kicker">{state.category} · Last chance</span>
+      <h1>{player?.name || 'The Chameleon'} is choosing.</h1>
+    </div>
+    <WordGrid words={state.grid} phaseKey={`guess-${state.roundNo}`} />
+    <p className="instruction">Can the Chameleon guess the secret word?</p>
   </PhaseShell>;
 }
 
@@ -204,7 +210,7 @@ function Reveal({ state }) {
   return <PhaseShell phase={`reveal-${state.roundNo}`} className="boardphase boardphase--reveal">
     <div className="phasecopy phasecopy--row">
       <div><span className="kicker">{copy.eyebrow}</span><h1>{copy.title}</h1><p>{copy.detail}</p></div>
-      <div className="revealrole" style={{ '--player': chameleon?.colour?.hex }}><span>{chameleon?.name || '—'}</span><b>was the Chameleon</b></div>
+      <div className="revealrole" style={{ '--player': chameleon?.colour?.hex }}><i className="portrait" /><span>{chameleon?.name || '—'}</span><b>was the Chameleon</b></div>
     </div>
     <WordGrid words={state.grid} targetWord={state.targetWord} phaseKey={`reveal-${state.roundNo}`} />
     <div className="revealfoot"><span>Secret word <strong>{state.targetWord}</strong></span><span>Final guess <strong>{state.chameleonGuess || 'No guess'}</strong></span></div>
@@ -215,14 +221,13 @@ function Reveal({ state }) {
 }
 
 function GameOver({ state }) {
-  const townWon = state.winner === 'town';
-  return <PhaseShell phase="game_over" className={`overscene ${townWon ? 'is-town' : 'is-chameleon'}`}>
-    <span className="kicker">Final pattern · {state.history.length} rounds</span>
-    <h1>{townWon ? 'The Town saw through it.' : 'The Chameleon disappeared.'}</h1>
-    <ScoreStrip state={state} />
-    <div className="finalroster">{state.players.map((player) => <PlayerChip key={player.id} player={player} />)}</div>
-    <p>Use <b>Game menu</b> above for a new game, this lobby, or game night.</p>
+  const winner = playerById(state, state.winner);
+  return <PhaseShell phase="game_over" className="overscene">
+    <span className="portrait" /><span className="kicker">Match complete · {state.history.length} rounds</span>
+    <h1>{winner?.name || 'Top player'} wins!</h1>
+    <ScoreStrip state={state} full />
+    <p>Play again on the host’s phone or use the <b>Game menu</b>.</p>
   </PhaseShell>;
 }
 
-createRoot(document.getElementById('root')).render(<TV />);
+createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user"><TV /></MotionConfig>);

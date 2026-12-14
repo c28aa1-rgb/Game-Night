@@ -161,6 +161,10 @@ function voteTally(room) {
 
 function publicState(room) {
   const reveal = room.phase === Engine.PHASES.REVEAL || room.phase === Engine.PHASES.GAME_OVER;
+  // The tally animation runs after the engine resolves the vote. A score
+  // change would identify the Chameleon before the role is revealed.
+  const history = room.history.filter((entry) => reveal || entry.round < room.roundNo);
+  const scores = reveal ? room.scores : history.at(-1)?.scores;
   return {
     code: room.code,
     phase: room.phase,
@@ -170,7 +174,7 @@ function publicState(room) {
     minPlayers: Engine.MIN_PLAYERS,
     maxPlayers: Engine.MAX_PLAYERS,
     config: { ...room.config },
-    scores: { ...room.scores },
+    scores: Object.fromEntries(room.players.map(({ id }) => [id, scores?.[id] ?? 0])),
     roundNo: room.roundNo,
     category: room.category,
     grid: room.grid.slice(),
@@ -186,11 +190,18 @@ function publicState(room) {
     accusedId: (reveal || room.phase === Engine.PHASES.TALLY) ? room.accusedId : null,
     guessingPlayerId: room.phase === Engine.PHASES.CHAMELEON_GUESS ? room.chameleonId : null,
     chameleonGuess: reveal ? room.chameleonGuess : null,
-    roundResult: (reveal || room.phase === Engine.PHASES.TALLY) ? room.roundResult : null,
+    roundResult: reveal ? room.roundResult : room.phase === Engine.PHASES.TALLY && room.roundResult
+      ? { caught: room.roundResult.caught, reason: room.roundResult.reason } : null,
     tally: voteTally(room),
     tallyNextPhase: room.phase === Engine.PHASES.TALLY ? room.tallyNextPhase : null,
-    winner: room.winner,
-    history: room.history.map((entry) => ({ ...entry, scores: { ...entry.scores } })),
+    winner: reveal ? room.winner : null,
+    // A wrong accusation seals the round before the tally has finished.
+    // Publish completed rounds only, and keep individual votes on the server.
+    history: history
+      .map((entry) => ({
+        ...entry,
+        ballots: entry.ballots.map(({ kind, counts }) => ({ kind, counts })),
+      })),
     hostId: room.hostId,
     hostName: findPlayer(room, room.hostId)?.name || null,
     players: room.players.map((player) => publicPlayer(player, room)),
@@ -222,6 +233,13 @@ const roomControls = require('../../lib/room-controls');
 function removePlayer(room, player) {
   room.players.splice(room.players.indexOf(player), 1);
   if (room.phase !== Engine.PHASES.LOBBY && room.players.length < Engine.MIN_PLAYERS) return resetRoom(room);
+  delete room.scores[player.id];
+  if (room.phase === Engine.PHASES.TALLY && room.tallyNextPhase === Engine.PHASES.REVEAL) {
+    // A completed round has already awarded points. Finish it exactly once.
+    room.winner = Engine.calculateWinner(room);
+    return finishTally(room);
+  }
+  if (room.phase === Engine.PHASES.REVEAL) room.winner = Engine.calculateWinner(room);
   if (![Engine.PHASES.LOBBY, Engine.PHASES.REVEAL, Engine.PHASES.GAME_OVER].includes(room.phase)) {
     // No hint about whether the departing player had the secret role.
     room.roundNo -= 1;
