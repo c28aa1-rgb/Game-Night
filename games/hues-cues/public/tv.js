@@ -544,7 +544,7 @@
     }
 
     /*
-     * 4 — hold. The rings have finished and nothing moves for five seconds:
+     * 4 — hold. The rings have finished and the board stays still:
      * the target is lit, everybody's pin is sitting in whatever ring it earned,
      * and this is the only moment in the turn where the room can look at that
      * and argue about it. Cutting straight to the numbers threw the picture
@@ -555,7 +555,7 @@
     // 5 — then count the turn up, and hand off, if there is a turn to hand off
     // to. A game that just ended skips this; the winner is the thing to look at.
     if (!reveal.final && reveal.nextClueGiverName) {
-      const at = tallyEnd + 1200;
+      const at = tallyEnd + (reveal.scoreHoldMs ?? 6000);
       later(at, () => startHandoff(reveal, at));
     }
   }
@@ -565,7 +565,7 @@
    * reveal hold from this same number and sends it back as `reveal.tallyAt`,
    * so the two can only disagree if a state payload predates the server.
    */
-  const TALLY_AT = 11200;
+  const TALLY_AT = 16200;
   const TALLY_STEP = 620;
 
   /**

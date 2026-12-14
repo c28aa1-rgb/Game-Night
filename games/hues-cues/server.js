@@ -63,21 +63,19 @@ const PORT = envInt('PORT', 3000);
  * `tallyAt` rides along in the reveal payload so the TV takes its cue from
  * here rather than keeping a second copy of the number.
  */
-const TALLY_AT_MS = envInt('HUES_TALLY_AT_MS', 11200);
+const TALLY_AT_MS = envInt('HUES_TALLY_AT_MS', 16200);
 /** From the tally appearing to its first row landing. */
 const TALLY_LEAD_MS = 260;
 const TALLY_ROW_MS = 620;
 /** A beat on the last row before anything replaces it. */
 const TALLY_REST_MS = 700;
+/** Leave every score visible once the last row has settled. */
+const SCORE_HOLD_MS = envInt('HUES_SCORE_HOLD_MS', 6000);
 
 /** After the tally: the handoff card naming the next clue-giver, and its countdown. */
 const HANDOFF_MS = envInt('HUES_HANDOFF_MS', 5400);
 
-/**
- * The last reveal of the game gets out of the way fast. Nobody wants a
- * countdown to a turn that is never coming — the winner is the thing to look
- * at, so the final turn's tally is followed by nothing at all.
- */
+/** Final rounds show the same complete scoreboard before the winner. */
 const WIN_TAIL_MS = envInt('HUES_WIN_TAIL_MS', 1500);
 /** Each player gets one focused minute to settle their pin. */
 const GUESS_LIMIT_MS = envInt('HUES_GUESS_LIMIT_MS', 60000);
@@ -85,7 +83,7 @@ const GUESS_LIMIT_MS = envInt('HUES_GUESS_LIMIT_MS', 60000);
 function revealHoldMs(rows, final) {
   const tallyEnd = TALLY_AT_MS + TALLY_LEAD_MS
     + Math.max(0, rows - 1) * TALLY_ROW_MS + TALLY_REST_MS;
-  return tallyEnd + (final ? WIN_TAIL_MS : HANDOFF_MS);
+  return tallyEnd + SCORE_HOLD_MS + (final ? WIN_TAIL_MS : HANDOFF_MS);
 }
 
 const MIN_PLAYERS = 2;
@@ -864,6 +862,7 @@ function closeCycle(room) {
   const rows = room.players.filter((p) => counted.has(p.id)).length;
 
   room.reveal.tallyAt = TALLY_AT_MS;
+  room.reveal.scoreHoldMs = SCORE_HOLD_MS;
   room.reveal.holdMs = revealHoldMs(rows, won);
 
   room.phase = PHASES.REVEAL;
