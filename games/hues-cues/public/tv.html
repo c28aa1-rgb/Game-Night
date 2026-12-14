@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#08090B" />
+  <meta name="theme-color" content="#070b16" />
   <title>Hues &amp; Cues — TV</title>
   <link rel="icon" href="/hues-cues/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/hues-cues/theme.css" />
@@ -14,12 +14,13 @@
   <!-- The instrument's top rail. Everything here is a label, never the event. -->
   <header class="rail rail--top">
     <div class="rail__left">
-      <h1 class="mark display">Hues<span class="mark__amp">&amp;</span>Cues</h1>
+      <h1 class="mark logotype"><span class="rainbow">Hues</span><em>&amp;</em>Cues</h1>
       <p class="readout" id="turnCount" hidden>Turn 1</p>
+      <span class="coord" id="draftCoord" hidden></span>
       <p class="turnclock figure" id="turnClock" hidden aria-label="Time remaining">1:00</p>
     </div>
 
-    <div class="banner" id="banner">
+    <div class="banner" id="banner" role="status">
       <p class="banner__line readout" id="bannerLabel">Standing by</p>
       <p class="banner__main display" id="bannerMain">Waiting for players</p>
     </div>
@@ -30,7 +31,7 @@
         <span class="readout">Sound</span>
         <span class="sound__state" id="soundState">On</span>
       </button>
-      <p class="readout">Room</p>
+      <p class="readout room-label">Room</p>
       <p class="code coord" id="code">····</p>
     </div>
   </header>
@@ -87,41 +88,36 @@
 
   <!-- Lobby ---------------------------------------------------------------- -->
   <section class="sheet" id="lobbySheet">
+    <div class="spectrum" aria-hidden="true"><div class="scenes"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
     <div class="sheet__inner lobby">
+      <h2 class="logotype lobby__title"><span class="rainbow">Hues</span><em>&amp;</em>Cues</h2>
       <div class="lobby__join">
-        <p class="readout">Join on your phone</p>
+        <p class="readout">Scan to play</p>
         <div class="qr" id="qr"></div>
-        <p class="lobby__url" id="joinUrl">&nbsp;</p>
         <p class="lobby__code coord" id="lobbyCode">····</p>
+        <p class="lobby__url" id="joinUrl"></p>
       </div>
-
       <div class="lobby__body">
-        <h2 class="display lobby__title">A game of<br />colour association</h2>
-        <p class="lobby__blurb">
-          One player gets a secret colour and says a single word out loud.
-          Everybody else pins the square they think it is. Then a second word,
-          and a second pin. Closest to the colour scores.
-        </p>
-        <p class="readout">In the game</p>
-        <ul class="lobby__players" id="lobbyPlayers">
-          <li class="lobby__empty">Nobody yet.</li>
-        </ul>
-        <p class="lobby__hint readout" id="lobbyHint">Waiting for two players</p>
+        <h3>Players <span id="playerCount"></span></h3>
+        <ul class="lobby__players" id="lobbyPlayers"></ul>
+        <p class="lobby__hint" id="lobbyHint" role="status">Waiting for two players</p>
       </div>
+      <p class="lobby__blurb">Give a one-word clue. Everyone pins a colour. Give a second clue and try again.</p>
     </div>
   </section>
 
   <!-- End game ------------------------------------------------------------- -->
   <section class="sheet" id="overSheet" hidden>
+    <div class="spectrum" aria-hidden="true"></div>
     <div class="sheet__inner over">
-      <p class="readout">Final</p>
+      <p class="readout">Winner</p>
       <div class="over__winner">
         <span class="pin over__pin" id="overPin">—</span>
         <h2 class="display over__name" id="overName">—</h2>
       </div>
       <p class="over__score figure" id="overScore">0</p>
       <ol class="over__table" id="overTable"></ol>
-      <p class="readout over__foot">Start another from the host's phone, or up here</p>
+      <button class="btn btn--go" id="playAgain" type="button">Return to lobby</button>
     </div>
   </section>
 
@@ -133,7 +129,7 @@
   -->
   <a class="tv-back" href="/">
     <span class="tv-back__arrow" aria-hidden="true">←</span>
-    <span class="tv-back__label">Game night</span>
+    <span class="tv-back__label">Game Night</span>
   </a>
 
   <script src="/socket.io/socket.io.js"></script>

@@ -249,13 +249,11 @@
       kids.push(node);
     };
 
-    for (let i = 0; i < FOCUS_ROWS; i++) put(ROWS[win.r0 + i], ROWS[win.r0 + i], win.c0);
+    for (let i = 1; i < FOCUS_ROWS; i++) put(ROWS[win.r0 + i], ROWS[win.r0 + i], win.c0);
     for (let j = 0; j < FOCUS_COLS; j++) {
       const col = win.c0 + j;
-      // Every other, matching the ruler — and never the corner, which the row
-      // letter already owns.
-      if (col % 2 === 0 || col === win.c0) continue;
-      put(String(col), ROWS[win.r0], col);
+      // Share the top-left square between the two rulers.
+      put(j ? String(col) : ROWS[win.r0] + col, ROWS[win.r0], col);
     }
 
     $zoomLabels.replaceChildren(...kids);
@@ -269,9 +267,7 @@
     const cols = document.createDocumentFragment();
     for (let c = 1; c <= COLS; c++) {
       const s = document.createElement('span');
-      // Every other column, so you can count to a neighbour rather than
-      // stepping five at a time. All thirty would be a texture, not a scale.
-      s.textContent = c % 2 === 1 ? String(c) : '';
+      s.textContent = String(c);
       cols.appendChild(s);
     }
     el('axisCols').appendChild(cols);
@@ -337,6 +333,14 @@
   function drawLayer() {
     const next = new Map();
     const live = state.phase === 'guess';
+    const current = live && state.drafts?.find(d => d.playerId === state.activeGuesserId);
+    const row = current?.row;
+    const col = current?.col;
+    el('draftCoord').hidden = !(row || col);
+    el('draftCoord').textContent = (row || '–') + (col || '–');
+    for (const axis of $board.querySelectorAll('.axis .picked')) axis.classList.remove('picked');
+    if (row) el('axisRows').children[rowIndex(row)]?.classList.add('picked');
+    if (col) el('axisCols').children[col - 1]?.classList.add('picked');
 
     /*
      * The reveal's boxes are placed on a timeline, not from state, so they are
@@ -769,6 +773,7 @@
       chip.style.setProperty('--tone', p.colour.hex);
       chip.style.setProperty('--ink', p.colour.ink);
       chip.classList.toggle('is-turn', p.id === state.clueGiverId);
+      chip.classList.toggle('is-active', state.phase === 'guess' && p.id === state.activeGuesserId);
       chip.classList.toggle('is-off', !p.connected);
 
       const delta = gained.get(p.id) || 0;
@@ -803,21 +808,24 @@
     if (sheet.hidden) return;
 
     el('lobbyCode').textContent = state.code;
+    el('playerCount').textContent = state.players.length + ' / ' + state.maxPlayers;
     const list = el('lobbyPlayers');
 
     if (!state.players.length) {
-      list.innerHTML = '<li class="lobby__empty">Nobody yet.</li>';
+      list.innerHTML = '<li class="lobby__empty">Scan the code with your phone. The first person to join hosts the game.</li>';
     } else {
       list.replaceChildren(...state.players.map((p) => {
         const li = document.createElement('li');
         li.style.setProperty('--tone', p.colour.hex);
-        li.innerHTML = `<span class="who__dot"></span>${escape(p.name)}`
+        li.classList.toggle('is-new', !previous?.players.some(old => old.id === p.id));
+        li.classList.toggle('is-off', !p.connected);
+        li.innerHTML = `<span class="who__dot"></span><span class="who__name">${escape(p.name)}</span>`
           + (p.id === state.hostId ? '<span class="lobby__badge">Host</span>' : '');
         return li;
       }));
     }
 
-    const short = Math.max(0, state.minPlayers - state.players.length);
+    const short = Math.max(0, state.minPlayers - state.players.filter(p => p.connected).length);
     el('lobbyHint').textContent = short
       ? `Waiting for ${short} more player${short === 1 ? '' : 's'}`
       : `${state.hostName || 'The host'} can start the game · first to ${state.config.targetScore}`;
@@ -911,6 +919,7 @@
   // -------------------------------------------------------------------------
 
   function render() {
+    document.body.dataset.phase = state.phase;
     renderBanner();
     renderScores();
     measureRail();
@@ -937,6 +946,13 @@
     if (state.phase !== 'game_over' && celebrated) stopWin();
 
     render();
+    if (previous?.phase === 'lobby' && state.phase === 'pick_target'
+        && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $board.animate?.([
+        { clipPath: 'inset(0 50%)' },
+        { clipPath: 'inset(0 0)' }
+      ], { duration: 580, easing: 'cubic-bezier(.16,1,.3,1)' });
+    }
     playCues();
 
     if (state.phase === 'game_over' && !celebrated) {
@@ -1006,6 +1022,11 @@
     armed = setTimeout(disarm, 4000);
   });
 
+  el('playAgain').addEventListener('click', () => {
+    SFX.click();
+    socket.emit('reset_game', {});
+  });
+
   el('sound').addEventListener('click', () => {
     SFX.setEnabled(!SFX.enabled);
     el('sound').setAttribute('aria-pressed', String(SFX.enabled));
@@ -1025,7 +1046,8 @@
   document.addEventListener('click', unlock, { once: true });
   document.addEventListener('keydown', unlock, { once: true });
 
-  window.addEventListener('resize', measure);
+  // The stage can resize when a long player name or the scores wrap.
+  new ResizeObserver(measure).observe(document.querySelector('.stage'));
 
   buildBoard();
   measure();

@@ -101,6 +101,7 @@
       btn.type = 'button';
       btn.className = `swatch${colour.id === selectedId ? ' is-on' : ''}`;
       btn.style.setProperty('--tone', colour.hex);
+      btn.style.setProperty('--ink', colour.ink);
       btn.disabled = !!taken;
       btn.title = taken ? `${colour.name} — taken by ${colour.takenBy}` : colour.name;
       btn.setAttribute('aria-label', taken ? `${colour.name}, taken` : colour.name);
@@ -112,9 +113,11 @@
   }
 
   function paintJoinSwatches() {
+    el('colourName').textContent = paletteCache.find(c => c.id === wantColour)?.name || 'Auto';
     renderSwatches(el('joinSwatches'), paletteCache, wantColour, (id) => {
       wantColour = id;
       paintJoinSwatches();
+      el('joinSwatches').querySelector('.is-on')?.focus({ preventScroll: true });
     });
   }
 
@@ -162,6 +165,8 @@
     function style() {
       frame = null;
       const centre = listEl.scrollTop / itemHeight();
+      listEl.setAttribute('aria-valuenow', String(index));
+      listEl.setAttribute('aria-valuetext', items[index].value == null ? 'Not selected' : items[index].label);
       for (const node of listEl.children) {
         const distance = Math.abs(Number(node.dataset.i) - centre);
         node.style.setProperty('--near', String(Math.max(0.22, 1 - distance * 0.3)));
@@ -188,6 +193,23 @@
       onChange(items[index].value);
     }
 
+    // Scroll snapping remains the source of truth for taps, keys and swipes.
+    function select(i) {
+      listEl.scrollTop = Math.max(0, Math.min(items.length - 1, i)) * itemHeight();
+      settle();
+      style();
+    }
+    listEl.addEventListener('click', event => {
+      const item = event.target.closest('.wheel__item');
+      if (item) select(Number(item.dataset.i));
+    });
+    listEl.addEventListener('keydown', event => {
+      const next = { ArrowDown: index + 1, ArrowUp: index - 1, PageDown: index + 5,
+        PageUp: index - 5, Home: 0, End: items.length - 1 };
+      if (!Object.hasOwn(next, event.key)) return;
+      event.preventDefault();
+      select(next[event.key]);
+    });
     listEl.addEventListener('scroll', () => {
       settle();
       if (!frame) frame = requestAnimationFrame(style);
@@ -227,6 +249,7 @@
     const ready = rowWheel.value && colWheel.value
       && !occupied(rowWheel.value, colWheel.value);
     el('submitBtn').disabled = !ready;
+    el('submitBtn').textContent = ready ? `Place pin at ${rowWheel.value}${colWheel.value}` : 'Place pin';
   }
 
   function onWheelMove() {
@@ -264,7 +287,7 @@
       name.textContent = `${row}${col}`;
       coord.textContent = holder
         ? (holder.self ? 'Your first pin is here' : `${holder.name} is already here`)
-        : 'Submit to lock it in';
+        : 'Ready to pin';
       el('preview').classList.toggle('is-taken', !!holder);
       return;
     }
@@ -279,8 +302,8 @@
     }
 
     chip.style.background = '';
-    name.textContent = 'Spin both wheels';
-    coord.textContent = 'Letter, then number';
+    name.textContent = 'Choose a square';
+    coord.textContent = 'Scroll or tap each wheel';
   }
 
   // -------------------------------------------------------------------------
@@ -434,7 +457,9 @@
   }
 
   function renderLobby() {
+    wheelCycle = null;
     show('lobbyView');
+    el('playerCount').textContent = state.players.length + ' / ' + state.maxPlayers;
 
     roster(el('lobbyRoster'), state.players.map((player) => ({
       player,
@@ -447,7 +472,7 @@
     el('goalValue').textContent = state.config.targetScore;
     el('startBtn').disabled = state.players.filter((p) => p.connected).length < state.minPlayers;
 
-    const short = Math.max(0, state.minPlayers - state.players.length);
+    const short = Math.max(0, state.minPlayers - state.players.filter(p => p.connected).length);
     el('lobbyNote').textContent = isHost
       ? (short ? `Needs ${short} more player${short === 1 ? '' : 's'}.` : 'Everybody in? Start when ready.')
       : `Waiting for ${state.hostName || 'the host'} to start. First to ${state.config.targetScore}.`;
@@ -496,14 +521,14 @@
     el('clueLead').textContent = second
       ? 'Say a different word — same colour. Then open the board again.'
       : 'Say one word out loud. Then open the board.';
-    el('openBtn').textContent = second ? 'Start second round' : 'Start guessing';
+    el('openBtn').textContent = second ? 'Start guessing again' : 'Start guessing';
     roster(el('clueRoster'), guessRows());
   }
 
   function renderGuess() {
     show('guessView');
     el('guessLabel').textContent =
-      `Your turn · ${state.clueGiverName}'s clue ${state.cycle} of 2`;
+      `${state.clueGiverName} · Clue ${state.cycle} of 2`;
 
     const zoom = me()?.zoom !== false;
     el('zoomBtn').setAttribute('aria-pressed', String(zoom));
@@ -511,7 +536,7 @@
 
     // Fresh wheels each cycle: the second clue is meant to be reconsidered, not
     // nudged from where the first one left off.
-    const key = `${state.turnNo}:${state.cycle}`;
+    const key = `${state.code}:${state.turnNo}:${state.cycle}`;
     if (wheelCycle !== key) {
       wheelCycle = key;
       rowWheel.reset();
@@ -539,6 +564,22 @@
     el('revealGained').textContent = `+${gained}`;
     el('revealGained').classList.toggle('is-zero', !gained);
 
+    // The target and past guesses can be compared only after scoring.
+    const review = el('pinReview');
+    review.hidden = !delta;
+    review.replaceChildren();
+    if (delta) {
+      [delta.hits[0], reveal.target, delta.hits[1]].forEach((pin, index) => {
+        const tile = document.createElement('span');
+        const swatch = document.createElement('i');
+        const label = document.createElement('b');
+        if (pin) swatch.style.setProperty('--tone', GRID.cell(pin.row, pin.col).hex);
+        label.textContent = pin ? `${pin.row}${pin.col}` : 'Skipped';
+        tile.append(['Clue 1', 'Target', 'Clue 2'][index], swatch, label);
+        review.appendChild(tile);
+      });
+    }
+
     if (reveal.clueGiverId === mineId) {
       const total = reveal.cycleBullseyes[0] + reveal.cycleBullseyes[1];
       el('revealLead').textContent = total
@@ -549,9 +590,9 @@
       // a player who missed the first clue would otherwise see the second
       // labelled as their first.
       const shots = delta.hits
-        .map((hit, i) => (hit ? `Clue ${i + 1}: ${hit.points} pt${hit.points === 1 ? '' : 's'}` : null))
+        .map((hit, i) => (hit ? `Clue ${i + 1} · ${hit.points} pt${hit.points === 1 ? '' : 's'}` : null))
         .filter(Boolean);
-      el('revealLead').textContent = shots.join(' · ');
+      el('revealLead').textContent = shots.join('   /   ');
     } else {
       el('revealLead').textContent = 'No pins in from you that turn.';
     }
@@ -636,6 +677,7 @@
     stateAt = Date.now();
     updateGuessClock();
     if (moved) {
+      clearTimeout(sendTimer);
       disarmHost.forEach((disarm) => disarm());
       clearTimeout(kickTimer);
       armedKick = null;
@@ -737,6 +779,7 @@
     if (!(rowWheel.value && colWheel.value)) return;
     if (occupied(rowWheel.value, colWheel.value)) return;
     buzz(20);
+    clearTimeout(sendTimer);
     el('submitBtn').disabled = true;
     socket.emit('submit_guess', { row: rowWheel.value, col: colWheel.value }, (res) => {
       if (res?.error) {

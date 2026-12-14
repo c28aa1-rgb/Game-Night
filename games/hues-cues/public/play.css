@@ -10,115 +10,48 @@
    everyone has held the real thing.
    ========================================================================== */
 
-.play {
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: max(1rem, env(safe-area-inset-top)) 1rem
-           max(1rem, env(safe-area-inset-bottom)) 1rem;
-  overscroll-behavior: none;
+.play { min-height:100dvh; margin:0; overscroll-behavior:none }
+.view { display:grid; align-content:start; gap:1.2rem }
+.view--join {
+  min-height:100svh; isolation:isolate; position:relative; align-content:center; justify-items:center;
+  padding:max(70px,env(safe-area-inset-top)) 16px max(34px,env(safe-area-inset-bottom));
+  --dial:min(1300px,182vw); --centre:41%; --art-width:min(1200px,130vw);
 }
-
-.view { display: grid; align-content: start; gap: 1.2rem; }
-
-/* --------------------------------------------------------------------------
-   Join
-   -------------------------------------------------------------------------- */
-
-.view--join { padding-top: 2rem; }
-
-.join__head { text-align: center; }
-
-.join__mark {
-  margin: 0 0 0.5rem;
-  font-size: clamp(2.2rem, 11vw, 3rem);
+.view--join .spectrum::before { opacity:.54 }
+.view--join .back { position:absolute; top:max(12px,env(safe-area-inset-top)); left:14px }
+.join__mark { font-size:clamp(34px,9.8vw,62px); filter:drop-shadow(0 3px 3px #040614) }
+.join__form {
+  display:grid; width:min(100%,426px); gap:18px; background:#10172afc;
+  padding:clamp(17px,5vw,28px); border:1px solid #ffffff35; border-radius:24px;
+  box-shadow:0 24px 50px #01050f73; animation:arrive .45s var(--snap);
 }
-
-.start__amp { margin: 0 0.1em; color: var(--graphite-dim); font-weight: 500; }
-
-.join__head .readout { margin: 0; }
-
-.join__form { display: grid; gap: 1.1rem; }
-
-.field { display: grid; gap: 0.5rem; }
-.field .readout { margin: 0; }
-
+.play h2 { margin:0; font-size:26px; letter-spacing:-.045em; font-weight:900 }
+.field { display:grid; gap:7px }
+.field .readout { margin:0 }
 .input {
-  width: 100%;
-  min-height: 54px;
-  padding: 0 1rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--bench);
-  color: var(--chalk);
-  font-family: var(--font-body);
-  font-size: 1.05rem;
-  font-weight: 600;
+  min-width:0; width:100%; height:52px; border:1px solid #43526b; border-radius:12px; background:#080f20;
+  font:650 17px var(--font-body); color:var(--chalk); padding:0 14px;
 }
-
-.input::placeholder { color: var(--graphite-dim); }
-.input:focus { outline: none; border-color: var(--graphite); }
-
-.input--code {
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  font-size: 1.15rem;
-}
-
-/* --------------------------------------------------------------------------
-   The ten colours
-   -------------------------------------------------------------------------- */
-
-.swatches {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.45rem;
-}
-
+.input:focus { border-color:var(--live); outline:2px solid var(--live-glow) }
+.input::placeholder { color:var(--graphite-dim) }
+.input--code { text-transform:uppercase; letter-spacing:.18em; font-weight:900 }
+#colourName { color:var(--chalk); float:right; text-transform:none; letter-spacing:0; font-size:14px }
+.swatches { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px }
 .swatch {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: var(--radius);
-  background: var(--bench);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: border-color 150ms var(--ease), transform 120ms var(--ease);
+  display:grid; position:relative; place-items:center; padding:5px; border-radius:50%;
+  background:transparent; border:2px solid transparent; cursor:pointer; aspect-ratio:1; width:100%;
 }
-
-.swatch__dot {
-  width: 62%;
-  height: 62%;
-  border-radius: 999px;
-  background: var(--tone);
-  box-shadow: 0 0 0 1px rgba(8, 9, 11, 0.9);
-  transition: transform 150ms var(--snap);
+.swatch__dot { border-radius:50%; background:var(--tone); width:100%; height:100%; transition:transform .2s }
+.swatch:hover:not(:disabled) .swatch__dot { transform:scale(1.1) }
+.swatch.is-on { border-color:var(--chalk) }
+.swatch.is-on::after { content:""; position:absolute; width:21%; height:11%; rotate:-45deg; translate:0 -12%; border:solid var(--ink); border-width:0 0 3px 3px }
+.swatch:disabled { opacity:.38; cursor:default }
+.swatch:disabled::after { content:""; position:absolute; width:80%; height:3px; rotate:-45deg; background:white; box-shadow:0 0 0 2px #000 }
+.view--game {
+  width:min(100%,540px); margin:auto; padding:max(14px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));
+  position:relative;
 }
-
-.swatch.is-on { border-color: var(--chalk); }
-.swatch.is-on .swatch__dot { transform: scale(1.1); }
-.swatch:active:not(:disabled) { transform: scale(0.94); }
-
-.swatch:disabled { cursor: not-allowed; }
-.swatch:disabled .swatch__dot { opacity: 0.24; }
-
-/* A taken colour gets struck through, so "gone" survives being colour-blind. */
-.swatch:disabled::after {
-  content: '';
-  position: absolute;
-  left: 22%;
-  right: 22%;
-  height: 2px;
-  background: var(--graphite);
-  transform: rotate(-45deg);
-}
-
-/* --------------------------------------------------------------------------
-   Game shell
-   -------------------------------------------------------------------------- */
-
+.view--game::before { content:""; height:4px; position:absolute; inset:0 16px auto; background:var(--spectrum); border-radius:3px }
 .view--game { gap: 1rem; }
 
 .top {
@@ -238,8 +171,8 @@
 
 .roster__tag {
   font-family: var(--font-mono);
-  font-size: 0.58rem;
-  letter-spacing: 0.12em;
+  font-size: .76rem;
+  letter-spacing: .04em;
   text-transform: uppercase;
   color: var(--graphite-dim);
 }
@@ -266,7 +199,7 @@
   background: transparent;
   color: var(--graphite);
   font-family: var(--font-mono);
-  font-size: 0.56rem;
+  font-size: .72rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
@@ -342,14 +275,14 @@
    Clue-giver
    -------------------------------------------------------------------------- */
 
-.candidates { display: grid; gap: 0.6rem; }
+.candidates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 
 .candidate {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.7rem;
+  grid-template-columns: 1fr auto;
+  align-items:center;
+  gap:.65rem;
+  padding:.5rem .5rem .75rem;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--bench);
@@ -364,19 +297,21 @@
 .candidate:hover { border-color: var(--graphite-dim); }
 
 .candidate__swatch {
-  width: 62px;
-  height: 62px;
-  border-radius: var(--radius);
+  grid-column:1/-1;
+  width:100%;
+  height:clamp(78px,16dvh,172px);
+  border-radius:8px;
   background: var(--tone);
   box-shadow: inset 0 0 0 1px rgba(8, 9, 11, 0.35);
 }
 
 .candidate__coord {
+  padding-left:6px;
   font-size: 1.3rem;
   color: var(--chalk);
 }
 
-.candidate__go { color: var(--graphite-dim); font-size: 1.1rem; }
+.candidate__go { color:var(--live); font-size:1.25rem; margin-right:6px }
 
 /* The chosen colour, held on screen for the whole turn. */
 .target {
@@ -448,7 +383,7 @@
 
 .toggle__label {
   font-family: var(--font-mono);
-  font-size: 0.56rem;
+  font-size: .72rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--graphite-dim);
@@ -486,7 +421,7 @@
   border-radius: var(--radius);
   background: var(--bench-hi);
   box-shadow: inset 0 0 0 1px rgba(8, 9, 11, 0.35);
-  transition: background 200ms var(--ease);
+
 }
 
 .preview__name { display: block; font-size: 1.05rem; line-height: 1.25; }
@@ -512,14 +447,14 @@
 
 .wheels {
   display: grid;
-  grid-template-columns: 1fr 1.25fr;
+  grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
 }
 
 .wheel {
   --item: 44px;
   position: relative;
-  height: calc(var(--item) * 5);
+  height: calc(var(--item) * 5 + 2px);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--bench);
@@ -566,7 +501,7 @@
   /* Set from play.js as the wheel moves — this is the iOS drum feel. */
   opacity: var(--near, 1);
   transform: scale(var(--scale, 1));
-  will-change: transform, opacity;
+  cursor:pointer;
 }
 
 .wheel__item.is-on { color: var(--chalk); }
@@ -616,5 +551,79 @@
 .over__name {
   margin: 0;
   font-size: clamp(2rem, 12vw, 2.8rem);
-  color: var(--tone, var(--chalk));
+  color: color-mix(in srgb,var(--tone,var(--chalk)) 75%,white);
+}
+
+.top__score { font:850 19px var(--font-body) }
+.top__score::after { content:" pts"; font-size:.75em; color:var(--graphite) }
+.top__code { color:var(--gold); font-size:16px }
+.panel-view { animation:arrive .32s var(--snap) }
+.panel-view > .readout { color:var(--gold); font-size:13px }
+.panel-view .lead { font-size:17px; font-weight:600; text-wrap:balance }
+.panel-view .lead--big,#pickView .lead {
+  font-size:clamp(24px,6vw,32px); font-weight:850; line-height:1.1;
+  text-transform:none; letter-spacing:-.04em; overflow-wrap:anywhere; color:var(--chalk);
+}
+.note { font-size:15px; color:var(--graphite); line-height:1.4 }
+.note--bad { color:var(--fault) }
+#playerCount { color:var(--live); font-size:17px; margin-left:5px }
+#lobbyRoster { max-height:max(34dvh,calc(100dvh - 375px)); overflow-y:auto }
+.roster__tag { color:var(--graphite); font-family:var(--font-body); font-weight:750; text-transform:none }
+.roster .is-active { border-left-width:4px }
+.roster li .who__dot { width:19px; height:19px }
+.host { border-radius:18px }
+.host .field { grid-template-columns:1fr 2fr; align-items:center }
+.host .field .readout { font-size:14px; letter-spacing:0; text-transform:none }
+.hostbar { padding-top:12px; margin:0 }
+.held__swatch { width:clamp(85px,28vw,130px); height:70px }
+#openBtn { grid-row:3 }
+#clueLead { font-size:21px; letter-spacing:-.02em; line-height:1.28; color:var(--chalk); font-weight:800 }
+.guess__head { gap:10px }
+.guess__head .readout { font-size:13px; line-height:1.25; text-transform:none; letter-spacing:0; overflow-wrap:anywhere }
+.toggle { min-height:40px; align-items:center; white-space:nowrap; padding:0 10px }
+.toggle__label,.toggle__state { letter-spacing:0; font:700 13px var(--font-body); color:var(--chalk); text-transform:none }
+.toggle__state { color:var(--live) }
+.preview { padding:9px; border-radius:18px }
+.preview__chip { width:clamp(78px,26vw,132px); height:clamp(72px,12vh,112px) }
+.preview__name { font-size:21px; letter-spacing:-.03em; font-weight:850 }
+.preview__coord { font:600 14px/1.3 var(--font-body); letter-spacing:0; overflow-wrap:anywhere }
+.wheel-labels { display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:center; margin:6px 0 -5px }
+.wheel { border-radius:18px }
+.wheel__band { background:#233b44; border-color:#60e0c787 }
+.wheel__list { overscroll-behavior:contain; touch-action:pan-y pinch-zoom }
+.wheel:focus-within { border-color:var(--live) }
+.wheel__item.is-on { color:var(--live); font-weight:900 }
+.btn--go { font-weight:900; font-size:18px; box-shadow:0 4px 0 #239b89 }
+.btn--go:disabled { box-shadow:none; background:var(--bench-hi); color:var(--graphite); border-color:var(--rule); opacity:1 }
+#revealView { gap:12px }
+.target__name,.over__name { overflow-wrap:anywhere }
+.target__swatch { width:clamp(84px,26vw,128px); height:94px }
+.gained { font:900 44px/1 var(--font-body); letter-spacing:-.05em }
+.gained::after { content:" pts"; font-size:22px; letter-spacing:0 }
+.pin-review { display:flex; gap:6px; text-align:center; color:var(--graphite); font-size:13px; font-weight:700 }
+.pin-review span { flex:1; line-height:1.65; display:grid }
+.pin-review b { color:var(--chalk); font-size:15px }
+.pin-review i { height:70px; border-radius:9px; background:var(--tone); border:1px solid #ffffff20 }
+#overView .roster li:first-child { border-color:var(--gold) }
+@media (max-height:710px) {
+  .view--join { padding-top:54px; gap:14px }
+  .join__form { gap:12px; padding-block:16px }
+  .view--game,.panel-view { gap:10px }
+  .view--game { padding-block:10px }
+  .wheel { --item:40px }
+  .top { padding-bottom:8px }
+  .btn--go { min-height:48px }
+  .preview__chip { height:64px }
+  .hostbar { padding-top:7px }
+}
+@media(max-width:360px) {
+  .view--game { padding-inline:10px }
+  .host { padding:12px }
+  .host .field { grid-template-columns:1fr 2.4fr }
+  .stepper { grid-template-columns:44px 1fr 44px }
+  .swatches { gap:4px }
+  .join__form { gap:9px }
+  .view--join .back { min-height:34px }
+  .guess__head { gap:6px }
+  .preview__name { font-size:18px }
 }

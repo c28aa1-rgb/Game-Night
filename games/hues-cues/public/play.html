@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#08090B" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b16" />
   <title>Hues &amp; Cues</title>
   <link rel="icon" href="/hues-cues/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/hues-cues/theme.css" />
@@ -13,16 +13,18 @@
 
   <!-- Join ----------------------------------------------------------------- -->
   <section class="view view--join" id="joinView">
+    <div class="spectrum" aria-hidden="true"><div class="scenes"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <a href="/hues-cues/" class="back">← Back</a>
     <header class="join__head">
-      <h1 class="display join__mark">Hues<span class="start__amp">&amp;</span>Cues</h1>
-      <p class="readout">Join the game</p>
+      <h1 class="logotype join__mark"><span class="rainbow">Hues</span><em>&amp;</em>Cues</h1>
     </header>
 
     <form class="join__form" id="joinForm" autocomplete="off">
+      <h2>Join a game</h2>
       <label class="field">
         <span class="readout">Your name</span>
         <input class="input" id="nameInput" type="text" maxlength="14"
-               placeholder="Sam" autocapitalize="words" required />
+               placeholder="Enter your name" autocapitalize="words" required />
       </label>
 
       <label class="field">
@@ -32,12 +34,12 @@
       </label>
 
       <div class="field">
-        <span class="readout">Your colour</span>
+        <span class="readout">Pin colour <b id="colourName">Auto</b></span>
         <div class="swatches" id="joinSwatches"></div>
       </div>
 
-      <p class="note note--bad" id="joinError" hidden></p>
-      <button class="btn btn--go btn--block" type="submit" id="joinBtn">Join</button>
+      <p class="note note--bad" id="joinError" role="alert" hidden></p>
+      <button class="btn btn--go btn--block" type="submit" id="joinBtn">Join game</button>
     </form>
   </section>
 
@@ -65,13 +67,13 @@
     -->
     <div class="held" id="held" hidden>
       <span class="held__swatch" id="heldSwatch"></span>
-      <span class="readout held__label">Your colour</span>
+      <span class="readout held__label">Pin colour <b id="colourName">Auto</b></span>
       <span class="coord held__coord" id="heldCoord">—</span>
     </div>
 
     <!-- Lobby -->
     <div class="panel-view" id="lobbyView" hidden>
-      <p class="readout">In the game</p>
+      <h2>Players <span id="playerCount"></span></h2>
       <ul class="roster" id="lobbyRoster"></ul>
 
       <div class="host" id="hostSetup" hidden>
@@ -91,9 +93,10 @@
 
     <!-- Clue-giver: choosing one of four -->
     <div class="panel-view" id="pickView" hidden>
-      <p class="readout">Your turn · pick one to clue</p>
-      <p class="lead">Nobody else can see these. Find your own word for it.</p>
+      <p class="readout">Your turn</p>
+      <p class="lead">Choose a secret colour.</p>
       <div class="candidates" id="candidates"></div>
+      <p class="note">Only you can see these four colours.</p>
     </div>
 
     <!-- Clue-giver: about to speak -->
@@ -128,18 +131,19 @@
         </span>
       </div>
 
+      <div class="wheel-labels readout"><span>Row · A–P</span><span>Column · 1–30</span></div>
       <div class="wheels">
         <div class="wheel" id="rowWheel" data-axis="row">
           <div class="wheel__band" aria-hidden="true"></div>
-          <div class="wheel__list" id="rowList"></div>
+          <div class="wheel__list" id="rowList" tabindex="0" role="spinbutton" aria-label="Row" aria-valuemin="0" aria-valuemax="16"></div>
         </div>
         <div class="wheel" id="colWheel" data-axis="col">
           <div class="wheel__band" aria-hidden="true"></div>
-          <div class="wheel__list" id="colList"></div>
+          <div class="wheel__list" id="colList" tabindex="0" role="spinbutton" aria-label="Column" aria-valuemin="0" aria-valuemax="30"></div>
         </div>
       </div>
 
-      <button class="btn btn--go btn--block" type="button" id="submitBtn" disabled>Submit</button>
+      <button class="btn btn--go btn--block" type="button" id="submitBtn" disabled>Place pin</button>
     </div>
 
     <!-- Waiting -->
@@ -166,6 +170,7 @@
           <span class="coord target__coord" id="revealCoord">—</span>
         </span>
       </div>
+      <div class="pin-review" id="pinReview" hidden></div>
       <p class="gained figure" id="revealGained">+0</p>
       <p class="lead" id="revealLead">&nbsp;</p>
       <ul class="roster roster--tight" id="revealRoster"></ul>
@@ -173,7 +178,7 @@
 
     <!-- Over -->
     <div class="panel-view" id="overView" hidden>
-      <p class="readout">Final</p>
+      <p class="readout">Winner</p>
       <p class="display over__name" id="overWinner">—</p>
       <ul class="roster roster--tight" id="overRoster"></ul>
     </div>
@@ -184,7 +189,7 @@
       <button class="btn btn--ghost btn--small" type="button" id="resetBtn">New game</button>
     </footer>
 
-    <p class="note note--bad" id="gameError" hidden></p>
+    <p class="note note--bad" id="gameError" role="alert" hidden></p>
   </section>
 
   <script src="/socket.io/socket.io.js"></script><script src="/hub/room-controls.js"></script>
