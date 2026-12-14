@@ -362,22 +362,31 @@ with an original instrumental and sample words. The demo uses no Spotify
 account or room. In a game, `REVEAL_MS` defaults to 8000. The host or the
 player who placed the card can skip ahead.
 
-The TV animates the edges of the screen using Spotify playback position and
-lyric timestamps. Spotify does not expose raw audio. The optional **React to
-mic** switch uses room sound locally for bass pulses. It requires microphone
-permission over HTTPS or localhost and never records or uploads sound.
-Returning to the lobby or turning off moving lights stops the microphone.
-The TV respects reduced motion.
+The player who steals has four seconds to pick a title. Tapping an answer
+immediately starts a fresh four seconds for the artist. The server enforces
+each deadline and a timeout on either question loses the steal. Set
+`STEAL_QUESTION_MS` to change the time per question.
 
-With **Reveal lyrics** enabled, the TV sends track title, artist, album and
-duration to LRCLIB during playback. Lyrics appear only after placement. If
-the lookup fails or there are no timed words, the reveal still shows the
-song, year and result. No lyrics are sent to phones.
+The TV's **Game menu** has separate controls for **Live lyrics** during
+guessing and **Reveal lyrics** after placement. The TV requests timed lyrics
+from LRCLIB using title, artist, album and duration when either is on.
+During guessing, words matching Spotify title and artist metadata and
+four-digit years are replaced with dots. Lyrics may still give clues.
+Phones receive no lyrics. Adjust **Lyric timing** for speaker delay.
+If timed lyrics are missing, play continues without captions.
 
-The checked-in `games/hitster/public/hitster-stage.js` runs without a build
-step. After editing `games/hitster/src/` or the shared timing utilities, put
-the Voxel-Verse checkout at `../Voxel-Verse` and run `npm run build:hitster`
-with Game-Night development dependencies installed. Include the regenerated
+The corner lights react to word entrances and an estimated pulse when line
+timestamps have a consistent rhythm. Spotify supplies playback position
+only. The optional **React to mic** switch follows room sound locally for
+bass pulses. It requires microphone permission over HTTPS or localhost.
+Audio is never stored or uploaded. Returning to the lobby or turning off
+moving lights stops the mic. The TV respects reduced motion.
+
+The checked-in `games/hitster/public/hitster-stage.js` runs without a build step. The MIT-licensed
+timing, playback and kinetic text utilities from Voxel-Verse and their tests
+are included in `games/hitster/src/voxel/` so Game-Night builds independently.
+Run `npm run test:hitster` and `npm run build:hitster` with development
+dependencies installed after editing the TV source. Commit the regenerated
 bundle with the source changes.
 
 Run `npm run smoke:hitster` with the server running locally on its default

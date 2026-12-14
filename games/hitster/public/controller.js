@@ -23,9 +23,8 @@ let selectedGap = 0;
 let reelSignature = null;
 let lastRevealKey = null;
 /**
- * Options for the steal question in progress, which step we're on, and the
- * title already picked. The server never says which index is correct — that's
- * checked server-side when the answer is submitted.
+ * Only the options for the current question arrive here. The server keeps
+ * the first pick and checks both answers after the second tap.
  */
 let stealChoices = null;
 /** Local mirror of the server's answer deadline, for the on-screen clock. */
@@ -186,7 +185,8 @@ socket.on('game_state', (next) => {
     stealChoices = null;
     quizDeadline = 0;
     clearInterval(quizTimer);
-  } else if (state.stealDeadlineInMs > 0) {
+  } else {
+    if (stealChoices?.question !== state.stealClaim.question) stealChoices = null;
     // Re-anchor from the server in case this phone reconnected mid-question.
     quizDeadline = Date.now() + state.stealDeadlineInMs;
   }
@@ -196,9 +196,9 @@ socket.on('game_state', (next) => {
   render();
 });
 
-socket.on('steal_choices', ({ titleOptions, artistOptions }) => {
-  stealChoices = { titleOptions, artistOptions, titleIndex: null, artistIndex: null };
-  quizDeadline = Date.now() + (state?.stealAnswerMs || 6000);
+socket.on('steal_choices', (choices) => {
+  if (state?.phase !== 'steal_choosing' || state.stealClaim?.question !== choices.question) return;
+  stealChoices = choices;
   startQuizClock();
   render();
 });
@@ -312,7 +312,7 @@ function renderWaiting() {
       ? 'The next song is about to start.'
       : playing
         ? 'A song is playing on the TV. No year, no title, no clues.'
-        : (stealerName ? `${stealerName} is picking their answer. Music is paused.` : 'The table is sorting something out.');
+        : (stealerName ? `${stealerName} is picking their answer.` : 'The table is sorting something out.');
   }
 
   const wave = el('waiting-wave');
@@ -366,7 +366,7 @@ function renderStealButton(playing) {
     clearInterval(stealCountdown);
     button.disabled = false;
     button.textContent = 'Steal';
-    note.textContent = 'Six seconds to name the song and the artist.';
+    note.textContent = `${state.stealQuestionMs / 1000}s for the title, then ${state.stealQuestionMs / 1000}s for the artist.`;
   };
 
   tick();
@@ -583,11 +583,11 @@ function renderStealChoice() {
     return;
   }
 
-  const onTitle = stealChoices.titleIndex === null;
+  const onTitle = stealChoices.question === 'title';
   el('quiz-step').textContent = onTitle ? 'Question 1 of 2' : 'Question 2 of 2';
   el('quiz-title').textContent = onTitle ? 'Which song is this?' : 'Who is it by?';
 
-  const options = onTitle ? stealChoices.titleOptions : stealChoices.artistOptions;
+  const { options } = stealChoices;
   const container = el('quiz-choices');
   container.innerHTML = '';
 
@@ -604,35 +604,28 @@ function renderStealChoice() {
 function pickAnswer(index) {
   if (!stealChoices) return;
 
-  if (stealChoices.titleIndex === null) {
-    stealChoices.titleIndex = index;
-    renderStealChoice();
-    return;
-  }
-
-  // Second tap is the whole answer — nothing to confirm.
-  stealChoices.artistIndex = index;
-  el('quiz-choices').innerHTML = '';
-  send('submit_steal_answer', {
-    titleIndex: stealChoices.titleIndex,
-    artistIndex: stealChoices.artistIndex,
-  });
+  const { questionId } = stealChoices;
+  stealChoices = null;
+  el('quiz-choices').replaceChildren();
+  send('submit_steal_answer', { questionId, index });
 }
 
 /** Mirrors the server's deadline so the stealer can see it running out. */
 function startQuizClock() {
   clearInterval(quizTimer);
-  quizTimer = setInterval(() => {
+  const tick = () => {
     if (!quizDeadline) return;
-    const total = state?.stealAnswerMs || 6000;
+    const total = state.stealQuestionMs;
     const remaining = Math.max(0, quizDeadline - Date.now());
     const seconds = Math.ceil(remaining / 1000);
 
     el('quiz-clock').textContent = String(seconds);
-    el('quiz-clock').classList.toggle('quiz__clock--urgent', remaining <= 3000);
+    el('quiz-clock').classList.toggle('quiz__clock--urgent', remaining <= 1500);
     el('quiz-bar-fill').style.transform = `scaleX(${remaining / total})`;
-    el('quiz-bar-fill').parentElement.classList.toggle('quiz__bar--urgent', remaining <= 3000);
-  }, 100);
+    el('quiz-bar-fill').parentElement.classList.toggle('quiz__bar--urgent', remaining <= 1500);
+  };
+  tick();
+  quizTimer = setInterval(tick, 50);
 }
 
 function renderReveal() {

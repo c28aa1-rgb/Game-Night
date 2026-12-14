@@ -12,27 +12,27 @@
 }
 :root {
   color-scheme: dark;
-  --bg: #100c21;
-  --surface: #211a36;
-  --surface-hi: #34264c;
-  --line: rgb(214 193 255 / 18%);
-  --line-strong: rgb(229 211 255 / 40%);
+  --bg: #110c0a;
+  --surface: #2c1a13;
+  --surface-hi: #462819;
+  --line: rgb(255 194 125 / 18%);
+  --line-strong: rgb(255 204 143 / 40%);
   --text: #fff6e8;
-  --muted: #c5bcd8;
-  --accent: #ffae86;
-  --accent-glow: rgb(255 133 107 / 22%);
-  --accent-2: #c3a5ff;
-  --accent-2-glow: rgb(177 122 255 / 25%);
-  --danger: #ff879c;
-  --danger-glow: rgb(255 84 125 / 20%);
+  --muted: #e0c5b3;
+  --accent: #ffc143;
+  --accent-glow: rgb(255 160 52 / 22%);
+  --accent-2: #ff603b;
+  --accent-2-glow: rgb(255 67 22 / 25%);
+  --danger: #ff8064;
+  --danger-glow: rgb(255 78 28 / 20%);
   --success: #83e2c1;
   --on-accent: #27111a;
-  --on-accent-2: #21132e;
+  --on-accent-2: #210e05;
   --on-danger: #250810;
   --disc-1: #45385d;
   --disc-2: #171425;
   --disc-3: #070610;
-  --scrim: rgb(16 12 33 / 92%);
+  --scrim: rgb(19 11 7 / 92%);
   --font-display: Bricolage, Arial, sans-serif;
   --font-body: Instrument, Arial, sans-serif;
   --font-ui: var(--font-body);
@@ -78,8 +78,8 @@ body::before {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(110% 60% at 50% -10%, rgba(132, 77, 200, .22), transparent 64%),
-    radial-gradient(100% 55% at 50% 112%, rgba(255, 94, 126, .13), transparent 68%);
+    radial-gradient(110% 60% at 50% -10%, rgba(195, 57, 10, .16), transparent 64%),
+    radial-gradient(100% 55% at 50% 112%, rgba(238, 132, 25, .11), transparent 68%);
 }
 
 /* --------------------------------------------------------------------------
@@ -259,7 +259,7 @@ body::before {
   color: var(--text);
   letter-spacing: -.075em;
   transform: skewX(-9deg);
-  text-shadow: 0 .035em #f07761, 0 .07em #ac3c75;
+  text-shadow: 0 .035em #ffaf14, 0 .07em #ff3214;
 }
 
 

@@ -9,7 +9,7 @@
  * edge-on as it falls instead of looking like a sliding sprite.
  */
 (function () {
-  const COLORS = ['#ffae86', '#ff879c', '#c3a5ff', '#ffd580', '#83e2c1', '#fff6e8'];
+  const COLORS = ['#ffc143', '#ff8064', '#ff603b', '#ffd580', '#83e2c1', '#fff6e8'];
 
   let canvas = null;
   let ctx = null;

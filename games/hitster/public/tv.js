@@ -947,18 +947,18 @@ function updateAnswerClock() {
   const wrap = document.getElementById('answer-clock');
   if (!ring || !value || !wrap) return;
 
-  const total = state?.stealAnswerMs || 6000;
+  const total = state.stealQuestionMs;
   const remaining = Math.max(0, answerDeadline - Date.now());
   const seconds = Math.ceil(remaining / 1000);
 
   // r=54 → circumference 2πr ≈ 339.29, matching the dasharray in CSS.
   ring.style.strokeDashoffset = String(339.29 * (1 - remaining / total));
   value.textContent = String(seconds);
-  wrap.classList.toggle('answerclock--urgent', remaining <= 3000);
+  wrap.classList.toggle('answerclock--urgent', remaining <= 1500);
 
   if (seconds !== lastAnswerSecond) {
     lastAnswerSecond = seconds;
-    if (seconds > 0) (remaining <= 3000 ? SFX.tickUrgent() : SFX.tick());
+    if (seconds > 0) (remaining <= 1500 ? SFX.tickUrgent() : SFX.tick());
   }
 }
 
@@ -987,11 +987,7 @@ socket.on('pause_music', () => setMusicDucked(true));
 socket.on('resume_music', () => setMusicDucked(false));
 socket.on('stop_music', () => { void fadeAndPauseMusic(); });
 
-socket.on('steal_attempt', ({ playerName, answerMs }) => {
-  SFX.stealClaimed();
-  answerDeadline = Date.now() + (answerMs || 6000);
-  showStealOverlay(playerName);
-});
+socket.on('steal_attempt', () => SFX.stealClaimed());
 
 // The overlay itself comes from the steal_verdict phase; this is just the
 // sound, which has to fire once rather than on every re-render.
@@ -1015,7 +1011,7 @@ socket.on('game_state', (next) => {
 
   // Countdowns arrive relative to the broadcast, so anchor them locally.
   stealOpensAt = next.stealOpensInMs > 0 ? Date.now() + next.stealOpensInMs : 0;
-  if (next.phase !== 'steal_choosing') answerDeadline = 0;
+  answerDeadline = next.phase === 'steal_choosing' ? Date.now() + next.stealDeadlineInMs : 0;
 
   render();
 });
@@ -1423,6 +1419,12 @@ function showStealOverlay(playerName) {
   if (!playerName) return;
   const overlay = el('overlay');
   overlay.hidden = false;
+  const step = state.stealClaim.question === 'title' ? '1 of 2 · Name the song' : '2 of 2 · Name the artist';
+  if (el('answer-clock')) {
+    el('steal-step').textContent = step;
+    updateAnswerClock();
+    return;
+  }
   el('overlay-inner').innerHTML = `
     <p class="steal-mark">Steal</p>
     <h2 class="overlay__headline">${escapeHtml(playerName)}</h2>
@@ -1433,7 +1435,8 @@ function showStealOverlay(playerName) {
       </svg>
       <span class="answerclock__value" id="answer-value">—</span>
     </div>
-    <p class="overlay__sub">Picking the title and artist on their phone.</p>`;
+    <p class="overlay__sub" id="steal-step">${step}</p>`;
+  updateAnswerClock();
 }
 
 function showRevealOverlay(reveal) {

@@ -18,10 +18,10 @@
   const players = ['Maya','Alex','Jules','Sam'].map((name,id) => ({
     id, name, timeline: id ? [] : timeline, score: [5,2,4,3][id], connected:true,
   }));
-  const demoLyrics = `[00:00]Take the long way
-[00:02]Through the city
-[00:04]Keep the headlights
-[00:06]On the water
+  const demoLyrics = `[00:00]Take a long way
+[00:02]Through city lights
+[00:04]Keep our headlights
+[00:06]On blue water
 [00:08]<00:08>Under <00:08.5>the <00:09>neon <00:09.5>sky
 [00:10]We come alive
 [00:12]Chasing the last light

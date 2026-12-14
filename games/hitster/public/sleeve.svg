@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
   <defs>
     <linearGradient id="sky" x2="0" y2="1">
-      <stop stop-color="#271052"/><stop offset=".38" stop-color="#a13b9a"/>
-      <stop offset=".62" stop-color="#ff7b67"/><stop offset=".8" stop-color="#ffcf88"/>
+      <stop stop-color="#431109"/><stop offset=".38" stop-color="#ec3511"/>
+      <stop offset=".62" stop-color="#ff8427"/><stop offset=".8" stop-color="#ffcf88"/>
     </linearGradient>
     <linearGradient id="sun" x2="0" y2="1">
-      <stop stop-color="#fff4b9"/><stop offset=".58" stop-color="#ffc262"/><stop offset="1" stop-color="#ff5267"/>
+      <stop stop-color="#fff4b9"/><stop offset=".58" stop-color="#ffc262"/><stop offset="1" stop-color="#ff4a17"/>
     </linearGradient>
     <linearGradient id="sea" x2="0" y2="1">
-      <stop stop-color="#ff9381"/><stop offset=".5" stop-color="#b74487"/><stop offset="1" stop-color="#381254"/>
+      <stop stop-color="#ffb128"/><stop offset=".5" stop-color="#c93712"/><stop offset="1" stop-color="#31110d"/>
     </linearGradient>
     <filter id="grain"><feTurbulence baseFrequency=".73" numOctaves="3" stitchTiles="stitch"/></filter>
     <path id="star" d="M0-18Q1-1 14 0Q1 1 0 18Q-1 1-14 0Q-1-1 0-18" fill="#fff2cf"/>
@@ -24,11 +24,11 @@
   <g fill="#ffecc6"><circle cx="75" cy="66" r="2"/><circle cx="233" cy="26" r="3"/><circle cx="314" cy="77" r="2"/><circle cx="420" cy="146" r="3"/><circle cx="435" cy="71" r="2"/><circle cx="66" cy="239" r="3"/></g>
   <path fill="url(#sea)" d="M0 311h500v189H0z"/>
   <path fill="#ffe9ac" d="M121 312h258l-155 5 128 6-171 4 137 7-114 6 78 6-46 3 28 6-72-5 17-5-44-4 51-7-86-5 55-6z"/>
-  <path fill="#aa377a" d="M0 218L99 272 132 267 182 299 244 312H0M500 196L430 235 386 276 362 269 293 308 500 313"/>
-  <path fill="#632068" d="M0 155Q53 234 115 263L173 307 207 322H0M500 230L407 285 384 280 346 303 287 325H500"/>
-  <path fill="#301151" d="M0 262L93 294 122 319 191 345 0 375M500 259Q438 278 410 309L284 343 500 376"/>
-  <path fill="#160e35" d="M0 288C77 373 193 367 301 356Q453 340 500 294V500H0"/>
-  <g stroke="#fc746c" fill="none" stroke-width="3">
+  <path fill="#dd4a13" d="M0 218L99 272 132 267 182 299 244 312H0M500 196L430 235 386 276 362 269 293 308 500 313"/>
+  <path fill="#922207" d="M0 155Q53 234 115 263L173 307 207 322H0M500 230L407 285 384 280 346 303 287 325H500"/>
+  <path fill="#501307" d="M0 262L93 294 122 319 191 345 0 375M500 259Q438 278 410 309L284 343 500 376"/>
+  <path fill="#200d07" d="M0 288C77 373 193 367 301 356Q453 340 500 294V500H0"/>
+  <g stroke="#ff9027" fill="none" stroke-width="3">
     <use href="#ridge"/><use href="#ridge" y="10"/><use href="#ridge" y="20"/><use href="#ridge" y="30"/>
     <use href="#ridge" y="40"/><use href="#ridge" y="50"/><use href="#ridge" y="60"/>
   </g>

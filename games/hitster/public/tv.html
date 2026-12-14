@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preload" href="/hitster-inter.woff2" as="font" type="font/woff2" crossorigin />
   <title>Hitster — TV</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/theme.css" />
@@ -130,7 +131,13 @@
       <div class="tv-menu">
         <button id="game-menu-btn" class="tv-reset" type="button" aria-expanded="false" aria-controls="game-menu">Game menu</button>
         <div id="game-menu" class="tv-menu__panel" hidden>
+          <button id="live-switch" type="button" aria-pressed="true">Live lyrics · On</button>
           <button id="lyrics-switch" type="button" aria-pressed="true">Reveal lyrics · On</button>
+          <label for="lyrics-offset" class="lyrics-offset">Lyric timing
+            <output id="offset-value" for="lyrics-offset"></output>
+            <input type="range" min="-2" max="2" step=".1" value="0" id="lyrics-offset" />
+            <span>Later</span><span>Earlier</span>
+          </label>
           <button id="light-switch" type="button" aria-pressed="true">Moving lights · On</button>
           <button id="mic-switch" type="button" aria-pressed="false">React to mic · Off</button>
           <p class="mic-note">Lights follow room sound locally. No recording or upload.</p>
@@ -159,6 +166,7 @@
         <p class="readout nowplaying__time"><span id="np-elapsed">0:00</span></p>
       </div>
 
+      <div class="live-lyrics" id="live-lyrics" aria-label="Live lyrics" dir="auto" hidden></div>
       <!-- Counts down to the moment stealing opens, then reports it's live.
            Kept on the right, away from the now-playing column. -->
       <div class="stealclock" id="steal-clock" hidden>

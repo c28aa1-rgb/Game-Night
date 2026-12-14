@@ -27,7 +27,7 @@ async function run(browser) {
     ' async setVolume(){} async activateElement(){} async pause(){} async seek(){}' +
     ' async getCurrentState(){return expectedTrackUri && !window.lost ? {' +
     ' position:window.pos || 1250,duration:60000,paused:false,track_window:{current_track:{' +
-    ' uri:expectedTrackUri,name:"Test",artists:[{name:"Singer"}],album:{name:"Test"}}}}:null}' +
+    ' uri:expectedTrackUri,name:"Secret",artists:[{name:"Singer"}],album:{name:"Test"}}}}:null}' +
     '}};window.onSpotifyWebPlaybackSDKReady();'
   )));
   const headers = {'access-control-allow-origin':'*','access-control-allow-methods':'GET,PUT,POST','access-control-allow-headers':'*'};
@@ -61,12 +61,22 @@ async function run(browser) {
   await phase('playing');
   await tv.waitForFunction(() => state.stealClockStarted);
   await tv.waitForTimeout(600);
+  await tv.waitForSelector('#live-lyrics .singing:text("•••")');
+  await tv.waitForSelector('#live-lyrics .sung:text("First")');
   await shot(tv,'full');
   assert.ok(await tv.locator('.pplayer').evaluateAll(items => items.every(item => {
     const box = item.getBoundingClientRect();
     return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
   })));
   await tv.click('#game-menu-btn');
+  await tv.locator('#lyrics-offset').fill('-1');
+  await tv.waitForSelector('#live-lyrics .singing:text("First")');
+  await tv.locator('#lyrics-offset').fill('0');
+  await tv.waitForSelector('#live-lyrics .singing:text("•••")');
+  await tv.click('#live-switch');
+  await tv.waitForSelector('#live-lyrics svg', {state:'detached'});
+  await tv.click('#live-switch');
+  await tv.waitForSelector('#live-lyrics .singing:text("•••")');
   await tv.click('#mic-switch');
   await tv.waitForSelector('#mic-switch[aria-pressed=true]');
   await tv.click('#light-switch');
@@ -78,7 +88,8 @@ async function run(browser) {
   assert.equal(await tv.locator('body').textContent().then(s=>s.includes('Secret')),false);
   const started = Date.now();
   await (await placer()).click('#place-btn');
-  await tv.waitForSelector('.singing:text("Secret")');
+  await tv.waitForSelector('.verse .singing:text("Secret")');
+  assert.equal(await tv.textContent('#live-lyrics'), '');
   await Promise.all(phones.map(p => p.waitForSelector('#screen-reveal')));
   await shot(tv,'full-reveal');
   await shot(host,'phone-reveal');
@@ -107,6 +118,53 @@ async function run(browser) {
   await host.click('#next-btn');
   await phase('turn_intro');
   await Promise.all(phones.map(p=>p.waitForSelector('#screen-reveal',{state:'hidden'})));
+  await phase('playing');
+  const current = await placer();
+  const [first, second, third] = phones.filter(p => p !== current);
+  async function startSteal(phone) {
+    await phone.click('#steal-btn', {timeout: 18000});
+    await phone.waitForSelector('#quiz-choices button');
+    await tv.waitForSelector('#answer-value:text("4")');
+    assert.equal(await phone.textContent('#quiz-clock'), '4');
+    assert.equal(await tv.evaluate(() => state.stealClaim.question), 'title');
+  }
+  await startSteal(first);
+  const timer = Date.now();
+  await phase('steal_verdict');
+  assert.ok(Date.now()-timer > 3400 && Date.now()-timer < 4700);
+  assert.equal(await tv.evaluate(() => state.stealOutcome.success), false);
+
+  await phase('playing');
+  await startSteal(second);
+  await second.waitForSelector('#quiz-clock:text("1")');
+  await second.locator('#quiz-choices button').first().click();
+  await second.waitForSelector('#quiz-step:text("2 of 2")');
+  const artistStart = Date.now();
+  assert.equal(await second.textContent('#quiz-clock'), '4');
+  await tv.waitForSelector('#answer-value:text("4")');
+  assert.equal(await tv.evaluate(() => state.stealClaim.question), 'artist');
+  await tv.waitForSelector('#steal-step:text("Name the artist")');
+  const stepBox = await tv.locator('#steal-step').boundingBox();
+  assert.ok(stepBox.y + stepBox.height <= tv.viewportSize().height);
+  await shot(tv, 'artist-tv');
+  await shot(second, 'artist-phone');
+  await phase('steal_verdict');
+  assert.ok(Date.now()-artistStart > 3400 && Date.now()-artistStart < 4700);
+  assert.equal(await tv.evaluate(() => state.stealOutcome.success), false);
+
+  await phase('playing');
+  await startSteal(third);
+  const uri = await tv.evaluate(() => expectedTrackUri);
+  const card = require('../games/hitster/songs.json').find(s => s.id === uri);
+  await third.getByRole('button', {name:card.title, exact:true}).click();
+  await third.waitForSelector('#quiz-step:text("2 of 2")');
+  const artists = await third.locator('#quiz-choices button').allTextContents();
+  const artist = artists.find(a => card.artist === a) || artists.find(a => card.artist.startsWith(a + ' '));
+  assert.ok(artist);
+  await third.getByRole('button', {name:artist, exact:true}).click();
+  await phase('steal_placing');
+  assert.equal(await placer(), third);
+  console.log('Separate four-second timeouts and successful steal passed');
   assert.deepEqual(errors,[]);
   console.log('Host skip passed, all ten phones advanced');
 }

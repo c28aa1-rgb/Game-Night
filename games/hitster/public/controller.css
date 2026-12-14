@@ -188,7 +188,7 @@
 }
 
 /* --------------------------------------------------------------------------
-   Steal — one question per screen, six seconds for both.
+   Steal — one question per screen, four seconds each.
    -------------------------------------------------------------------------- */
 
 .stealbar {
@@ -242,7 +242,7 @@
 
 .quiz__bar--urgent i { background: var(--danger); }
 
-/* Answers stack full width: one thumb, six seconds, no hunting. */
+/* Answers stack full width: one thumb, four seconds, no hunting. */
 .choices {
   display: flex;
   flex-direction: column;

@@ -37,8 +37,8 @@ const REVEAL_MS = envInt('REVEAL_MS', 8000);
 const INTRO_MS = envInt('INTRO_MS', 3000);
 /** Dead time at the start of a song where nobody may steal. */
 const STEAL_LOCK_MS = envInt('STEAL_LOCK_MS', 10000);
-/** How long a stealer gets to pick both answers once they've claimed. */
-const STEAL_ANSWER_MS = envInt('STEAL_ANSWER_MS', 6000);
+/** Each of the two questions gets its own deadline. */
+const STEAL_QUESTION_MS = envInt('STEAL_QUESTION_MS', 4000);
 /**
  * How long the steal verdict owns the room. This is a real phase rather than a
  * TV-only animation: if play resumed the instant the answer landed, the placer
@@ -380,7 +380,7 @@ function publicState(room) {
     revealMs: REVEAL_MS,
     revealRemainingMs: room.phase === PHASES.REVEALING ? Math.max(0, room.revealDeadline - Date.now()) : 0,
     introMs: INTRO_MS,
-    stealAnswerMs: STEAL_ANSWER_MS,
+    stealQuestionMs: STEAL_QUESTION_MS,
     verdictMs: VERDICT_MS,
     stealOutcome: room.stealOutcome,
     // Relative, not absolute: the phone's clock need not agree with the
@@ -392,10 +392,9 @@ function publicState(room) {
     hostId: room.hostId,
     currentPlayerId: currentPlayer(room)?.id || null,
     placerId: room.placerId,
-    // Only the identity of the stealer is public. The options and the correct
-    // index are never broadcast — they go to that one socket directly.
+    // Only the stealer gets the options. Correct indices stay on the server.
     stealClaim: room.stealClaim
-      ? { playerId: room.stealClaim.playerId, playerName: room.stealClaim.playerName }
+      ? { playerId: room.stealClaim.playerId, playerName: room.stealClaim.playerName, question: room.stealClaim.question }
       : null,
     stealBlocked: Array.from(room.stealBlocked),
     // Which music is switched on. Global rather than per-room, but it rides
@@ -774,6 +773,26 @@ function takeRandomCard(room, playerId) {
   const [card] = player.timeline.splice(index, 1);
   room.discardPile.push(card);
   return { title: card.title, artist: card.artist, year: card.year };
+}
+
+function askStealQuestion(room, socket, question) {
+  const claim = room.stealClaim;
+  const questionId = crypto.randomUUID();
+  claim.question = question;
+  claim.questionId = questionId;
+  room.stealDeadline = Date.now() + STEAL_QUESTION_MS;
+  clearTimeout(room.stealTimer);
+  room.stealTimer = setTimeout(() => {
+    if (room.phase === PHASES.STEAL_CHOOSING && room.stealClaim?.questionId === questionId) {
+      resolveSteal(room, false);
+    }
+  }, STEAL_QUESTION_MS);
+
+  broadcast(room);
+  socket.emit('steal_choices', {
+    questionId, question,
+    options: question === 'title' ? claim.titleOptions : claim.artistOptions,
+  });
 }
 
 /**
@@ -1374,22 +1393,8 @@ io.on('connection', (socket) => {
       correctArtistIndices: artists.correctIndices,
     };
     target.phase = PHASES.STEAL_CHOOSING;
-    target.stealDeadline = Date.now() + STEAL_ANSWER_MS;
-
-    // Running out of time is the same outcome as answering wrong, so the
-    // room can never be left waiting on someone who froze.
-    clearTimeout(target.stealTimer);
-    target.stealTimer = setTimeout(() => {
-      if (target.phase === PHASES.STEAL_CHOOSING) resolveSteal(target, false);
-    }, STEAL_ANSWER_MS);
-
-    // Keep the song running while the stealer answers. The TV ducks it from
-    // the phase broadcast so the countdown remains audible without creating a
-    // dead-air hole in the round.
-    broadcast(target);
-    toTv(target, 'steal_attempt', { playerName: player.name, answerMs: STEAL_ANSWER_MS });
-    // The options — and which one is right — go only to the stealer's socket.
-    io.to(socket.id).emit('steal_choices', { titleOptions: titles.options, artistOptions: artists.options });
+    askStealQuestion(target, socket, 'title');
+    toTv(target, 'steal_attempt', { playerName: player.name });
     ack?.({ ok: true });
   });
 
@@ -1404,10 +1409,23 @@ io.on('connection', (socket) => {
     const player = findPlayerBySocket(target, socket.id);
     if (!player || player.id !== claim.playerId) return ack?.({ error: 'This is not your steal to answer.' });
 
-    // Membership, not equality: a two-artist record has more than one right
-    // answer on the board and any of them takes the steal.
-    const correct = payload.titleIndex === claim.correctTitleIndex
-      && claim.correctArtistIndices.includes(payload.artistIndex);
+    if (Date.now() >= target.stealDeadline) {
+      resolveSteal(target, false);
+      return ack?.({ error: 'Time is up.' });
+    }
+    const onTitle = claim.question === 'title';
+    const options = onTitle ? claim.titleOptions : claim.artistOptions;
+    const { questionId, index } = payload;
+    if (questionId !== claim.questionId || !Number.isInteger(index) || index < 0 || index >= options.length) {
+      return ack?.({ error: 'That choice is no longer available.' });
+    }
+    if (onTitle) {
+      // Always ask both questions, keeping the title result private until the verdict.
+      claim.titleIndex = index;
+      askStealQuestion(target, socket, 'artist');
+      return ack?.({ ok: true });
+    }
+    const correct = claim.titleIndex === claim.correctTitleIndex && claim.correctArtistIndices.includes(index);
     resolveSteal(target, correct);
     ack?.({ ok: true, correct });
   });

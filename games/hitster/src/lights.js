@@ -3,7 +3,7 @@
 export function createLights(canvas) {
   const ctx = canvas.getContext('2d');
   let width, height, lastTime, lastLevel, lastPhase;
-  const palette = ['#ffa67c', '#ff6f97', '#db5dcd', '#9264fe', '#6345dc'];
+  const palette = ['#ffd04b', '#ff9b18', '#ff5a10', '#ff3512', '#c71b0d'];
   const stars = Array.from({length: 130}, (_, i) => ({
     x: (i * .61803399) % 1, y: (i * i * .46911) % 1, radius: .35 + (i % 7) * .12,
   }));
@@ -19,8 +19,9 @@ export function createLights(canvas) {
     lastTime = t;
     lastLevel = level;
     lastPhase = phase;
-    const quiet = ['playing','steal_placing','steal_choosing','steal_verdict'].includes(phase);
-    const intensity = quiet ? .44 : phase === 'lobby' ? .58 : 1;
+    const onStage = phase === 'playing' || phase === 'steal_placing';
+    const intensity = onStage ? .78 : phase === 'lobby' ? .5 : .68;
+    const kick = (onStage ? 1 : .64) * level;
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#fff1e0';
     for (const star of stars) {
@@ -35,23 +36,27 @@ export function createLights(canvas) {
         ctx.translate(w,h);
         ctx.rotate(Math.PI);
       }
-      const drift = t * .47 + side * 2.6;
-      const glow = ctx.createRadialGradient(.13*w, h, 0, .13*w, h, .67*w);
-      glow.addColorStop(0, side ? '#733bc2' : '#ce426f');
+      const drift = t * .63 + side * 2.6;
+      const glow = ctx.createRadialGradient(.09*w, h, 0, .09*w, h, (.43 + kick*.13)*w);
+      glow.addColorStop(0, side ? '#c02e06' : '#d74805');
       glow.addColorStop(1, 'transparent');
       ctx.fillStyle = glow;
-      ctx.globalAlpha = intensity * (.42 + level * .12);
+      ctx.globalAlpha = intensity * (.42 + kick * .34);
       ctx.fillRect(0,0,w,h);
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 44; i++) {
-        const k = i / 43;
-        const rise = .09 * Math.sin(drift + 2*k) + .028 * level;
+      // Bend the same family of grooves on each attack. The biggest motion
+      // stays in the two corners, away from the timeline and words.
+      for (let i = 0; i < 36; i++) {
+        const k = i / 35;
+        const ripple = Math.sin(drift * 2 + k * 5);
+        const rise = .075 * Math.sin(drift + 2*k) + kick * (.135 - .085*k);
         ctx.beginPath();
-        ctx.moveTo(0,h * (.64 + .38*k - rise));
-        ctx.bezierCurveTo(.29*w,h*(1.22-.58*k + rise),.43*w,h*(.67+.59*k - rise),.75*w,h*(1.04+.09*k));
-        ctx.strokeStyle = palette[side ? 4 - Math.floor(4.99*k) : Math.floor(4.99*k)];
-        ctx.lineWidth = Math.max(.65, w / 1500);
-        ctx.globalAlpha = intensity * (.13 + .21*(1-k) + .1*level);
+        ctx.moveTo(0,h * (.68 + .38*k - rise));
+        ctx.bezierCurveTo(.21*w,h*(1.14-.5*k + rise),.34*w,h*(.72+.54*k - rise),.56*w,h*(.98+.095*k + .03*ripple));
+        ctx.bezierCurveTo(.68*w,h*(1.09-.13*k - .15*kick),.79*w,h*(.94+.23*k),w,h*1.12);
+        ctx.strokeStyle = palette[Math.floor(4.99*k)];
+        ctx.lineWidth = Math.max(.85, w / 1350) * (1 + kick*.42);
+        ctx.globalAlpha = intensity * (.13 + .23*(1-k) + .17*kick);
         ctx.stroke();
       }
       ctx.restore();
