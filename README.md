@@ -349,11 +349,41 @@ root routes: `controller.js` and `tv.js` (`room_closed` redirects), `tv.js`
 (`SpotifyAuth.login` return path), `tv.html` and `resolve.js` (links to
 `/hitster/resolve` and `/hitster/tv`), `callback.html` (the error link), and
 `joinUrlFor` in `games/hitster/server.js`, which is what the join QR code
-encodes. No game logic, styling or markup structure was touched.
+encodes.
 
 `start.html` / `start.css` are new — the screen picker at `/hitster`, which is
 why the controller now lives at `/hitster/play`. It is the game's own page, so
 it is built from `theme.css` and looks like Hitster rather than like the hub.
+
+### Hitster TV and lyrics
+
+Open `/hitster/tv?demo=1` to try the guessing screen and eight-second reveal
+with an original instrumental and sample words. The demo uses no Spotify
+account or room. In a game, `REVEAL_MS` defaults to 8000. The host or the
+player who placed the card can skip ahead.
+
+The TV animates the edges of the screen using Spotify playback position and
+lyric timestamps. Spotify does not expose raw audio. The optional **React to
+mic** switch uses room sound locally for bass pulses. It requires microphone
+permission over HTTPS or localhost and never records or uploads sound.
+Returning to the lobby or turning off moving lights stops the microphone.
+The TV respects reduced motion.
+
+With **Reveal lyrics** enabled, the TV sends track title, artist, album and
+duration to LRCLIB during playback. Lyrics appear only after placement. If
+the lookup fails or there are no timed words, the reveal still shows the
+song, year and result. No lyrics are sent to phones.
+
+The checked-in `games/hitster/public/hitster-stage.js` runs without a build
+step. After editing `games/hitster/src/` or the shared timing utilities, put
+the Voxel-Verse checkout at `../Voxel-Verse` and run `npm run build:hitster`
+with Game-Night development dependencies installed. Include the regenerated
+bundle with the source changes.
+
+Run `npm run smoke:hitster` with the server running locally on its default
+timings and Playwright Chromium installed. The script supports
+`PLAYWRIGHT_PATH` and `CHROMIUM_PATH` for external installations. It exercises
+one TV and ten phones with simulated Spotify, microphone and LRCLIB input.
 
 ## Deploying
 

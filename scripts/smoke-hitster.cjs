@@ -1,0 +1,120 @@
+'use strict';
+
+// With the local game server running, exercise the real TV and ten isolated
+// controllers. Only the external music services are simulated.
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const assert = require('node:assert/strict');
+const origin = 'http://127.0.0.1:' + (process.env.PORT || 3000);
+const names = ['Alexandria Jones','Marcel','Montgomery Smith','Jordan','Sam','Riley','WWWWWWWWWWWWWWWW','Jules','Kris','Phoenix'];
+const errors = [];
+const shot = (page, name) => process.env.SHOTS && page.screenshot({path: process.env.SHOTS + '/' + name + '.png'});
+
+async function open(browser, width, height) {
+  const page = await browser.newPage({viewport:{width,height},deviceScaleFactor:.7});
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', error => { errors.push(error.message); console.error(error); });
+  await page.route('https://**', route => route.abort());
+  return page;
+}
+
+async function run(browser) {
+  const tv = await open(browser, 1280, 720);
+  const script = body => ({body,contentType:'application/javascript'});
+  await tv.route('**/spotify-auth.js', r => r.fulfill(script('window.SpotifyAuth={getToken:async()=>"test"}')));
+  await tv.route('https://sdk.scdn.co/**', r => r.fulfill(script(
+    'window.Spotify={Player:class {' +
+    ' addListener(name, fn){this[name]=fn} connect(){this.ready({device_id:"fake"})}' +
+    ' async setVolume(){} async activateElement(){} async pause(){} async seek(){}' +
+    ' async getCurrentState(){return expectedTrackUri && !window.lost ? {' +
+    ' position:window.pos || 1250,duration:60000,paused:false,track_window:{current_track:{' +
+    ' uri:expectedTrackUri,name:"Test",artists:[{name:"Singer"}],album:{name:"Test"}}}}:null}' +
+    '}};window.onSpotifyWebPlaybackSDKReady();'
+  )));
+  const headers = {'access-control-allow-origin':'*','access-control-allow-methods':'GET,PUT,POST','access-control-allow-headers':'*'};
+  await tv.route('https://api.spotify.com/**', r => r.fulfill({headers,json:{id:'test'}}));
+  await tv.route('https://lrclib.net/**', r => r.fulfill({headers,json:{
+    syncedLyrics:'[00:00]<00:00>First <00:01>Secret <00:03>Last<00:05>\n[00:06]'
+  }}));
+  await tv.goto(origin + '/hitster/tv');
+  await tv.waitForFunction(() => state?.spotifyReady && !document.querySelector('#lobby').hidden);
+  const code = await tv.textContent('#lobby-code');
+  async function join(name, i) {
+    const phone = await open(browser, i % 2 ? 360 : 390, i % 2 ? 740 : 844);
+    await phone.goto(origin + '/hitster/play');
+    await phone.fill('#name-input',name);
+    await phone.fill('#code-input',code);
+    await phone.click('#join-btn');
+    if (i < 10) await phone.waitForSelector('#screen-lobby');
+    return phone;
+  }
+  const host = await join(names[0],0);
+  const phones = [host,...await Promise.all(names.slice(1).map((name,i) => join(name,i+1)))];
+  const extra = await join('Overflow',10);
+  await extra.waitForSelector('#join-error:text("full")');
+  await tv.waitForSelector('.lobby__player:nth-child(10)');
+  await shot(tv,'full-lobby');
+  await shot(host,'host');
+  console.log('Ten players joined, eleventh correctly refused');
+  await host.click('#start-btn');
+  const phase = value => tv.waitForFunction(v => state.phase === v, value);
+  const placer = async () => phones[names.indexOf(await tv.evaluate(() => state.players.find(p=>p.id===state.placerId).name))];
+  await phase('playing');
+  await tv.waitForFunction(() => state.stealClockStarted);
+  await tv.waitForTimeout(600);
+  await shot(tv,'full');
+  assert.ok(await tv.locator('.pplayer').evaluateAll(items => items.every(item => {
+    const box = item.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+  })));
+  await tv.click('#game-menu-btn');
+  await tv.click('#mic-switch');
+  await tv.waitForSelector('#mic-switch[aria-pressed=true]');
+  await tv.click('#light-switch');
+  assert.equal(await tv.getAttribute('#mic-switch','aria-pressed'), 'false');
+  await tv.click('#light-switch');
+  await tv.click('#game-menu-btn');
+  await shot(await placer(),'place');
+  assert.equal(await tv.locator('.pplayer').count(),10);
+  assert.equal(await tv.locator('body').textContent().then(s=>s.includes('Secret')),false);
+  const started = Date.now();
+  await (await placer()).click('#place-btn');
+  await tv.waitForSelector('.singing:text("Secret")');
+  await Promise.all(phones.map(p => p.waitForSelector('#screen-reveal')));
+  await shot(tv,'full-reveal');
+  await shot(host,'phone-reveal');
+  await tv.evaluate(() => window.pos=3250);
+  await tv.waitForSelector('.singing:text("Last")');
+  await tv.evaluate(() => window.pos=100);
+  await tv.waitForSelector('.singing:text("First")');
+  await tv.evaluate(() => window.lost=true);
+  await tv.waitForSelector('.singing',{state:'detached'});
+  await tv.evaluate(() => window.lost=false);
+  await tv.waitForSelector('.singing:text("First")');
+  await phones[9].reload();
+  await phones[9].waitForSelector('#screen-reveal');
+  assert.ok(await phones[9].locator('.nextbar i').evaluate(el => parseFloat(el.style.animationDelay) < 0));
+  await phase('turn_intro');
+  const elapsed = Date.now()-started;
+  console.log('All ten saw reveal, seek and recovery passed, auto advance in',elapsed,'ms');
+  assert.ok(elapsed>=7900 && elapsed<9500);
+  await phase('playing');
+  await tv.click('#game-menu-btn');
+  await tv.click('#lyrics-switch');
+  await tv.click('#game-menu-btn');
+  await (await placer()).click('#place-btn');
+  await tv.waitForSelector('.result');
+  assert.equal(await tv.textContent('.verse'), '');
+  await host.click('#next-btn');
+  await phase('turn_intro');
+  await Promise.all(phones.map(p=>p.waitForSelector('#screen-reveal',{state:'hidden'})));
+  assert.deepEqual(errors,[]);
+  console.log('Host skip passed, all ten phones advanced');
+}
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  });
+  try { await run(browser); } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode=1; });

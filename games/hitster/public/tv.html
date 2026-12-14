@@ -7,21 +7,28 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/theme.css" />
   <link rel="stylesheet" href="/tv.css" />
+  <link rel="stylesheet" href="/stage.css" />
 </head>
 <body class="tv">
+  <canvas class="soundscape" id="soundscape" aria-hidden="true"></canvas>
 
   <!-- Spotify connection gate ------------------------------------------- -->
   <section id="auth" class="gate" hidden>
-    <div class="gate__inner">
-      <div class="record record--idle" aria-hidden="true"><span class="record__label"></span></div>
-      <p class="eyebrow">Step one</p>
-      <h1 class="display gate__title">Connect Spotify</h1>
-      <p class="gate__body">
-        This screen plays the music, so it needs a Spotify Premium account.
-        Phones join without signing in to anything.
-      </p>
-      <button id="auth-btn" class="btn">Connect Spotify</button>
-      <p id="auth-error" class="gate__error" role="alert"></p>
+    <div class="access">
+      <div>
+        <h1 class="display cover-logo">Hitster</h1>
+        <p class="access__tag">Name the year. Build the timeline.</p>
+        <p class="gate__body">Connect a Spotify Premium account to play music on this screen. Players join from their phones.</p>
+        <div class="access__actions">
+          <button id="auth-btn" class="btn">Connect Spotify</button>
+          <a href="?demo=1" class="btn btn--ghost">Try the TV demo</a>
+        </div>
+        <p id="auth-error" class="gate__error" role="alert"></p>
+      </div>
+      <div class="pressing" aria-hidden="true">
+        <div class="record"><span class="record__label"></span></div>
+        <div class="sleeve"></div>
+      </div>
     </div>
   </section>
 
@@ -123,6 +130,10 @@
       <div class="tv-menu">
         <button id="game-menu-btn" class="tv-reset" type="button" aria-expanded="false" aria-controls="game-menu">Game menu</button>
         <div id="game-menu" class="tv-menu__panel" hidden>
+          <button id="lyrics-switch" type="button" aria-pressed="true">Reveal lyrics · On</button>
+          <button id="light-switch" type="button" aria-pressed="true">Moving lights · On</button>
+          <button id="mic-switch" type="button" aria-pressed="false">React to mic · Off</button>
+          <p class="mic-note">Lights follow room sound locally. No recording or upload.</p>
           <button id="return-lobby-btn" type="button">Return to lobby</button>
           <button id="new-room-btn" type="button">New room</button>
           <a href="/">Return to game night</a>
@@ -234,7 +245,7 @@
     <span>Game night</span>
   </a>
 
-  <script src="https://sdk.scdn.co/spotify-player.js"></script>
+  <script src="/hitster-stage.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/spotify-auth.js"></script>
   <script src="/sfx.js"></script>

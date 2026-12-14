@@ -1,13 +1,6 @@
-/**
- * TV view.
- *
- * Owns audio playback and renders the shared screen. It receives a Spotify
- * track URI so it can play a song, but never any metadata for that song until
- * the server sends a reveal — so nothing on this screen can leak the answer.
- */
-
-const socket = io();
-
+// Only the SDK knows the current recording before the game reveals it.
+const demoMode = new URLSearchParams(location.search).get('demo') === '1';
+const socket = io({ autoConnect: !demoMode });
 const el = (id) => document.getElementById(id);
 const ROOM_KEY = 'hitster.tv.room';
 
@@ -128,6 +121,12 @@ function ensureSdkLoaded() {
 }
 
 (async function boot() {
+  if (demoMode) {
+    const demo = document.createElement('script');
+    demo.src = '/tv-demo.js';
+    document.body.append(demo);
+    return;
+  }
   accessToken = await SpotifyAuth.getToken();
   if (!accessToken) return showAuthGate();
   el('auth').hidden = true;
@@ -138,7 +137,12 @@ function ensureSdkLoaded() {
   if (sdkLoaded) initPlayer();
   // else initPlayer() runs once onSpotifyWebPlaybackSDKReady fires above —
   // and this keeps asking for the SDK until that happens.
-  else ensureSdkLoaded();
+  else {
+    const sdk = document.createElement('script');
+    sdk.src = 'https://sdk.scdn.co/spotify-player.js';
+    document.head.append(sdk);
+    ensureSdkLoaded();
+  }
 })();
 
 /**
@@ -394,6 +398,7 @@ async function playTrack(uri) {
   // A real game card always wins over the lobby playlist, including when a
   // slow playlist request finishes a moment after the host pressed Start.
   stopLobbyPlayback();
+  HitsterStage.reset();
   expectedTrackUri = uri;
   reportedPlaybackUri = null;
   // Hold the track until the device exists and the tab is allowed to make
@@ -781,28 +786,17 @@ function wireNewRoom() {
   });
 }
 
-/**
- * Decorative bars. Spotify's stream is DRM-protected and cannot be routed
- * through the Web Audio API, so there is no real amplitude to read — each bar
- * just runs on its own randomised cycle and freezes when playback pauses.
- */
-function buildWave(node, count) {
-  node.innerHTML = '';
-  for (let i = 0; i < count; i++) {
-    const bar = document.createElement('i');
-    bar.style.animationDuration = `${420 + Math.random() * 640}ms`;
-    bar.style.animationDelay = `${-Math.random() * 900}ms`;
-    node.appendChild(bar);
-  }
-}
-
 function startProgressLoop() {
   clearInterval(progressTimer);
-  buildWave(el('wave'), 56);
+  let latestSample = 0;
 
   progressTimer = setInterval(async () => {
     if (!player) return;
-    const playback = await player.getCurrentState();
+    const requested = performance.now();
+    const playback = await player.getCurrentState().catch(() => null);
+    if (requested < latestSample) return;
+    latestSample = requested;
+    HitsterStage.sample(playback, expectedTrackUri);
     const disc = el('disc');
     const wave = el('wave');
     if (!playback) {
@@ -869,7 +863,7 @@ function wireReturnToLobby() {
 
 /**
  * Pull playback back onto this device after it has drifted. Rate-limited
- * because the progress loop runs twice a second and Spotify's transfer is not
+ * because the progress loop runs ten times a second and Spotify's transfer is not
  * instant — without the guard this would stampede the API.
  */
 let recoveringUntil = 0;
@@ -1048,6 +1042,8 @@ function render() {
   // There is a room to draw now, so whatever was covering the wait can go.
   hideBooting();
 
+  HitsterStage.setPhase(state.phase);
+  if (state.phase !== 'revealing') shownRevealKey = null;
   const inLobby = state.phase === 'lobby';
   el('lobby').hidden = !inLobby;
   el('game').hidden = inLobby;
@@ -1105,7 +1101,9 @@ function renderLobby() {
   for (const p of state.players) {
     const item = document.createElement('li');
     item.className = `lobby__player${p.isHost ? ' lobby__player--host' : ''}`;
-    item.textContent = p.name;
+    const name = document.createElement('span');
+    name.textContent = p.name;
+    item.append(name);
     list.appendChild(item);
   }
 
@@ -1131,7 +1129,7 @@ function renderNowPlaying() {
   const revealed = state.phase === 'revealing' && reveal;
 
   el('np-eyebrow').textContent = revealed ? 'That was' : 'Now playing';
-  el('np-title').textContent = revealed ? reveal.card.title : '??? — ?????';
+  el('np-title').textContent = revealed ? reveal.card.title : 'Where does it go?';
   el('np-title').classList.toggle('is-hidden-track', !revealed);
 
   if (revealed) {
@@ -1139,13 +1137,13 @@ function renderNowPlaying() {
   } else if (state.phase === 'turn_intro') {
     el('np-sub').textContent = 'Next song coming up.';
   } else if (state.phase === 'steal_choosing') {
-    el('np-sub').textContent = `${state.stealClaim?.playerName} is naming it. Music paused.`;
+    el('np-sub').textContent = `${state.stealClaim?.playerName} is naming it.`;
   } else if (state.phase === 'steal_verdict') {
     el('np-sub').textContent = state.stealOutcome?.success
       ? `${state.stealOutcome.playerName} stole it.`
       : `${state.stealOutcome?.playerName} missed${state.stealOutcome?.lostCard ? ' and lost a card' : ''}.`;
   } else {
-    el('np-sub').textContent = 'Nobody knows the year yet.';
+    el('np-sub').textContent = 'Place the song on your timeline.';
   }
 
   const art = el('disc-art');
@@ -1246,11 +1244,12 @@ function isMatchPoint(player) {
 
 function renderPlayerBar() {
   const bar = el('playerbar');
-  // Keep up to twelve players in one or two readable rows rather than letting
-  // a third row get clipped at the foot of the shared screen.
-  bar.style.setProperty('--player-columns', String(Math.min(Math.max(state.players.length, 1), 6)));
-  bar.style.setProperty('--player-scale', String(Math.max(0.58, Math.min(1, 8 / Math.max(state.players.length, 1)))));
-  bar.innerHTML = '';
+  bar.replaceChildren();
+  const count = state.players.length;
+  // Balance full rooms across two rows so long names have more space.
+  const columns = count > 6 ? Math.ceil(count / 2) : Math.max(1, count);
+  bar.style.setProperty('--player-columns', String(columns));
+  bar.style.setProperty('--player-scale', String(Math.min(1, 5 / columns)));
   for (const p of state.players) {
     const pill = document.createElement('div');
     const classes = ['pplayer'];
@@ -1441,42 +1440,35 @@ function showRevealOverlay(reveal) {
   const overlay = el('overlay');
   overlay.hidden = false;
 
-  const tone = reveal.correct ? 'good' : 'bad';
   const headline = reveal.correct ? 'Correct' : 'Not quite';
   const sub = reveal.correct
     ? `${escapeHtml(reveal.placerName)} keeps the card.${reveal.wasSteal ? ' Stolen clean.' : ''}`
-    : `${escapeHtml(reveal.placerName)} loses it. The card goes back in the crate.`;
-
+    : `${escapeHtml(reveal.placerName)} missed. Back in the crate.`;
   el('overlay-inner').innerHTML = `
-    <div class="flip flip--${tone}" id="flip">
-      <div class="flip__inner">
-        <div class="flip__face flip__face--front"><span>?</span></div>
-        <div class="flip__face flip__face--back">
-          ${reveal.card.albumArt ? `<img class="flip__art" src="${reveal.card.albumArt}" alt="" onerror="this.remove()" />` : ''}
-          <span class="flip__year">${reveal.card.year}</span>
-          <p class="flip__title">${escapeHtml(reveal.card.title)}</p>
-          <p class="flip__artist">${escapeHtml(reveal.card.artist)}</p>
-        </div>
+    <section class="result">
+      <div class="pressing" aria-hidden="true">
+        <div class="record"><span class="record__label"></span></div>
+        <div class="sleeve"></div>
       </div>
-    </div>
-    <h2 class="overlay__headline overlay__headline--${tone}">${headline}</h2>
-    <p class="overlay__sub">${sub}</p>`;
-
-  requestAnimationFrame(() => {
-    setTimeout(() => {
-      el('flip')?.classList.add('is-flipped');
-      if (reveal.correct) SFX.correct(); else SFX.wrong();
-    }, 320);
-    // A kept card flies down toward the rail, so the landing on the timeline
-    // reads as the same object arriving rather than a new one appearing.
-    if (reveal.correct) {
-      setTimeout(() => {
-        el('flip')?.classList.add('is-departing');
-        // Lands just as the card reaches the rail.
-        setTimeout(() => SFX.cardLand(), 420);
-      }, 3000);
-    }
-  });
+      <div class="result__text">
+        <p class="result__verdict ${reveal.correct ? '' : 'is-miss'}">${headline} <span> · ${sub}</span></p>
+        <div class="result__year">${Number(reveal.card.year)}</div>
+        <h2>${escapeHtml(reveal.card.title)}</h2>
+        <p class="result__artist">${escapeHtml(reveal.card.artist)}</p>
+      </div>
+      <div class="verse" aria-label="Synced lyrics" dir="auto"></div>
+    </section>`;
+  if (reveal.card.albumArt) {
+    const image = new Image();
+    image.alt = '';
+    image.onerror = () => image.remove();
+    image.src = reveal.card.albumArt;
+    overlay.querySelector('.sleeve').append(image);
+  }
+  HitsterStage.reveal(overlay.querySelector('.verse'));
+  if (!demoMode) {
+    if (reveal.correct) SFX.correct(); else SFX.wrong();
+  }
 }
 
 let fanfarePlayed = false;

@@ -32,7 +32,7 @@ const TARGET_CARDS = envInt('TARGET_CARDS', 10);
 /** Matches the 2–10 player count advertised on the arcade hub. */
 const MAX_PLAYERS = 10;
 /** How long the reveal stays up before the game moves itself on. */
-const REVEAL_MS = envInt('REVEAL_MS', 5000);
+const REVEAL_MS = envInt('REVEAL_MS', 8000);
 /** "Alex is up" breathing room between the reveal and the next song. */
 const INTRO_MS = envInt('INTRO_MS', 3000);
 /** Dead time at the start of a song where nobody may steal. */
@@ -378,6 +378,7 @@ function publicState(room) {
     round: room.round,
     targetCards: TARGET_CARDS,
     revealMs: REVEAL_MS,
+    revealRemainingMs: room.phase === PHASES.REVEALING ? Math.max(0, room.revealDeadline - Date.now()) : 0,
     introMs: INTRO_MS,
     stealAnswerMs: STEAL_ANSWER_MS,
     verdictMs: VERDICT_MS,
@@ -855,6 +856,7 @@ function resolvePlacement(room, player, gapIndex) {
   const wasSteal = room.phase === PHASES.STEAL_PLACING;
 
   room.phase = PHASES.REVEALING;
+  room.revealDeadline = Date.now() + REVEAL_MS;
   room.lastReveal = {
     card: { title: card.title, artist: card.artist, year: card.year, albumArt: card.albumArt },
     correct,
@@ -874,9 +876,8 @@ function resolvePlacement(room, player, gapIndex) {
 
   /*
    * The track deliberately keeps playing through the reveal and the "who's up
-   * next" countdown. Cutting it the instant a card landed dropped the room into
-   * REVEAL_MS + INTRO_MS of dead air on every single turn — eight seconds of a
-   * party game in silence, which is what playtesters actually complained about.
+   * next" countdown. Cutting it when a card lands would leave the room
+   * silent for REVEAL_MS + INTRO_MS on every turn.
    * beginPlayback's song_started replaces the track when the next turn starts,
    * so nothing has to be stopped for the handover to be clean.
    *

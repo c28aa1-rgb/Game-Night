@@ -24,9 +24,9 @@
   text-align: center;
 }
 
-.start__mark {
+.start .start__mark {
   margin: 0;
-  font-size: clamp(2.6rem, 9vw, 4rem);
+  font-size: clamp(4.4rem, 10vw, 6.5rem);
   color: var(--text);
 }
 

@@ -666,7 +666,9 @@ function renderReveal() {
   const key = `${state.round}:${reveal.placerId}:${reveal.card.title}`;
   if (key !== lastRevealKey) {
     lastRevealKey = key;
-    el('reveal-note').innerHTML = `<span class="nextbar"><i style="animation-duration:${state.revealMs}ms"></i></span>`;
+    // A phone rejoining mid-reveal should see only the remaining time.
+    const elapsed = state.revealMs - (state.revealRemainingMs ?? state.revealMs);
+    el('reveal-note').innerHTML = `<span class="nextbar"><i style="animation-duration:${state.revealMs}ms;animation-delay:-${elapsed}ms"></i></span>`;
     if (reveal.correct && mine) confetti();
   }
 }

@@ -26,6 +26,8 @@
   animation: screen-in 260ms var(--ease) both;
 }
 
+.screen__title, .reveal__headline, .reveal__track, .reveal__artist { overflow-wrap: anywhere; }
+
 .screen__title {
   margin: 0.2rem 0 0.5rem;
   font-size: 2.1rem;
@@ -73,10 +75,10 @@
   gap: 0.9rem;
 }
 
-.join__mark {
+.phone .join__mark {
+  color: var(--text);
   margin: 0;
-  font-size: 3.2rem;
-  color: var(--accent);
+  font-size: 4.5rem;
 }
 
 .join__tag {
@@ -141,6 +143,9 @@
   font-weight: 600;
 }
 
+.roster__item > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.roster__action { flex: none; }
+#screen-lobby:has(li:nth-child(8)) .roster__item { padding: .45rem .85rem; }
 .roster__item--you { border-color: var(--accent); }
 .roster__item--offline { opacity: 0.4; }
 
@@ -588,7 +593,7 @@
   line-height: 1;
 }
 
-.reveal__headline--good { color: var(--accent); }
+.reveal__headline--good { color: var(--success); }
 .reveal__headline--bad { color: var(--danger); }
 
 .reveal--bad { animation: nudge 400ms var(--ease) both; }
@@ -619,6 +624,7 @@
 
 /* Countdown to the automatic next turn. */
 .nextbar {
+  display: block;
   height: 3px;
   border-radius: 999px;
   background: var(--line);
