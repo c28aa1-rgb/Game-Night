@@ -11,7 +11,8 @@ import {
   updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import * as rawSfx from "./audio.js";
+import * as rawSfx from "./audio.js?v=agency2";
+import { deal, showAssassin } from "./motion.js";
 import { WORD_BANK } from "./words.js";
 
 // The spymaster's phone must never make sound — only the shared board does.
@@ -89,13 +90,6 @@ const REAP_THROTTLE_MS = 2000;
 //   no join code, which is the one state the room cannot recover from alone.
 const AUTO_NEW_GAME_GRACE_MS = 10000;
 const ABANDONED_ROUND_MS = 120000;
-
-// How long the deal waits on the shuffle. Drives the sound, the deck
-// animation and the deal offset from one place, so the three cannot drift:
-// playShuffle() lays its riffles out against this, and the CSS gets it as
-// --dur on the deck. Long enough to read as an actual shuffle — gather, three
-// passes, square up — rather than a flash between board states.
-const DEAL_LEAD_MS = 2400;
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -230,8 +224,25 @@ const anim = {
   exposed: false
 };
 
-// Cancel the end-of-round cascade if a fresh deal arrives first.
+// End any active presentation on reset, exit or a superseding move.
 let revealTimer;
+let cleanupTimer;
+let stopDeal;
+let stopAssassin;
+
+function cancelDeal() {
+  stopDeal?.();
+  stopDeal = null;
+}
+
+function clearBoardEffects() {
+  clearTimeout(revealTimer);
+  clearTimeout(cleanupTimer);
+  cancelDeal();
+  stopAssassin?.();
+  stopAssassin = null;
+}
+
 let listSignature;
 const identity = { red: "Red agent", blue: "Blue agent", neutral: "Bystander", assassin: "Assassin" };
 
@@ -1208,6 +1219,8 @@ function render() {
 
   updateControls(room);
 
+  // A guess can arrive before the shared screen has finished dealing.
+  if (stopDeal && Object.keys(room.revealed || {}).length) cancelDeal();
   if (view.screen === "teams") renderTeams();
   if (view.screen === "board") renderBoardScreen();
   if (view.screen === "spymaster") renderSpymasterScreen();
@@ -1429,7 +1442,9 @@ function paintBoard(mount, room, { showKey, interactive }) {
 
   if (!entry.dealt && room.gameStarted) {
     entry.dealt = true;
-    dealIn(mount, entry.nodes);
+    if (!reduceMotion && mount === el.board && !Object.keys(room.revealed || {}).length) {
+      stopDeal = deal(mount, entry.nodes, COLUMNS, sfx, cancelDeal);
+    }
   }
 }
 
@@ -1438,7 +1453,6 @@ function buildCard(index, card, interactive) {
   root.className = "card";
   root.dataset.index = String(index);
   if (!interactive) root.setAttribute("role", "img");
-  root.style.setProperty("--wave", String(Math.floor(index / COLUMNS) + (index % COLUMNS)));
 
   if (interactive) {
     root.type = "button";
@@ -1562,7 +1576,7 @@ function resetAnim(boardVersion, room = null) {
   el.boardRedChip.classList.remove("is-critical");
   el.boardBlueChip.classList.remove("is-critical");
 
-  clearTimeout(revealTimer);
+  clearBoardEffects();
   $("redealDialog").close("");
   closeCardMenu();
 
@@ -1602,11 +1616,10 @@ function processEvents(room) {
       // staggered and would otherwise all read the counter after every one of
       // them had already run, giving each card the same number.
       const run = trackStreak(owner);
+      if (owner === "assassin") return; // Scored with the end-of-round sequence.
 
       window.setTimeout(() => {
-        if (owner === "assassin") {
-          sfx.playDevelop(pan);
-        } else if (owner === "neutral") {
+        if (owner === "neutral") {
           sfx.playRevealNeutral(pan);
           puffNeutral(index);
         } else {
@@ -1621,87 +1634,25 @@ function processEvents(room) {
   if (room.gameResult && !anim.exposed) exposeBoard(room, true);
 }
 
-/** Staggered deal-in the first time a board becomes visible. */
-function dealIn(mount, nodes) {
-  if (reduceMotion || mount !== el.board || Object.keys(view.room.revealed || {}).length) return;
-
-  // The deal classes go on now, not after the shuffle: `deal` animates with
-  // `backwards`, so applying it immediately holds every card at its first
-  // keyframe (invisible) through the lead-in. Delaying the class instead
-  // would leave the finished board on screen for a beat and then snap it
-  // away to fly back in.
-  mount.style.setProperty("--deal-lead", `${DEAL_LEAD_MS}ms`);
-  nodes.forEach((n) => n.root.classList.add("deal"));
-
-  sfx.playShuffle();
-  sfx.playDeal(nodes.length, COLUMNS, DEAL_LEAD_MS / 1000);
-  shuffleFlourish(mount, nodes);
-
-  window.setTimeout(() => {
-    mount.style.removeProperty("--deal-lead");
-    nodes.forEach((n) => n.root.classList.remove("deal"));
-  }, DEAL_LEAD_MS + 1400);
-}
-
-/**
- * The deck being squared up, over the empty board, while the shuffle plays.
- *
- * The lead-in was silent-picture before this: the sound rifled and the board
- * just sat blank until the cards flew in. Slips gather into a single stack at
- * the centre of the grid and are gone by the time the first card is dealt, so
- * the whole thing reads as one motion — gather, then fan out.
- *
- * Lives in the fixed FX layer rather than the board, because the board is a
- * CSS grid and any child of it becomes a 26th cell.
- */
-function shuffleFlourish(mount, nodes) {
-  const box = mount.getBoundingClientRect();
-  if (!box.width) return;
-
-  // Sized off a real card on this board, so the deck reads as the same object
-  // that is about to be dealt.
-  const cardBox = nodes[0]?.root.getBoundingClientRect();
-  const w = Math.round(cardBox?.width || box.width / COLUMNS);
-  const h = Math.round(cardBox?.height || w * 0.7);
-
-  const deck = document.createElement("div");
-  deck.className = "fx-shuffle";
-  deck.style.left = `${box.left + box.width / 2}px`;
-  deck.style.top = `${box.top + box.height / 2}px`;
-  deck.style.setProperty("--w", `${w}px`);
-  deck.style.setProperty("--h", `${h}px`);
-  deck.style.setProperty("--dur", `${DEAL_LEAD_MS}ms`);
-
-  for (let i = 0; i < 7; i += 1) {
-    const slip = document.createElement("span");
-    slip.className = "fx-shuffle-card";
-
-    // Alternating sides, so they interleave the way a riffle actually does.
-    const side = i % 2 ? 1 : -1;
-
-    // Where it flies in from, before the deck is gathered.
-    slip.style.setProperty("--dx", (side * (0.45 + Math.random() * 0.55)).toFixed(3));
-    slip.style.setProperty("--rot", `${(side * (8 + Math.random() * 12)).toFixed(1)}deg`);
-
-    // How far it fans on each riffle pass. Much smaller than the entry — a
-    // riffle splits a deck, it doesn't scatter it. No animation-delay here on
-    // purpose: a stagger would slide each slip's passes off the beats the
-    // sound is playing them on.
-    slip.style.setProperty("--sp", (side * (0.1 + Math.random() * 0.16)).toFixed(3));
-    slip.style.setProperty("--sy", (side * (0.05 + Math.random() * 0.09)).toFixed(3));
-    slip.style.setProperty("--spr", `${(side * (3 + Math.random() * 6)).toFixed(1)}deg`);
-
-    deck.appendChild(slip);
-  }
-
-  el.fxLayer.appendChild(deck);
-
-  window.setTimeout(() => deck.remove(), DEAL_LEAD_MS + 140);
-}
-
 /** End of round: every remaining card turns over. */
 function exposeBoard(room, withSound) {
   anim.exposed = true;
+  const assassin = room.gameResult.style === "assassin";
+  const index = assassin ? room.cards.findIndex(c => c.owner === "assassin") : -1;
+  const animate = withSound && !reduceMotion;
+  if (index >= 0 && animate && view.screen === "spymaster") {
+    const card = el.spymasterBoard.children[index];
+    card?.animate?.([{ transform: "scale(.94)" }, { transform: "scale(1.05)" },
+      { transform: "scale(1)" }], { duration: 460, easing: "ease-out" });
+  }
+  if (index >= 0 && animate && view.screen === "board") {
+    stopAssassin = showAssassin(el.board, index, room.cards[index].word, COLUMNS, sfx);
+    // Let the furthest card finish turning before removing its stagger.
+    cleanupTimer = window.setTimeout(() => {
+      stopAssassin?.();
+      stopAssassin = null;
+    }, 3200);
+  }
 
   // Not the spymaster's key board — it already shows every identity, so there
   // is nothing to expose there, and flipping it only risked mirrored text.
@@ -1720,7 +1671,7 @@ function exposeBoard(room, withSound) {
         celebrateVictory(room.gameResult.winner);
       }
     }
-  }, reduceMotion || !withSound ? 0 : 820);
+  }, animate ? (stopAssassin ? 2030 : 820) : 0);
 }
 
 /** A team reveals all their own cards outright — the actual win condition,
@@ -1995,6 +1946,7 @@ function syncLobbyMusic() {
 }
 
 function showScreen(name) {
+  if (name !== "board" && view.screen === "board") clearBoardEffects();
   Object.entries(screens).forEach(([key, node]) => node.classList.toggle("active", key === name));
 
   $("redealDialog").close("");

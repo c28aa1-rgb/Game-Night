@@ -88,7 +88,7 @@ function panner(pan) {
   return node;
 }
 
-function chain(source, nodes) {
+function chain(source, nodes, output) {
   let tail = source;
 
   for (const node of nodes) {
@@ -98,7 +98,7 @@ function chain(source, nodes) {
     }
   }
 
-  tail.connect(master);
+  tail.connect(output || master);
 }
 
 /** Filtered noise for clicks and riffles. */
@@ -112,6 +112,7 @@ function burst({
   attack = 0.002,
   delay = 0,
   pan = 0,
+  output,
   curve = "exp"
 } = {}) {
   if (!ensureContext()) {
@@ -140,7 +141,7 @@ function burst({
   amp.gain.exponentialRampToValueAtTime(gain, start + attack);
   amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
-  chain(source, [filter, amp, panner(pan)]);
+  chain(source, [filter, amp, panner(pan)], output);
 
   const offset = Math.random() * 1.5;
   source.start(start, offset, duration + 0.05);
@@ -160,6 +161,7 @@ function tone({
   attack = 0.006,
   delay = 0,
   pan = 0,
+  output,
   detune = 0
 } = {}) {
   if (!ensureContext()) {
@@ -182,7 +184,7 @@ function tone({
   amp.gain.exponentialRampToValueAtTime(gain, start + attack);
   amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
-  chain(osc, [amp, panner(pan)]);
+  chain(osc, [amp, panner(pan)], output);
 
   osc.start(start);
   osc.stop(start + duration + 0.02);
@@ -259,10 +261,24 @@ export function playRevealNeutral(pan = 0) {
   burst({ duration: 0.11, type: "lowpass", from: 900, to: 200, gain: 0.12, delay: 0.06, pan });
 }
 
-/** The card giving up its identity — a slow swell, not an impact. */
-export function playDevelop(pan = 0) {
-  tone({ freq: 57, freqEnd: 40, type: "sine", duration: 1.3, gain: 0.21, attack: 0.09, pan });
-  burst({ duration: 0.75, type: "lowpass", from: 850, to: 85, q: 0.6, gain: 0.1, attack: 0.06, pan });
+// A separate gain node lets a new round cut off scheduled sounds in one go.
+function sceneOutput() {
+  const output = ctx.createGain();
+  output.connect(master);
+  return output;
+}
+
+export function playAssassin(pan = 0) {
+  if (!ensureContext()) return;
+  const output = sceneOutput();
+  // Paper rising, a downward minor chord, then the rubber stamp at 730ms.
+  burst({ output, duration: .52, from: 300, to: 2400, attack: .32, gain: .09, pan });
+  tone({ output, freq: 147, freqEnd: 73.4, type: "triangle", duration: 1.8, gain: .18, attack: .14 });
+  tone({ output, freq: 349, freqEnd: 293.7, duration: 1.3, delay: .24, gain: .075, attack: .16 });
+  burst({ output, type: "lowpass", duration: .15, from: 2300, to: 180, gain: .24, delay: .73 });
+  tone({ output, freq: 155, freqEnd: 55, duration: .37, gain: .27, delay: .73, attack: .003 });
+  tone({ output, freq: 110, type: "triangle", duration: 1.2, gain: .09, delay: .74 });
+  return () => output.disconnect();
 }
 
 /** Counter stepping down. Tightens as a side runs out of agents. */
@@ -299,82 +315,20 @@ export function playReady() {
   tone({ freq: 783.99, type: "sine", duration: 0.42, gain: 0.06, delay: 0.13, attack: 0.02 });
 }
 
-/**
- * The shuffle, before the deal.
- *
- * Paced as an actual shuffle rather than one quick rustle: the deck tapped
- * square, a beat of nothing, then three riffle passes, then squared again as
- * the first card goes out. The timings here are the same beats the deck
- * animation moves on — DEAL_LEAD_MS in app.js is the shared clock, and the
- * final tap sits just inside it so the deal lands on the square-up.
- *
- * Riffles alternate across the stereo field, which is what stops three passes
- * of the same noise reading as one long undifferentiated rustle.
- */
-export function playShuffle() {
-  if (!ensureContext()) {
-    return;
+/** Beat times come from the same keyframes used to move each card. */
+export function playShuffle(beats, squareAt) {
+  if (!ensureContext()) return;
+  const output = sceneOutput();
+  for (const delay of [.155, squareAt / 1000]) {
+    burst({ output, type: "lowpass", duration: .1, from: 1650, to: 250, gain: .12, delay });
+    tone({ output, freq: 145, freqEnd: 80, duration: .13, gain: .085, delay });
   }
-
-  // Gathering: two soft taps, then a beat before any work starts.
-  burst({ duration: 0.05, type: "lowpass", from: 1800, to: 420, q: 0.8, gain: 0.05, delay: 0.06 });
-  burst({ duration: 0.05, type: "lowpass", from: 1600, to: 380, q: 0.8, gain: 0.045, delay: 0.21 });
-
-  [0.52, 1.12, 1.7].forEach((at, pass) => {
-    const edges = 18;
-    const side = pass % 2 ? 1 : -1;
-
-    for (let i = 0; i < edges; i += 1) {
-      burst({
-        duration: 0.022,
-        type: "bandpass",
-        from: 2300 + Math.random() * 1900,
-        to: 820,
-        q: 1.8,
-        gain: 0.038,
-        delay: at + i * 0.0155 + Math.random() * 0.005,
-        pan: side * (0.1 + Math.random() * 0.2)
-      });
-    }
-
-    // The two halves pushed back together at the end of the pass.
-    burst({
-      duration: 0.07,
-      type: "lowpass",
-      from: 1400,
-      to: 340,
-      q: 0.9,
-      gain: 0.05,
-      delay: at + edges * 0.0155 + 0.02
-    });
-  });
-
-  // Squared on the table, right before the first card is dealt.
-  burst({ duration: 0.11, type: "lowpass", from: 1500, to: 300, q: 0.9, gain: 0.075, delay: 2.24 });
-}
-
-/** The board dealing in: 25 short riffles, panned across the grid. `lead`
- *  offsets the whole run so it can sit behind playShuffle(). */
-export function playDeal(count = 25, columns = 5, lead = 0) {
-  if (!ensureContext()) {
-    return;
+  for (const { riffle, side, land, pan } of beats) {
+    burst({ output, duration: .032, from: 3100 + 450 * side, to: 960,
+      q: 1.6, gain: .052, pan: side * .36, delay: (riffle + 95) / 1000 });
+    burst({ output, duration: .06, from: 3250, to: 790, gain: .073, pan, delay: land / 1000 });
   }
-
-  for (let i = 0; i < count; i += 1) {
-    const column = i % columns;
-    const pan = (column / Math.max(1, columns - 1)) * 1.4 - 0.7;
-    burst({
-      duration: 0.045,
-      from: 3600,
-      to: 1100,
-      q: 1.1,
-      gain: 0.07,
-      delay: lead + i * 0.032,
-      pan
-    });
-  }
-
-  tone({ freq: 130, freqEnd: 320, type: "triangle", duration: 0.9, gain: 0.08, delay: lead + 0.05 });
+  return () => output.disconnect();
 }
 
 /** Every remaining card turning at once, at the end of a round. */

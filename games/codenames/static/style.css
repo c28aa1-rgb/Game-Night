@@ -164,7 +164,7 @@ body:has(#boardScreen.active[data-playing=true]) .city {
 #boardScreen[data-playing=true] .occ-card { background:transparent; border:0; padding:1px 6px }
 
 /* Word faces are intentionally identical on the shared screen. */
-.table-plane { flex:1; min-height:0 }
+.table-plane { flex:1; min-height:0; position:relative; container-type:size; isolation:isolate }
 .board { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); grid-template-rows:repeat(5,minmax(0,1fr)); gap:clamp(5px,.74vw,18px); height:100% }
 .card { display:block; position:relative; perspective:1000px; container-type:size; min-width:0; border-radius:var(--r); color:#181922 }
 .card-inner { position:absolute; inset:0; transform-style:preserve-3d; transition:transform .48s var(--ease) }
@@ -273,17 +273,95 @@ button.card:enabled:active { transform:scale(.95) }
 .qr-overlay-code { letter-spacing:.1em }
 .qr-overlay-image { width:min(90%,48vh); aspect-ratio:1; display:block; margin:10px auto; background:white }
 
-/* Deal-in cascade. --deal-lead holds the whole wave back while the shuffle
-   plays; `backwards` is what keeps the cards invisible through it. */
-.card.deal .card-inner {
-  animation: deal 0.62s var(--ease) backwards;
-  animation-delay: calc(var(--deal-lead, 0ms) + var(--wave) * 46ms);
+/* Face-down stock for the shuffle. Both faces still belong to the same card. */
+.is-dealing .card-back {
+  border:2px solid #f0c788;
+  background:
+    url(cipher.svg) center / 74% 84% no-repeat,
+    repeating-linear-gradient(45deg,#3f061737 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(-45deg,#ffd49021 0 1px,transparent 1px 5px),
+    linear-gradient(150deg,#be2a22,#78111b);
+  box-shadow:inset 0 0 0 4px #73101b,inset 0 0 0 5px #ecae69,0 5px 12px #03050c5c;
 }
+@container (aspect-ratio < 1/1) {
+  .is-dealing .card-back { background-size:92% auto,auto,auto,auto }
+}
+.is-dealing .card-back > * { visibility:hidden }
+.is-dealing .card-inner { transition:none }
 
-@keyframes deal {
-  0% { opacity: 0; transform: translateY(26px) rotateX(-58deg) scale(0.9); }
-  60% { opacity: 1; }
-  100% { opacity: 1; transform: none; }
+/* The file stays within the table. A short shadow ripples out from the
+   revealed word, then the rest of the board turns over in the same order. */
+#assassinScene:not([hidden]) {
+  display:grid; place-items:center; position:absolute; inset:0; z-index:30;
+  pointer-events:none; overflow:hidden;
+  background:radial-gradient(ellipse,#5e09095e,#03050ad9);
+  animation:blackout 2160ms both;
+}
+#assassinScene::before {
+  content:""; position:absolute; left:calc(50% + var(--from-x)); top:calc(50% + var(--from-y));
+  width:70cqmin; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle,transparent 40%,#e02e2530 57%,#ff9b62aa 58%,transparent 59%);
+  animation:echo 800ms ease-out both;
+}
+.case-file {
+  position:relative; width:min(80cqw,94cqh,780px); aspect-ratio:1.26;
+  display:grid; grid-template-rows:72% 28%; container-type:inline-size;
+  background:linear-gradient(110deg,#ffedbd,#f5d297); border:4px solid #f7da9d;
+  border-radius:7px; box-shadow:0 20px 48px #02030999,0 2px 0 #bd8851;
+  animation:open-file 2160ms var(--ease) both;
+}
+.case-photo {
+  position:relative; border-radius:3px;
+  background:#151221 url(shadow.svg) center 40% / cover;
+}
+.case-id {
+  position:absolute; left:4%; top:6%; color:var(--film);
+  font:700 3.8cqw/1 var(--mono); letter-spacing:.06em;
+}
+.case-stamp {
+  position:absolute; right:1%; bottom:2%; padding:.035em .28em .07em;
+  color:#a11a12; background:#ffedbd; text-transform:uppercase; letter-spacing:.05em;
+  border:.36cqw solid #ffedbd; outline:1.1cqw double currentColor; outline-offset:-1.35cqw;
+  font:400 10.8cqw/1.3 var(--display); box-shadow:0 1cqw 1.6cqw #16050255;
+  animation:stamp 300ms 630ms ease-out both;
+}
+.case-word {
+  place-self:center; font:400 14cqw/1 var(--display); color:#100e17;
+  white-space:nowrap; letter-spacing:.025em;
+}
+.show-key.is-revealed[data-owner=assassin] { opacity:1 }
+.show-key.is-revealed[data-owner=assassin] .card-front::before { clip-path:var(--shape) }
+.show-key.is-revealed[data-owner=assassin] .card-word { text-decoration:none }
+.show-key.is-revealed[data-owner=assassin] .card-front,
+.card.is-revealed[data-owner=assassin] .card-back {
+  background:radial-gradient(ellipse at bottom,#690f0e,#0a0c14 80%);
+  box-shadow:inset 0 0 0 3px #0b0910,inset 0 0 0 4px #cc823d,0 0 14px #ff773568;
+}
+.board-exposed .card:not(.is-revealed) .card-inner { transition-delay:var(--wave-delay,0ms) }
+.board-exposed .card:not(.is-revealed) { transition:opacity .42s var(--wave-delay,0ms) }
+@keyframes blackout {
+  0%,100% { opacity:0 }
+  10%,86% { opacity:1 }
+}
+@keyframes echo {
+  from { transform:translate(-50%,-50%) scale(.18) }
+  to { transform:translate(-50%,-50%) scale(3); opacity:0 }
+}
+@keyframes open-file {
+  0%,9% { opacity:0; transform:translate(var(--from-x),var(--from-y)) rotate(var(--lean)) scale(.22) }
+  16% { opacity:1 }
+  28% { transform:translate(0,0) rotate(2deg) scale(1.025) }
+  33% { transform:translate(0,0) rotate(-2deg) scale(1) }
+  34% { transform:translate(0,1%) rotate(-2.5deg) scale(.97) }
+  42% { transform:translate(0,0) rotate(-2deg) scale(1) }
+  79% { opacity:1; transform:translate(0,0) rotate(-2deg) scale(1.025); animation-timing-function:ease-in-out }
+  98%,100% { transform:translate(var(--from-x),var(--from-y)) rotate(0deg) scale(.18); opacity:0 }
+}
+@keyframes stamp {
+  0% { transform:rotate(-18deg) scale(2.5); opacity:0 }
+  34% { transform:rotate(-9deg) scale(.94); opacity:1 }
+  58% { transform:rotate(-9deg) scale(1.05) }
+  100% { transform:rotate(-9deg) scale(1) }
 }
 
 /* A swapped word arriving. */
@@ -369,81 +447,6 @@ button.card:enabled:active { transform:scale(.95) }
   z-index: 70;
   pointer-events: none;
   overflow: hidden;
-}
-
-/* The deck squaring up over the empty board while the shuffle sound plays.
-   Positioned from JS at the centre of the grid it belongs to. */
-.fx-shuffle {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
-
-/* Rotation rides on --rot, not --r: --r is the global border radius, and
-   reusing it here would square off every corner in the deck. */
-.fx-shuffle-card {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--w, 90px);
-  height: var(--h, 62px);
-  margin: calc(var(--h, 62px) / -2) 0 0 calc(var(--w, 90px) / -2);
-  border-radius: var(--r);
-  background: linear-gradient(168deg, var(--film) 0%, var(--film-dim) 100%);
-  box-shadow:
-    0 3px 12px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.12);
-  /* Duration comes from JS as --dur so it stays locked to DEAL_LEAD_MS.
-
-     `both`, not `backwards`: the slips have no resting opacity of their own,
-     so on `backwards` alone a deck whose removal was delayed — a stalled
-     timer, a backgrounded tab — would snap back to fully opaque over the
-     dealt board. Holding the last keyframe leaves it invisible either way. */
-  animation: riffle var(--dur, 2400ms) var(--ease) both;
-}
-
-/* Percentages are beats on the shared clock, matching playShuffle():
-     0–16%   slips converge into a stack (taps at 0.06s / 0.21s)
-     16–23%  a beat of stillness before any work
-     23/47/71%  three riffle passes, fanning and closing
-     93–100%    squared up, then handed off to the deal */
-@keyframes riffle {
-  0% {
-    transform: translate(calc(var(--w, 90px) * var(--dx, 0)), 0) rotate(var(--rot, 0deg)) scale(0.95);
-    opacity: 0;
-  }
-  7% { opacity: 1; }
-  16% {
-    transform: translate(0, 0) rotate(0deg) scale(1);
-    opacity: 1;
-  }
-  23% {
-    transform:
-      translate(calc(var(--w, 90px) * var(--sp, 0)), calc(var(--h, 62px) * var(--sy, 0)))
-      rotate(var(--spr, 0deg));
-  }
-  33% { transform: translate(0, 0) rotate(0deg); }
-  47% {
-    transform:
-      translate(calc(var(--w, 90px) * var(--sp, 0) * -1), calc(var(--h, 62px) * var(--sy, 0) * -1))
-      rotate(calc(var(--spr, 0deg) * -1));
-  }
-  58% { transform: translate(0, 0) rotate(0deg); }
-  71% {
-    transform:
-      translate(calc(var(--w, 90px) * var(--sp, 0) * 0.85), calc(var(--h, 62px) * var(--sy, 0) * 0.85))
-      rotate(calc(var(--spr, 0deg) * 0.85));
-  }
-  83% { transform: translate(0, 0) rotate(0deg); }
-  93% {
-    transform: translate(0, 0) rotate(0deg) scale(1.015);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(0, 0) rotate(0deg) scale(1.03);
-    opacity: 0;
-  }
 }
 
 /* A team's outright win. Falls from just above the viewport, so `top` is
