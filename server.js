@@ -42,25 +42,22 @@ function renderCards() {
   return games
     .map((game) => {
       const href = game.href || game.basePath;
-      // The poster carries the game's printed title, so the img is decorative
-      // and the name is announced from the hidden heading instead of twice.
-      const badge = game.status === 'draft'
-        ? '<span class="badge">In progress</span>'
-        : '';
+      const [range, ...setup] = (game.players || 'Any number').split(' · ');
+      const players = range.replace('-', '–');
+      const [min, max] = players.match(/\d+/g) || [];
+      const badge = game.status === 'draft' ? '<span class="badge">In progress</span>' : '';
       return `
-      <a class="card" href="${esc(href)}" style="--accent: ${esc(game.accent)}">
-        <span class="frame">
-          <img src="${esc(game.art)}" alt="" width="1200" height="675" decoding="async" />
+      <a class="card" href="${esc(href)}" data-min="${min || 0}" data-max="${max || ''}"
+         data-tagline="${esc(game.tagline || '')}" data-setup="${esc(setup.join(' · '))}">
+        <div class="frame">
+          <img src="${esc(game.art)}" alt="${esc(game.name)}" width="1200" height="675" decoding="async" />
           ${badge}
-        </span>
-        <span class="card-facts" aria-label="Game details">
-          <span class="fact"><b>${esc(game.age || 'All ages')}</b><small>AGE</small></span>
-          <span class="fact"><b>${esc(game.time || 'Flexible')}</b><small>TIME</small></span>
-          <span class="fact fact--players"><b>${esc((game.players || 'Any number').split(' · ')[0])}</b><small>PLAYERS</small></span>
-        </span>
-        <span class="meta">
-          <h2 class="visually-hidden">${esc(game.name)}</h2>
-        </span>
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>${esc(players)}</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>${esc((game.time || 'Flexible').replace('-', '–'))}</span>
+          <span class="age">${/^\d/.test(game.age) ? 'Ages ' : ''}${esc(game.age || 'All ages')}</span>
+        </div>
       </a>`;
     })
     .join('\n');

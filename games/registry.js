@@ -58,7 +58,7 @@ module.exports = [
     age: '7+',
     time: '15-60 min',
     accent: '#FF3B1F',
-    art: '/hub/art/mafia.png',
+    art: '/hub/art/mafia.webp',
     basePath: '/mafia',
     type: 'node',
   },
