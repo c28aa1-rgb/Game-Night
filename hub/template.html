@@ -23,7 +23,7 @@
 <meta name="twitter:image:alt" content="Game Night — Pick a screen. Gather a room. Colorful dice, cards, a record, and a phone on a dark background." />
 <link rel="icon" type="image/svg+xml" href="/hub/favicon.svg" />
 <link rel="apple-touch-icon" sizes="180x180" href="/hub/apple-touch-icon.png" />
-<meta name="theme-color" content="#f3442c" />
+<meta name="theme-color" content="#0c1420" />
 <link rel="preload" href="/hub/fonts/bowlby.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/hub/tv-guide/launcher.css" />
 <link rel="stylesheet" href="/hub/home.css" />
@@ -38,11 +38,13 @@
   </svg>
   <header class="cover">
     <div class="wrap">
-      <div class="brand">
-        <h1>Game <span>Night</span></h1>
-        <p>Party games for one big screen and a room full of friends.</p>
-      </div>
-      <img class="mascot" src="/hub/art/roll.svg" width="550" height="355" alt=""/>
+      <h1>
+        <picture>
+          <source media="(max-width: 615px)" srcset="/hub/art/game-night-title.svg#stacked"/>
+          <img src="/hub/art/game-night-title.svg" alt="Game Night" width="1040" height="240"/>
+        </picture>
+      </h1>
+      <p>Party games for one big screen and a room full of friends.</p>
       <div class="actions">
         <button class="action" type="button" id="join" aria-haspopup="dialog">
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>

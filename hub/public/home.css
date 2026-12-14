@@ -1,7 +1,7 @@
 @font-face { font-family:Bowlby; src:url(fonts/bowlby.woff2) format("woff2"); font-display:swap }
 @font-face { font-family:DM; src:url(fonts/dm-sans.woff2) format("woff2"); font-weight:100 1000; font-display:swap }
 :root {
-  --red:#f3442c; --yellow:#ffcf32; --paper:#fff3d9; --ink:#16131e;
+  --yellow:#ffcf32; --paper:#fff3d9; --ink:#16131e;
   --line:#494454; color-scheme:dark;
   font:500 16px/1.4 DM,system-ui,sans-serif; color:var(--paper); background:var(--ink);
 }
@@ -20,39 +20,41 @@ a { text-decoration:none; color:inherit }
   width:1.35em; height:1.35em; flex:none; fill:none; stroke:currentColor;
   stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
 }
-/* Screen-printed background, with the centre of the rays behind the die. */
+h2 { font-family:Bowlby,Impact,sans-serif; font-weight:400 }
 .cover {
-  overflow:hidden; isolation:isolate; position:relative; border-bottom:4px solid #0c0911;
-  background:linear-gradient(116deg,#e63022,#ff5531 67%,#f23b26);
+  --print:url(art/game-night-cover.webp);
+  background:#0c1420 var(--print) center 57% / cover no-repeat;
+  border-bottom:3px solid #090e18;
+  text-align:center;
 }
-.cover::before,.cover::after { content:''; position:absolute; inset:0; z-index:-1 }
-.cover::before {
-  background:repeating-conic-gradient(from 12deg at calc(50% + min(26vw,370px)) 48%,transparent 0 11deg,#931a2100 11deg,#95142045 11.1deg 18deg);
-  mask-image:linear-gradient(90deg,transparent 15%,#000 80%);
+.cover .wrap {
+  min-height:clamp(260px,25.4vw,420px); padding:30px 0;
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
 }
-.cover::after {
-  background:radial-gradient(#680e1a66 1px,transparent 1.3px) 0 0/5px 5px;
-  mask-image:linear-gradient(168deg,#000,transparent 37%,transparent 58%,#000);
+.cover h1 { width:min(47vw,800px) }
+.cover picture,.cover img { width:100%; height:auto; display:block }
+.cover img { aspect-ratio:1040/240 }
+.cover p {
+  font-size:clamp(15px,1.26vw,20px); font-weight:600; color:var(--paper);
+  max-width:46vw; text-wrap:balance; margin:.3em 0 1.45em;
 }
-.cover .wrap { position:relative; padding:clamp(40px,4.6vw,68px) 0 clamp(36px,3.6vw,56px) }
-.brand { position:relative; width:62%; z-index:1 }
-h1,h2 { font-family:Bowlby,Impact,sans-serif; font-weight:400 }
-h1 {
-  font-size:min(7.8vw,111px); letter-spacing:-.049em; line-height:1; white-space:nowrap;
-  paint-order:stroke fill; -webkit-text-stroke:.085em var(--ink);
-  transform:rotate(-3deg); transform-origin:12% 60%;
-  text-shadow:0 .045em var(--ink),0 .09em var(--ink),.018em .118em var(--ink);
-}
-h1 span { color:var(--yellow) }
-.brand p { font-size:clamp(15px,1.37vw,20px); font-weight:800; color:var(--ink); letter-spacing:-.028em; margin:1.35em 0 1.3em }
-.mascot { position:absolute; right:-3%; top:50%; height:102%; width:49%; transform:translateY(-50%); object-fit:contain }
 .actions { display:flex; position:relative; align-items:center; gap:14px; flex-wrap:wrap }
 .action,.toolbar button,.filter,#again {
   display:inline-flex; align-items:center; justify-content:center; gap:.5em; border-radius:11px;
   font-size:clamp(15px,1.17vw,18px); font-weight:800; min-height:46px; letter-spacing:-.015em;
 }
 .action { padding:.8em 1.36em; background:var(--yellow); color:var(--ink); border:3px solid var(--ink); box-shadow:0 4px var(--ink) }
-.secondary { background:var(--paper) }
+/* Keep the poster controls distinct from the library and dialogs. */
+.cover .actions { justify-content:center }
+.cover .action {
+  border:2px solid #ffbe43; border-radius:7px; background:#ffbe43;
+  box-shadow:0 3px #bd451b; min-width:9.8em; padding:.72em 1.25em;
+}
+.cover .secondary {
+  color:#ffe3ae; border-color:#efd299; background:#0c1420e6; box-shadow:0 3px #040913;
+}
+.cover .action:hover { background:#ffdf93; color:var(--ink); border-color:#ffdf93 }
+.cover .action:active { box-shadow:none }
 .action:hover { transform:translateY(-2px); box-shadow:0 6px var(--ink); background:white }
 .action:active { transform:translateY(3px); box-shadow:0 1px var(--ink) }
 .toolbar { display:flex; align-items:center; gap:14px; margin:clamp(24px,2.4vw,38px) 0 22px }
@@ -98,8 +100,9 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .shelf { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .wrap { width:92% }
   .action { padding:.65em 1em }
-  .brand p { max-width:34ch }
-  .mascot { width:45% }
+  .cover { background-size:100% 100% }
+  .cover .wrap { min-height:29vw }
+  .cover .action { font-size:15px; min-width:0; padding:10px 16px }
 }
 @media (max-width:720px) {
   .toolbar { flex-wrap:wrap; gap:10px; margin-bottom:17px }
@@ -107,19 +110,21 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .filter { margin-left:0 }
   .shelf { gap:15px }
   .facts { font-size:3.85cqw }
-  .mascot { right:-5%; width:46%; top:45% }
-  .brand p { max-width:28ch; margin:16px 0 18px }
+  .cover .action { font-size:14px; padding:9px 10px }
 }
 @media (max-width:615px) {
   .wrap { width:90% }
-  .cover .wrap { padding:32px 0 26px }
-  .brand { width:52% }
-  h1 { font-size:13vw; line-height:.95; text-transform:uppercase; white-space:normal }
-  h1 span { display:block }
-  .brand p { display:none }
-  .mascot { width:64%; height:72%; top:37%; right:-10% }
-  .actions { margin-top:26px; gap:10px; flex-wrap:nowrap }
-  .actions > * { flex:auto; padding:10px 5px; font-size:clamp(13px,3.8vw,16px) }
+  .cover {
+    background-image:linear-gradient(to bottom,transparent 30vw,#0c1420 41vw),var(--print);
+    background-position:top center;
+    background-size:100% 100%,105% 42vw;
+  }
+  .cover .wrap { padding:4.5vw 0 24px; min-height:0 }
+  .cover h1 { width:45vw }
+  .cover img { aspect-ratio:550/400 }
+  .cover p { display:none }
+  .cover .actions { margin-top:6vw; width:min(100%,362px); gap:10px; flex-wrap:nowrap }
+  .cover .action { flex:auto; padding:10px 5px; font-size:clamp(13px,3.8vw,16px) }
   .toolbar { display:grid; grid-template-columns:1fr 1fr; row-gap:16px; margin-top:25px }
   .toolbar h2 { white-space:nowrap; font-size:min(6.8vw,26px) }
   #count { text-align:right; font-size:14px }
@@ -130,9 +135,5 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .filter svg:last-child { right:8px }
   .shelf { grid-template-columns:1fr; gap:22px }
   .facts { font-size:min(4cqw,16px) }
-}
-@media (prefers-reduced-motion:no-preference) {
-  .mascot { animation:arrive .62s cubic-bezier(.2,.75,.3,1.28) }
-  @keyframes arrive { from { transform:translate(30%,-62%) rotate(12deg); opacity:0 } }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important } }
