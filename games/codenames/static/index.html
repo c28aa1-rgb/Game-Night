@@ -3,74 +3,50 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#10161e" />
+  <meta name="theme-color" content="#111623" />
   <title>Codenames</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=safelight1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap"
-  />
-  <link rel="stylesheet" href="style.css?v=safelight1" />
+  <link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="agents.webp" as="image" />
   <link rel="stylesheet" href="/hub/tutorial/tutorial.css" />
   <link rel="stylesheet" href="/hub/tv-guide/launcher.css" />
   <script defer src="/hub/tv-guide/launcher.js"></script>
+  <link rel="stylesheet" href="style.css?v=agency1" />
 </head>
 <body>
-  <div class="vignette" aria-hidden="true"></div>
-  <div class="safelight-wash" aria-hidden="true"></div>
-  <div class="victory-wash" aria-hidden="true"></div>
+  <div class="city" aria-hidden="true"></div>
 
   <main class="app-shell">
 
     <!-- ── HOME ─────────────────────────────────────────────── -->
     <section id="homeScreen" class="screen active" data-screen="home">
+      <a class="back" href="/"><span aria-hidden="true">←</span> Game Night</a>
       <div class="home-layout">
-        <div class="home-hero">
-          <div class="ambient-grid" id="ambientGrid" aria-hidden="true"></div>
-          <div class="home-lede">
-            <a class="back" href="/">
-              <span class="back-arrow" aria-hidden="true">←</span>
-              <span>Game night</span>
-            </a>
-            <p class="notation">Word association · 2 spymasters · 25 agents</p>
-            <h1 class="wordmark">Codenames</h1>
-            <p class="home-sub">
-              Put the board on a TV. Each spymaster joins on their own phone and sees the key.
-            </p>
-          </div>
+        <div class="home-lede">
+          <p class="notation">4+ players &nbsp; ◆ &nbsp; 2 teams &nbsp; ◆ &nbsp; 2 phones</p>
+          <h1 class="wordmark">Codenames</h1>
+          <p class="home-sub">One word. Find your agents. Avoid the assassin.</p>
         </div>
-
         <div class="home-actions">
-          <p class="notation notation-rule">Choose a station</p>
-
           <button id="hostBoardChoice" class="entry-card entry-primary" type="button">
-            <span class="entry-role">Host</span>
-            <strong class="entry-title">New board</strong>
-            <span class="entry-desc">Creates a room and shows the public board plus the join code.</span>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="4" width="28" height="19" rx="2"/><path d="M11 28h10M16 23v5"/></svg>
+            <span><strong>Host a game</strong>Start a new board on this screen</span>
+            <span aria-hidden="true">→</span>
           </button>
-
-          <button class="gn-tv-launcher" type="button" data-tv-guide aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Show this game on a TV</span><span aria-hidden="true">↗</span></button>
-
           <button id="spymasterChoice" class="entry-card" type="button">
-            <span class="entry-role">Join</span>
-            <strong class="entry-title">Spymaster</strong>
-            <span class="entry-desc">Enter a code, take Red or Blue, and see the full key.</span>
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="2" width="16" height="28" rx="2"/><path d="M14 25h4M13 6h6"/></svg>
+            <span><strong>Join as spymaster</strong>See the private key on your phone</span>
+            <span aria-hidden="true">→</span>
           </button>
-
-          <button id="joinBoardChoice" class="entry-card" type="button">
-            <span class="entry-role">Join</span>
-            <strong class="entry-title">Existing board</strong>
-            <span class="entry-desc">Open a room's public board on a second screen.</span>
-          </button>
-
-          <button class="tutorial-launch" type="button" data-game-tutorial="codenames" style="--tutorial-accent:#E01B2E">
-            Watch how to play
-          </button>
-
+          <button id="joinBoardChoice" class="mirror" type="button">Open an existing board <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></button>
           <p id="homeMessage" class="message" role="status"></p>
         </div>
+      </div>
+      <div class="resources">
+        <button type="button" data-tv-guide aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>TV setup
+        </button>
+        <button type="button" data-game-tutorial="codenames"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>How to play</button>
       </div>
     </section>
 
@@ -91,7 +67,7 @@
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"
-            placeholder="····"
+            placeholder="ABCD"
             maxlength="8"
           />
         </label>
@@ -110,7 +86,7 @@
       <div class="slab slab-narrow">
         <p class="notation" id="teamScreenLabel">Room ····</p>
         <h2>Take a side</h2>
-        <p class="slab-sub">One spymaster per side. Whoever is already in shows as taken.</p>
+        <p class="slab-sub">Each team needs one spymaster. Keep your key private.</p>
 
         <div class="team-grid">
           <button id="redTeamButton" class="side-card side-red" type="button">
@@ -135,10 +111,10 @@
     </section>
 
     <!-- ── PUBLIC BOARD ─────────────────────────────────────── -->
-    <section id="boardScreen" class="screen" data-screen="board">
+    <section id="boardScreen" class="screen" data-screen="board" data-playing="false">
       <header class="bar">
         <div class="bar-left">
-          <p class="notation">Station</p>
+          <p class="notation">Room code</p>
           <div class="code-row">
             <strong id="boardTitle" class="room-code">····</strong>
             <button
@@ -158,6 +134,7 @@
         </div>
 
         <div class="bar-center">
+          <span class="mini-title">Codenames</span>
           <p id="boardStatus" class="bar-status" role="status">Public board</p>
         </div>
 
@@ -188,11 +165,18 @@
       </div>
 
       <div id="boardWaiting" class="waiting-plate">
-        <div class="waiting-art" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span>
+        <h2 class="wordmark">Codenames</h2>
+        <div class="ticket">
+          <div class="ticket-copy">
+            <p class="notation">Spymaster access</p>
+            <strong id="lobbyCode">····</strong>
+            <p>Scan on two phones, then choose Red or Blue.</p>
+          </div>
+          <button id="lobbyQrButton" type="button" aria-label="Enlarge join code" aria-haspopup="dialog">
+            <img id="lobbyQr" alt="Scan to join this room" />
+          </button>
         </div>
-        <p class="waiting-title">Board is dark</p>
-        <p id="boardWaitingMessage" class="message">Waiting for both spymasters.</p>
+        <p id="boardWaitingMessage" role="status"></p>
       </div>
 
       <div class="table-plane">
@@ -201,14 +185,15 @@
 
       <footer class="readout" aria-label="Agents remaining">
         <div id="boardRedChip" class="score-chip chip-red">
-          <span class="chip-label">Red</span>
+          <span class="chip-label">Red <small>remaining</small></span>
           <strong id="boardRedRemaining" class="counter">—</strong>
         </div>
         <div id="resultBanner" class="result-banner" role="status">
           <strong id="resultBannerText">—</strong>
+          <span id="boardIntel"></span>
         </div>
         <div id="boardBlueChip" class="score-chip chip-blue">
-          <span class="chip-label">Blue</span>
+          <span class="chip-label">Blue <small>remaining</small></span>
           <strong id="boardBlueRemaining" class="counter">—</strong>
         </div>
       </footer>
@@ -240,6 +225,12 @@
         </div>
       </div>
 
+      <div id="phoneWaiting" class="phone-wait">
+        <div class="identity" aria-hidden="true"></div>
+        <p class="notation">Private briefing</p>
+        <h2 id="spyTeam"></h2>
+        <p>Give your team a one-word clue and a number. Tap a word on your key to confirm their guess.</p>
+      </div>
       <div class="tab-row" role="tablist" aria-label="Spymaster views">
         <button id="keyTabButton" class="tab" role="tab" aria-selected="true" type="button">Key</button>
         <button id="boardTabButton" class="tab" role="tab" aria-selected="false" type="button">Board</button>
@@ -262,15 +253,26 @@
         <div id="spymasterListView" class="list-grid"></div>
       </div>
 
-      <div id="cardActionMenu" class="card-menu" role="menu">
-        <button id="revealCardButton" class="menu-item menu-primary" type="button" role="menuitem">Reveal</button>
-        <button id="newCardButton" class="menu-item" type="button" role="menuitem">Swap word</button>
-        <button id="closeCardMenuButton" class="menu-item menu-quiet" type="button" role="menuitem">Cancel</button>
-      </div>
+      <dialog class="action-dialog" id="cardActionMenu" aria-labelledby="selectedWord">
+        <p class="notation" id="selectedIdentity"></p>
+        <h2 id="selectedWord"></h2>
+        <button id="revealCardButton" class="menu-item menu-primary" type="button">Reveal</button>
+        <button id="newCardButton" class="menu-item" type="button">Swap word</button>
+        <button id="closeCardMenuButton" class="menu-item menu-quiet" type="button">Cancel</button>
+      </dialog>
     </section>
   </main>
 
   <!-- ── OVERLAYS ───────────────────────────────────────────── -->
+  <dialog class="action-dialog" id="redealDialog" aria-labelledby="redealTitle" aria-describedby="redealNotice">
+    <h2 id="redealTitle">New game?</h2>
+    <p class="overlay-sub" id="redealNotice">This ends the current round for both teams. Everyone keeps their seat.</p>
+    <form method="dialog">
+      <button class="menu-item" autofocus>Keep playing</button>
+      <button class="menu-item menu-primary" value="redeal">Deal new cards</button>
+    </form>
+  </dialog>
+
   <div id="hostKickMenu" class="card-menu" role="menu">
     <button id="kickCluegiverButton" class="menu-item" type="button" role="menuitem">Remove</button>
     <button id="closeHostKickMenuButton" class="menu-item menu-quiet" type="button" role="menuitem">Cancel</button>
@@ -288,7 +290,7 @@
     </div>
   </div>
 
-  <div id="startTeamOverlay" class="overlay">
+  <div id="startTeamOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="startTeamText">
     <div class="overlay-plate">
       <p class="notation">First move</p>
       <strong id="startTeamText" class="overlay-headline">Red starts</strong>
@@ -299,15 +301,10 @@
 
   <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
 
-  <!-- The lobby bed, shared by every game on the site. Root-absolute because it
-       is served from the hub (/hub) rather than from this bundle (/codenames/),
-       and a plain script rather than a module so it has defined window.LobbyMusic
-       before app.js — which is deferred, as all modules are — first runs. It is
-       also the one asset here that only exists on the arcade host: on the
-       standalone Firebase deploy this 404s, so every call site below checks. -->
+  <!-- Load the shared lobby music controller before the game module. -->
   <script src="/hub/lobby-music.js"></script>
   <script defer src="/hub/tutorial/tutorial.js"></script>
   <script src="/hub/room-controls.js"></script>
-  <script type="module" src="app.js?v=host2"></script>
+  <script type="module" src="app.js?v=agency1"></script>
 </body>
 </html>

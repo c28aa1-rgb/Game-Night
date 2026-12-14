@@ -123,7 +123,6 @@ const screens = {
 };
 
 const el = {
-  ambientGrid: $("ambientGrid"),
   hostBoardChoice: $("hostBoardChoice"),
   spymasterChoice: $("spymasterChoice"),
   joinBoardChoice: $("joinBoardChoice"),
@@ -219,7 +218,6 @@ const view = {
   room: null,
   tab: "key",
   menuIndex: null,
-  menuHost: null,
   kickTeam: ""
 };
 
@@ -229,39 +227,17 @@ const anim = {
   boardVersion: -1,
   primed: false,
   seen: new Set(),
-  dealt: false,
   exposed: false
 };
 
-// The assassin's execution runs on its own clock, ahead of the room state.
-// Firestore says "assassin found" the instant the card is tapped, but the
-// player should learn it from the three shots, not from the banner — so the
-// sequence holds both the card's turn and the result back until its own beats
-// land. Every snapshot that arrives mid-sequence has to respect the hold,
-// which is why these are read during render rather than being pure animation.
-const execution = {
-  index: null,
-  holdReveal: false,
-  holdResult: false,
-  timers: []
-};
-
-function clearExecution() {
-  execution.timers.forEach((t) => window.clearTimeout(t));
-  execution.timers = [];
-  execution.index = null;
-  execution.holdReveal = false;
-  execution.holdResult = false;
-}
-
-function afterExecution(ms, fn) {
-  execution.timers.push(window.setTimeout(fn, ms));
-}
+// Cancel the end-of-round cascade if a fresh deal arrives first.
+let revealTimer;
+let listSignature;
+const identity = { red: "Red agent", blue: "Blue agent", neutral: "Bystander", assassin: "Assassin" };
 
 // One built DOM tree per mount point, reused across snapshots.
 const boardViews = new Map();
 const counters = new WeakMap();
-let ambientTimer = null;
 let layoutQueued = false;
 let heartbeatTimer = null;
 let presenceTimer = null;
@@ -311,10 +287,6 @@ function trackStreak(owner) {
 // `null` until the first snapshot, so joining a room that is already full
 // doesn't chime as if the seat had just been taken in front of you.
 let prevBothSeated = null;
-// Which board version the QR has already reacted to, kept separate from
-// anim.boardVersion so a re-deal drives both independently.
-let qrBoardVersion = -1;
-
 /* ── Boot ─────────────────────────────────────────────────── */
 
 const boardControls = window.RoomControls?.create(managePlayer, el.boardNewGameButton.parentElement);
@@ -361,7 +333,6 @@ const hashMatch = entryHash.match(/^(?:spymaster|cluegiver)[:=-]([A-Z0-9]+)$/i);
 const entryRoom = (entryParams.get("room") || hashMatch?.[1] || "").trim().toUpperCase();
 
 bindEvents();
-buildAmbientGrid();
 showScreen("home");
 
 if (!hasConfig) {
@@ -438,9 +409,20 @@ function bindEvents() {
     showScreen("join");
   });
 
-  el.boardNewGameButton.addEventListener("click", handleBoardNewGame);
+  el.boardNewGameButton.addEventListener("click", requestNewGame);
+  $("redealDialog").addEventListener("close", () => {
+    if ($("redealDialog").returnValue === "redeal") newGame();
+  });
   el.backToHomeFromBoard.addEventListener("click", exitRoom);
   el.showQrButton.addEventListener("click", openQrOverlay);
+  $("lobbyQrButton").addEventListener("click", openQrOverlay);
+  el.cardActionMenu.addEventListener("cancel", closeCardMenu);
+  el.cardActionMenu.addEventListener("click", event => {
+    if (event.target !== el.cardActionMenu) return;
+    const box = el.cardActionMenu.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom) closeCardMenu();
+  });
   el.closeQrButton.addEventListener("click", () => closeQrOverlay());
   el.qrOverlay.addEventListener("click", (e) => {
     if (e.target === el.qrOverlay) closeQrOverlay();
@@ -537,6 +519,7 @@ async function createRoom() {
   if (!requireDb(el.homeMessage)) return;
 
   sfx.playUi();
+  el.hostBoardChoice.disabled = true;
   el.homeMessage.textContent = "Opening a room…";
 
   try {
@@ -564,6 +547,8 @@ async function createRoom() {
   } catch (error) {
     el.homeMessage.textContent = friendlyError(error, "Could not open a room.");
     console.error(error);
+  } finally {
+    el.hostBoardChoice.disabled = false;
   }
 }
 
@@ -1033,7 +1018,7 @@ async function primaryGameAction() {
   sfx.playUi();
 
   if (room.gameStarted || room.gameResult) {
-    await newGame();
+    requestNewGame();
   } else {
     await startGame();
   }
@@ -1063,8 +1048,21 @@ async function startGame() {
   }
 }
 
+function canDeal() {
+  return view.room && (view.screen === "board" ? isHost(view.room)
+    : view.screen === "spymaster" && claimedTeam(view.room));
+}
+
+function requestNewGame() {
+  if (!canDeal()) return;
+  if (view.room.gameResult) return newGame();
+  const dialog = $("redealDialog");
+  dialog.returnValue = "";
+  dialog.showModal();
+}
+
 async function newGame() {
-  if (!db || !view.room) return;
+  if (!db || !canDeal()) return;
 
   sfx.playUi();
 
@@ -1083,15 +1081,6 @@ async function newGame() {
     sfx.playError();
     return false;
   }
-}
-
-/**
- * The board's own "New game" button. The join code is no longer raised here:
- * syncQrOverlay() puts it up when the new deal lands, which covers this
- * button, the spymaster's New Game, and the automatic deal identically.
- */
-async function handleBoardNewGame() {
-  if (view.room && isHost(view.room)) await newGame();
 }
 
 /**
@@ -1215,9 +1204,9 @@ function render() {
   if (!room) return;
 
   if (room.boardVersion !== anim.boardVersion) resetAnim(room.boardVersion, room);
+  if (room.gameResult || !canDeal()) $("redealDialog").close("");
 
   updateControls(room);
-  armExecution(room);
 
   if (view.screen === "teams") renderTeams();
   if (view.screen === "board") renderBoardScreen();
@@ -1242,7 +1231,9 @@ function renderTeams() {
     const takenByOther = Boolean(held && held !== clientId);
 
     button.classList.toggle("is-taken", takenByOther);
+    if (takenByOther && view.selectedTeam === team) view.selectedTeam = "";
     button.classList.toggle("is-selected", view.selectedTeam === team);
+    button.setAttribute("aria-pressed", String(view.selectedTeam === team));
     button.disabled = takenByOther;
     label.textContent = takenByOther ? "Taken" : held === clientId ? "You" : "Open";
   });
@@ -1254,13 +1245,21 @@ function renderBoardScreen() {
   const room = view.room;
 
   el.boardTitle.textContent = room.code;
-  el.boardStatus.textContent = room.gameStarted
-    ? room.gameResult && !execution.holdResult
-      ? room.gameResult.message
-      : "Board live"
-    : "Waiting to start";
-
-  syncQrOverlay(room);
+  const started = Boolean(room.gameStarted);
+  const justStarted = started && screens.board.dataset.playing !== "true";
+  if (justStarted || (prevBothSeated === false && bothSeated(room))) closeQrOverlay({ silent: true });
+  screens.board.dataset.playing = String(started);
+  el.boardStatus.textContent = started
+    ? room.gameResult ? "Round complete" : "Public board"
+    : bothSeated(room) ? "Ready to start" : "Spymaster check-in";
+  if (!started) {
+    $("lobbyCode").textContent = room.code;
+    const qr = $("lobbyQr");
+    if (qr.dataset.code !== room.code) {
+      qr.dataset.code = room.code;
+      qr.src = qrUrlFor(room.code, 520);
+    }
+  }
   syncReadyChime(room);
 
   el.boardNewGameButton.disabled = !isHost(room);
@@ -1268,9 +1267,6 @@ function renderBoardScreen() {
   renderOccupancy(room);
   syncKickControls(room);
 
-  const started = Boolean(room.gameStarted);
-  el.boardWaiting.style.display = started ? "none" : "flex";
-  document.querySelector(".table-plane").style.display = started ? "block" : "none";
   el.boardWaitingMessage.textContent = waitingMessage(room);
 
   // The music follows that same flag exactly: it plays behind the waiting
@@ -1280,6 +1276,14 @@ function renderBoardScreen() {
   if (started) {
     paintBoard(el.board, room, { showKey: false, interactive: false });
     updateCounters(room);
+    const last = room.lastEvent;
+    const intel = $("boardIntel");
+    const recent = last?.kind === "reveal" && isRevealed(room, last.index)
+      ? room.cards[last.index] : null;
+    intel.textContent = recent
+      ? recent.word + " · " + identity[recent.owner]
+      : last?.kind === "swap" ? "Word swapped" : cap(room.startingTeam) + " starts";
+    intel.dataset.team = recent?.owner || (last ? "" : room.startingTeam);
   }
 
   syncResult(room);
@@ -1318,7 +1322,8 @@ function renderSpymasterScreen() {
   el.spymasterRole.textContent = `${cap(team)} spymaster`;
   el.spymasterTitle.textContent = room.code;
   el.spymasterStatus.textContent = spymasterStatus(room, team);
-  document.body.dataset.team = team;
+  el.spymasterRole.dataset.team = team;
+  $("phoneWaiting").dataset.team = team;
 
   renderOccupancy(room);
 
@@ -1330,11 +1335,14 @@ function renderSpymasterScreen() {
   el.startGameButton.disabled = !isRestart && !bothSeated(room);
 
   const started = Boolean(room.gameStarted);
-  [el.keyTabPanel, el.boardTabPanel, el.listTabPanel].forEach((p) => p.classList.toggle("is-dark", !started));
+  screens.spymaster.dataset.playing = String(started);
+  $("spyTeam").textContent = cap(team) + " spymaster";
+  if (view.menuIndex !== null && (room.gameResult || isRevealed(room, view.menuIndex)
+    || room.cards[view.menuIndex]?.word !== $("selectedWord").textContent)) closeCardMenu();
 
   if (started) {
-    paintBoard(el.spymasterBoard, room, { showKey: true, interactive: true, tag: "key" });
-    paintBoard(el.spymasterPublicBoard, room, { showKey: false, interactive: false, tag: "pub" });
+    paintBoard(el.spymasterBoard, room, { showKey: true, interactive: true });
+    paintBoard(el.spymasterPublicBoard, room, { showKey: false, interactive: false });
     renderList(room);
   } else {
     clearBoard(el.spymasterBoard);
@@ -1358,8 +1366,13 @@ function renderOccupancy(room) {
 
   el.boardRedOccupancy.textContent = red;
   el.boardBlueOccupancy.textContent = blue;
-  el.spyRedOccupancy.textContent = red;
-  el.spyBlueOccupancy.textContent = blue;
+  for (const [team, node] of [["red", el.spyRedOccupancy], ["blue", el.spyBlueOccupancy]]) {
+    const count = room.cards.filter((card, i) => card.owner === team && !isRevealed(room, i)).length;
+    node.textContent = room.gameStarted && room.occupancy?.[team] ? count + " left" : label(team);
+  }
+  for (const team of ["red", "blue"]) {
+    screens.board.querySelector(".occ-" + team).classList.toggle("online", !!room.occupancy?.[team]);
+  }
 }
 
 /**
@@ -1367,7 +1380,7 @@ function renderOccupancy(room) {
  * The previous version rebuilt every card on every snapshot, which is what
  * made the board flicker and killed every transition mid-flight.
  */
-function paintBoard(mount, room, { showKey, interactive, tag = "" }) {
+function paintBoard(mount, room, { showKey, interactive }) {
   const signature = `${room.boardVersion}:${room.cards.length}`;
   let entry = boardViews.get(mount);
 
@@ -1376,7 +1389,7 @@ function paintBoard(mount, room, { showKey, interactive, tag = "" }) {
     const nodes = [];
 
     for (let i = 0; i < room.cards.length; i += 1) {
-      const node = buildCard(i, room.cards[i], interactive, tag);
+      const node = buildCard(i, room.cards[i], interactive);
       nodes.push(node);
       mount.appendChild(node.root);
     }
@@ -1399,18 +1412,15 @@ function paintBoard(mount, room, { showKey, interactive, tag = "" }) {
       node.root.classList.add("just-swapped");
     }
 
-    if (node.owner !== card.owner) {
-      node.owner = card.owner;
-      node.root.dataset.owner = card.owner;
-    }
-
-    // Held back while the shots land: the card is already revealed as far as
-    // the room is concerned, but it must keep showing its face until the
-    // sequence develops it. Locking still follows the real state, so nobody
-    // can tap the card that is currently being shot.
-    const turned = revealed && !(execution.holdReveal && execution.index === i);
-
-    node.root.classList.toggle("is-revealed", turned);
+    // Only put public identities in the DOM once the card has turned over.
+    const visible = showKey || revealed || Boolean(room.gameResult);
+    if (visible) node.root.dataset.owner = card.owner;
+    else delete node.root.dataset.owner;
+    node.badge.textContent = visible ? identity[card.owner] : "";
+    node.root.classList.toggle("is-revealed", revealed);
+    node.root.dataset.length = String(card.word.length);
+    const label = visible ? card.word + ", " + identity[card.owner] : card.word;
+    node.root.setAttribute("aria-label", label + (revealed ? ", revealed" : ""));
     node.root.classList.toggle("show-key", Boolean(showKey));
     node.root.classList.toggle("is-locked", Boolean(room.gameResult) || revealed);
 
@@ -1423,18 +1433,16 @@ function paintBoard(mount, room, { showKey, interactive, tag = "" }) {
   }
 }
 
-function buildCard(index, card, interactive, tag) {
+function buildCard(index, card, interactive) {
   const root = document.createElement(interactive ? "button" : "div");
   root.className = "card";
   root.dataset.index = String(index);
-  root.dataset.owner = card.owner;
-  root.style.setProperty("--row", String(Math.floor(index / COLUMNS)));
-  root.style.setProperty("--col", String(index % COLUMNS));
+  if (!interactive) root.setAttribute("role", "img");
   root.style.setProperty("--wave", String(Math.floor(index / COLUMNS) + (index % COLUMNS)));
 
   if (interactive) {
     root.type = "button";
-    root.addEventListener("click", (e) => openCardMenu(index, root, e, tag));
+    root.addEventListener("click", (e) => openCardMenu(index, e));
   }
 
   const inner = document.createElement("span");
@@ -1452,12 +1460,15 @@ function buildCard(index, card, interactive, tag) {
   const backText = document.createElement("span");
   backText.className = "card-word";
   backText.textContent = card.word;
-  back.appendChild(backText);
+  const badge = document.createElement("span");
+  badge.className = "card-identity";
+  back.append(badge, backText);
+  inner.setAttribute("aria-hidden", "true");
 
   inner.append(front, back);
   root.appendChild(inner);
 
-  return { root, frontText, backText, word: card.word, owner: card.owner };
+  return { root, frontText, backText, badge, word: card.word };
 }
 
 function clearBoard(mount) {
@@ -1466,6 +1477,11 @@ function clearBoard(mount) {
 }
 
 function renderList(room) {
+  // A heartbeat should leave keyboard focus and scroll position intact.
+  const signature = JSON.stringify([room.cards, room.revealed, !!room.gameResult]);
+  if (el.spymasterListView.firstChild && signature === listSignature) return;
+  listSignature = signature;
+
   const groups = [
     { key: "red", label: "Red", cls: "grp-red" },
     { key: "blue", label: "Blue", cls: "grp-blue" },
@@ -1505,8 +1521,10 @@ function renderList(room) {
         if (isRevealed(room, card.index)) {
           item.classList.add("is-revealed");
           item.disabled = true;
+        } else if (room.gameResult) {
+          item.disabled = true;
         } else {
-          item.addEventListener("click", (e) => openCardMenu(card.index, item, e, "list"));
+          item.addEventListener("click", (e) => openCardMenu(card.index, e));
         }
 
         items.appendChild(item);
@@ -1526,14 +1544,9 @@ function resetAnim(boardVersion, room = null) {
   anim.boardVersion = boardVersion;
   anim.primed = false;
   anim.seen = new Set(room ? Object.keys(room.revealed || {}) : []);
-  anim.dealt = false;
   anim.exposed = false;
 
-  // Leaving a room entirely (-1): forget which deal the join code last
-  // reacted to, so walking into a different room raises it again, and drop
-  // the seated state so the next room's fill still reads as a transition.
   if (boardVersion === -1) {
-    qrBoardVersion = -1;
     prevBothSeated = null;
   }
   autoNewGameArmedAt = 0;
@@ -1549,16 +1562,12 @@ function resetAnim(boardVersion, room = null) {
   el.boardRedChip.classList.remove("is-critical");
   el.boardBlueChip.classList.remove("is-critical");
 
-  clearExecution();
+  clearTimeout(revealTimer);
+  $("redealDialog").close("");
+  closeCardMenu();
 
-  document.body.classList.remove("round-over", "is-celebrating");
-  delete document.body.dataset.winTeam;
   el.resultBanner.classList.remove("is-victory");
   el.fxLayer.innerHTML = "";
-  document.querySelectorAll(".card.is-condemned").forEach((card) => {
-    card.classList.remove("is-condemned", "is-struck", "is-bleeding", "is-drying", "is-executed");
-    card.querySelectorAll(".fx-wound").forEach((w) => w.remove());
-  });
   boardViews.forEach((entry) => {
     entry.dealt = false;
   });
@@ -1596,7 +1605,7 @@ function processEvents(room) {
 
       window.setTimeout(() => {
         if (owner === "assassin") {
-          executeAssassin(index);
+          sfx.playDevelop(pan);
         } else if (owner === "neutral") {
           sfx.playRevealNeutral(pan);
           puffNeutral(index);
@@ -1614,27 +1623,21 @@ function processEvents(room) {
 
 /** Staggered deal-in the first time a board becomes visible. */
 function dealIn(mount, nodes) {
-  if (reduceMotion) return;
+  if (reduceMotion || mount !== el.board || Object.keys(view.room.revealed || {}).length) return;
 
   // The deal classes go on now, not after the shuffle: `deal` animates with
   // `backwards`, so applying it immediately holds every card at its first
   // keyframe (invisible) through the lead-in. Delaying the class instead
   // would leave the finished board on screen for a beat and then snap it
   // away to fly back in.
-  mount.classList.add("is-dealing");
   mount.style.setProperty("--deal-lead", `${DEAL_LEAD_MS}ms`);
   nodes.forEach((n) => n.root.classList.add("deal"));
 
-  if (mount === el.board || (mount === el.spymasterBoard && view.screen === "spymaster")) {
-    sfx.playShuffle();
-    // Scheduled on the audio clock rather than a timer, so the first card
-    // lands exactly as the deck squares up.
-    sfx.playDeal(nodes.length, COLUMNS, DEAL_LEAD_MS / 1000);
-    shuffleFlourish(mount, nodes);
-  }
+  sfx.playShuffle();
+  sfx.playDeal(nodes.length, COLUMNS, DEAL_LEAD_MS / 1000);
+  shuffleFlourish(mount, nodes);
 
   window.setTimeout(() => {
-    mount.classList.remove("is-dealing");
     mount.style.removeProperty("--deal-lead");
     nodes.forEach((n) => n.root.classList.remove("deal"));
   }, DEAL_LEAD_MS + 1400);
@@ -1699,16 +1702,11 @@ function shuffleFlourish(mount, nodes) {
 /** End of round: every remaining card turns over. */
 function exposeBoard(room, withSound) {
   anim.exposed = true;
-  document.body.classList.add("round-over");
 
   // Not the spymaster's key board — it already shows every identity, so there
   // is nothing to expose there, and flipping it only risked mirrored text.
-  // The assassin's board waits out the whole execution — three shots, the
-  // bleed, the develop, and the banner — before the rest of the cards turn.
   const boards = [el.board, el.spymasterPublicBoard];
-  const delay = room.gameResult?.style === "assassin" ? 4200 : 700;
-
-  window.setTimeout(() => {
+  revealTimer = window.setTimeout(() => {
     boards.forEach((b) => b.classList.add("board-exposed"));
 
     if (withSound) {
@@ -1722,14 +1720,12 @@ function exposeBoard(room, withSound) {
         celebrateVictory(room.gameResult.winner);
       }
     }
-  }, reduceMotion ? 0 : delay);
+  }, reduceMotion || !withSound ? 0 : 820);
 }
 
 /** A team reveals all their own cards outright — the actual win condition,
  *  distinct from the assassin ending the round early. */
 function celebrateVictory(team) {
-  document.body.classList.add("is-celebrating");
-  document.body.dataset.winTeam = team;
   el.resultBanner.classList.add("is-victory");
 
   spawnConfetti(team);
@@ -1773,28 +1769,6 @@ function spawnConfetti(team) {
   }, 5200);
 }
 
-/**
- * Arms the execution before anything paints.
- *
- * render() paints first and fires animations second, which is the right order
- * for every other effect — but this one has to suppress the very reveal that
- * triggers it. Catching the assassin here, ahead of the first paint, is what
- * keeps the card face-down and the banner off screen until the shots land.
- */
-function armExecution(room) {
-  if (!anim.primed || reduceMotion || execution.index !== null) return;
-
-  const hit = Object.keys(room.revealed || {}).find(
-    (k) => !anim.seen.has(k) && room.cards[Number(k)]?.owner === "assassin"
-  );
-
-  if (hit === undefined) return;
-
-  execution.index = Number(hit);
-  execution.holdReveal = true;
-  execution.holdResult = true;
-}
-
 /** Every painted copy of one card — the board, and both spymaster views. */
 function cardNodes(index) {
   return [el.board, el.spymasterPublicBoard, el.spymasterBoard]
@@ -1802,15 +1776,6 @@ function cardNodes(index) {
     .filter(Boolean);
 }
 
-/**
- * A bystander: a small puff of dust off the card, and nothing else.
- *
- * Sized and shaped to be read as an anticlimax next to the assassin — a few
- * dull flecks that drift up and die, against three bullet holes and a bleed.
- * The sound already plays the letdown; this just gives it something to land
- * on, so "nothing happened" looks different from a reveal rather than only
- * sounding different.
- */
 function puffNeutral(index) {
   if (reduceMotion) return;
 
@@ -1857,140 +1822,6 @@ function puffNeutral(index) {
     spawned.forEach((fleck) => fleck.remove());
     cardNodes(index).forEach((card) => card.classList.remove("is-puffing"));
   }, 900);
-}
-
-/**
- * The assassin.
- *
- * Three rounds through a card that is still face-down, a slow
- * bleed, and only then the identity. The card develops in place rather than
- * turning over: a flip would carry the holes around to the back for the
- * length of the turn, and the holes are the part that has to persist.
- */
-function executeAssassin(index) {
-  const cards = cardNodes(index);
-  const pan = ((index % COLUMNS) / (COLUMNS - 1)) * 1.2 - 0.6;
-
-  cards.forEach((card) => card.classList.add("is-condemned"));
-
-  if (reduceMotion) {
-    sfx.playGunshot(0, pan);
-    cards.forEach((card) => {
-      card.classList.add("is-executed");
-      [0, 1, 2].forEach((shot) => strike(card, shot));
-    });
-    return;
-  }
-
-  const SHOTS = [200, 550, 900];
-
-  SHOTS.forEach((at, shot) => {
-    afterExecution(at, () => {
-      sfx.playGunshot(shot, pan);
-      cards.forEach((card) => strike(card, shot));
-      if (shot === SHOTS.length - 1) sfx.playExecutionTail(pan);
-    });
-  });
-
-  // The wounds start to seep, a beat after the last round.
-  afterExecution(1000, () => {
-    cards.forEach((card) => card.classList.add("is-bleeding"));
-  });
-
-  // It gives up what it is.
-  afterExecution(3000, () => {
-    execution.holdReveal = false;
-    sfx.playDevelop(pan);
-    cards.forEach((card) => card.classList.add("is-executed", "is-revealed"));
-  });
-
-  // The blood dries off. The holes stay until the next board is dealt.
-  afterExecution(3500, () => {
-    cards.forEach((card) => card.classList.add("is-drying"));
-  });
-
-  // Only now is it named.
-  afterExecution(4000, () => {
-    execution.holdResult = false;
-
-    const room = view.room;
-    if (!room?.gameResult) return;
-
-    syncResult(room);
-    el.boardStatus.textContent = room.gameResult.message;
-
-    const team = claimedTeam(room);
-    if (team) el.spymasterStatus.textContent = spymasterStatus(room, team);
-  });
-}
-
-/** One round landing: a hole punched through the face, and the card kicking. */
-function strike(card, shot) {
-  // Spread wide across the face, still an uneven triangle rather than a row:
-  // three marks at equal spacing would read as decoration, not as hits.
-  const spots = [
-    { x: 29, y: 30 },
-    { x: 70, y: 43 },
-    { x: 45, y: 68 }
-  ];
-  const spot = spots[shot] || spots[0];
-
-  // Everything scales off the card's short side, so a hole is the same
-  // fraction of a card on a phone as it is on a television — and a run still
-  // lands on the card it came from. Scaling off width alone put drips most of
-  // a card-height below the bottom edge on the wide public board.
-  const box = card.getBoundingClientRect();
-  const unit = Math.round(Math.min(box.width, box.height)) || 100;
-  card.style.setProperty("--unit", `${unit}px`);
-
-  const wound = document.createElement("span");
-  wound.className = "fx-wound";
-  wound.style.left = `${spot.x + (Math.random() - 0.5) * 9}%`;
-  wound.style.top = `${spot.y + (Math.random() - 0.5) * 9}%`;
-  wound.style.setProperty("--tear", randomTear());
-  wound.style.setProperty("--pool", (1 + Math.random() * 0.26).toFixed(2));
-
-  const blood = document.createElement("span");
-  blood.className = "fx-blood";
-
-  const pool = document.createElement("span");
-  pool.className = "fx-pool";
-  blood.appendChild(pool);
-
-  // Two runs per hole, at different lengths and start times. One drip reads
-  // as a graphic mark; two that set off a beat apart read as bleeding.
-  for (let i = 0; i < 2; i += 1) {
-    const lead = i === 0;
-    const run = document.createElement("span");
-    run.className = "fx-run";
-    run.style.setProperty("--run", ((lead ? 0.38 : 0.2) + Math.random() * 0.24).toFixed(3));
-    run.style.setProperty("--w", lead ? "0.075" : "0.05");
-    run.style.setProperty("--lean", `${((Math.random() - 0.5) * (lead ? 14 : 30)).toFixed(1)}deg`);
-    // Latest possible drip: 480ms + 1.9s = 2.38s, landing inside the 2.5s
-    // the timeline allows between the bleed starting and the blood clearing.
-    run.style.animationDelay = `${Math.round(i * 220 + Math.random() * 260)}ms`;
-    blood.appendChild(run);
-  }
-
-  wound.appendChild(blood);
-
-  ["fx-hole", "fx-impact"].forEach((cls) => {
-    const part = document.createElement("span");
-    part.className = cls;
-    wound.appendChild(part);
-  });
-
-  card.appendChild(wound);
-
-  card.classList.remove("is-struck");
-  void card.offsetWidth;
-  card.classList.add("is-struck");
-}
-
-/** An irregular border-radius, so no two holes are the same shape. */
-function randomTear() {
-  const n = () => 42 + Math.random() * 16;
-  return `${n()}% ${n()}% ${n()}% ${n()}% / ${n()}% ${n()}% ${n()}% ${n()}%`;
 }
 
 /** Counters roll downward when a side loses an agent. */
@@ -2063,7 +1894,7 @@ function setCounter(node, value, animate) {
 
 /* ── Card menu ────────────────────────────────────────────── */
 
-function openCardMenu(index, button, event, tag) {
+function openCardMenu(index, event) {
   event.preventDefault();
   event.stopPropagation();
   closeKickMenu();
@@ -2073,32 +1904,17 @@ function openCardMenu(index, button, event, tag) {
 
   sfx.playUi();
 
-  const host = tag === "list"
-    ? button.closest(".list-items") || el.listTabPanel
-    : button.closest(".board-wrap") || screens.spymaster;
-
-  if (el.cardActionMenu.parentElement !== host) host.appendChild(el.cardActionMenu);
-
-  const hostRect = host.getBoundingClientRect();
-  const rect = button.getBoundingClientRect();
-  const x = rect.left + rect.width / 2 - hostRect.left;
-  const y = rect.top + rect.height / 2 - hostRect.top;
-
+  const card = room.cards[index];
   view.menuIndex = index;
-  view.menuHost = host;
-
-  el.cardActionMenu.style.display = "grid";
-  el.cardActionMenu.style.left = `${x}px`;
-  el.cardActionMenu.style.top = `${y}px`;
-  el.cardActionMenu.dataset.above = y > hostRect.height * 0.6 ? "true" : "false";
-  el.cardActionMenu.dataset.right = x > hostRect.width * 0.72 ? "true" : "false";
-  el.revealCardButton.focus();
+  $("selectedWord").textContent = card.word;
+  $("selectedIdentity").textContent = identity[card.owner];
+  el.cardActionMenu.dataset.owner = card.owner;
+  el.cardActionMenu.showModal();
 }
 
 function closeCardMenu() {
   view.menuIndex = null;
-  view.menuHost = null;
-  el.cardActionMenu.style.display = "none";
+  el.cardActionMenu.close();
 }
 
 function openKickMenu(team, event) {
@@ -2114,9 +1930,12 @@ function openKickMenu(team, event) {
   view.kickTeam = team;
   el.kickCluegiverButton.textContent = `Remove ${cap(team)}`;
   el.hostKickMenu.style.display = "grid";
-  el.hostKickMenu.style.left = `${event.clientX}px`;
-  el.hostKickMenu.style.top = `${event.clientY}px`;
-  el.hostKickMenu.dataset.right = event.clientX > window.innerWidth * 0.7 ? "true" : "false";
+  const bounds = event.currentTarget.getBoundingClientRect();
+  const menu = el.hostKickMenu;
+  const x = event.detail ? event.clientX : bounds.left;
+  const y = event.detail ? event.clientY : bounds.bottom;
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8)) + "px";
 }
 
 function closeKickMenu() {
@@ -2137,12 +1956,6 @@ function syncKickControls(room) {
 }
 
 function handleGlobalPointer(event) {
-  if (el.cardActionMenu.style.display === "grid") {
-    const inside = el.cardActionMenu.contains(event.target);
-    const onCard = event.target.closest?.(".card, .list-word");
-    if (!inside && !onCard) closeCardMenu();
-  }
-
   if (el.hostKickMenu.style.display === "grid") {
     const inside = el.hostKickMenu.contains(event.target);
     const onTrigger = event.target.closest?.(".occ-card");
@@ -2184,6 +1997,7 @@ function syncLobbyMusic() {
 function showScreen(name) {
   Object.entries(screens).forEach(([key, node]) => node.classList.toggle("active", key === name));
 
+  $("redealDialog").close("");
   view.screen = name;
   updateControls(view.room);
   document.body.dataset.screen = name;
@@ -2196,8 +2010,6 @@ function showScreen(name) {
 
   if (name === "spymaster") startHeartbeat();
   else stopHeartbeat();
-  if (name === "home") setAmbient(true);
-  else setAmbient(false);
 
   // Leaving the board is a stop; arriving on it may be a start. render() below
   // reaches the same place, but only once there is a room to render.
@@ -2226,25 +2038,20 @@ function syncTabs() {
     panel.classList.toggle("active", active);
   });
 
-  document.body.classList.toggle("safelight-on", view.screen === "spymaster" && view.tab === "key");
 }
 
 function syncResult(room) {
-  const has = Boolean(room.gameResult) && !execution.holdResult;
+  const has = Boolean(room.gameResult);
   el.resultBanner.classList.toggle("is-open", has);
   el.resultBanner.dataset.style = has ? room.gameResult.style || "" : "";
 
   if (has) el.resultBannerText.textContent = room.gameResult.message;
 }
 
-/** The join QR, on demand — the inline one disappears once the round starts.
- *  `silent` is for the automatic openings, where a click tick and a focus
- *  jump would both be unexplained: nobody pressed anything. */
-function openQrOverlay({ silent = false } = {}) {
+function openQrOverlay() {
   const room = view.room;
   if (!room) return;
-
-  if (!silent) sfx.playUi();
+  sfx.playUi();
 
   const src = qrUrlFor(room.code, 520);
 
@@ -2257,44 +2064,10 @@ function openQrOverlay({ silent = false } = {}) {
 
   el.qrOverlayCode.textContent = room.code;
   el.qrOverlay.classList.add("is-open");
-  if (!silent) el.closeQrButton.focus();
+  el.closeQrButton.focus();
 }
 
-/**
- * The join code is derived from room state rather than raised by whoever
- * happened to press a button.
- *
- * That is what lets a spymaster's "New game", tapped on a phone, put the code
- * up on the board across the room — the board is reacting to the new deal
- * landing, not to a local click it never saw. It also covers the board's own
- * button and the unattended auto-deal with the same rule, so the three paths
- * cannot drift apart.
- *
- * Up:   a freshly dealt board that still has an empty seat.
- * Down: both seats filled — the code has done its job — or the round starting,
- *       which is the failsafe: however the code got up, beginning a round
- *       always takes it down.
- */
-function syncQrOverlay(room) {
-  const seated = bothSeated(room);
-  const awaitingPlayers = !room.gameStarted && !room.gameResult;
-
-  if (room.boardVersion !== qrBoardVersion) {
-    qrBoardVersion = room.boardVersion;
-    if (awaitingPlayers && !seated) openQrOverlay({ silent: true });
-  }
-
-  if (seated || room.gameStarted) closeQrOverlay({ silent: true });
-}
-
-/**
- * The moment the second seat fills.
- *
- * Until now this passed in silence — the join code just vanished and a line of
- * status text changed, neither of which anyone is looking at from across a
- * room. Only fires on the transition into seated, and only once the board has
- * seen at least one snapshot, so walking up to an already-full room is quiet.
- */
+// Only chime on a transition. A screen joining a full lobby stays quiet.
 function syncReadyChime(room) {
   const seated = bothSeated(room);
 
@@ -2320,6 +2093,7 @@ function syncStartNotice(room) {
   const sig = `${room.code}:${room.boardVersion}:${room.startingTeam}`;
   const show = room.gameStarted && !room.gameResult && sessionStorage.getItem(START_NOTICE_KEY) !== sig;
 
+  el.startTeamOverlay.dataset.team = room.startingTeam;
   el.startTeamText.textContent = `${cap(room.startingTeam)} starts`;
   el.startTeamOverlay.classList.toggle("is-open", show);
 }
@@ -2352,41 +2126,6 @@ function scheduleLayout() {
     layoutQueued = false;
     document.documentElement.style.setProperty("--vh", `${window.innerHeight * 0.01}px`);
   });
-}
-
-/* ── Ambient hero grid ────────────────────────────────────── */
-
-function buildAmbientGrid() {
-  const owners = ["red", "blue", "neutral"];
-  const frag = document.createDocumentFragment();
-
-  for (let i = 0; i < CARD_COUNT; i += 1) {
-    const tile = document.createElement("span");
-    tile.className = "ambient-tile";
-    tile.dataset.owner = i === 12 ? "assassin" : owners[i % 3];
-    tile.style.setProperty("--i", String(i));
-    frag.appendChild(tile);
-  }
-
-  el.ambientGrid.appendChild(frag);
-}
-
-function setAmbient(on) {
-  if (ambientTimer) {
-    clearInterval(ambientTimer);
-    ambientTimer = null;
-  }
-
-  if (!on || reduceMotion) return;
-
-  const tiles = Array.from(el.ambientGrid.children);
-
-  ambientTimer = window.setInterval(() => {
-    if (document.hidden) return;
-
-    const tile = tiles[Math.floor(Math.random() * tiles.length)];
-    tile.classList.toggle("is-lit");
-  }, 900);
 }
 
 /* ── Board data ───────────────────────────────────────────── */
@@ -2486,20 +2225,21 @@ function usedWordsOf(room) {
 /* ── Copy ─────────────────────────────────────────────────── */
 
 function waitingMessage(room) {
+  if (!room.occupancy?.red && !room.occupancy?.blue) return "Waiting for both spymasters";
   if (!room.occupancy?.red || !room.occupancy?.blue) {
     const missing = !room.occupancy?.red ? "Red" : "Blue";
-    return `Waiting for the ${missing} spymaster to join with code ${room.code}.`;
+    return `Waiting for the ${missing} spymaster`;
   }
 
-  return "Both spymasters are in. Either one can start the round.";
+  return "Both sides ready. Start the round from either phone.";
 }
 
 function spymasterStatus(room, team) {
   if (room.gameResult) return `${room.gameResult.message}. Deal a new board when you're ready.`;
-  if (room.gameStarted) return "Tap a card to reveal it. Your team's key is on the Key tab.";
+  if (room.gameStarted) return "Keep the key private. Tap a word to reveal or swap it.";
 
   const other = team === "red" ? "blue" : "red";
-  if (!room.occupancy?.[other]) return `Waiting for the ${cap(other)} spymaster to join before you can start.`;
+  if (!room.occupancy?.[other]) return `Waiting for the ${cap(other)} spymaster to join.`;
 
   return "Both sides are in. Start when the room is ready.";
 }

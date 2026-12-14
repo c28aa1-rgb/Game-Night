@@ -88,7 +88,7 @@ function panner(pan) {
   return node;
 }
 
-function chain(source, nodes, bus = master) {
+function chain(source, nodes) {
   let tail = source;
 
   for (const node of nodes) {
@@ -98,81 +98,10 @@ function chain(source, nodes, bus = master) {
     }
   }
 
-  tail.connect(bus);
+  tail.connect(master);
 }
 
-let shotBus = null;
-
-/**
- * A limiter reserved for the gunshot alone.
- *
- * Every other sound in the kit stays on the plain `master` gain node — this
- * exists only because the shot is deliberately mixed hot enough to need one.
- * Putting the limiter on `master` instead was tried first and rejected: it
- * measurably quietened sounds that never came near its threshold (the card
- * flip's peak dropped ~30% for no audible reason), because a
- * DynamicsCompressorNode carries its own channel handling and makeup-gain
- * behavior that colors everything routed through it, not just the peaks it
- * actually catches. Scoping it to one bus keeps that side effect contained
- * to the one sound that asked for it.
- */
-function ensureShotBus() {
-  if (shotBus) {
-    return shotBus;
-  }
-
-  // Fast attack, and just as important, a fast release: a slow one (a
-  // typical mastering-limiter value) let the gain reduction triggered by
-  // the initial crack still be in effect when the later body and reverb
-  // layers arrived a few tens of ms later, ducking the entire shot instead
-  // of just catching its one loud instant.
-  const limiter = ctx.createDynamicsCompressor();
-  limiter.threshold.value = -0.5;
-  limiter.knee.value = 0;
-  limiter.ratio.value = 20;
-  limiter.attack.value = 0.0005;
-  limiter.release.value = 0.015;
-
-  // A hard mathematical ceiling behind the limiter, not a second attempt at
-  // the same job. A compressor's attack, however fast, still has to react to
-  // a transient after it starts — the 12ms crack is short enough to punch
-  // partway through before the gain reduction catches up, which is what let
-  // pushed-up gains through as real overs during tuning. tanh has no such
-  // reaction time: it cannot output past ±1 no matter what arrives, so
-  // everything downstream of it is safe by construction. Its slope through
-  // the origin (~k) is also what makes the shot louder overall — this is
-  // most of where the loudness increase actually comes from, not the raw
-  // per-layer gains above. Measured offline against 15+ randomized
-  // noise/offset draws, the composite peak lands at a consistent 0.9 (the
-  // curve's own ceiling times master's 0.9), a fraction of a dB of headroom
-  // under true clipping, while only the last ~0.1% of samples in a shot
-  // ever reach that ceiling — the crack's tip, not the whole sound.
-  const drive = ctx.createWaveShaper();
-  const steps = 4096;
-  const k = 3;
-  const norm = Math.tanh(k);
-  const curve = new Float32Array(steps);
-  for (let i = 0; i < steps; i += 1) {
-    const x = (i / (steps - 1)) * 2 - 1;
-    curve[i] = Math.tanh(k * x) / norm;
-  }
-  drive.curve = curve;
-  // Oversampling is normally good practice on a waveshaper — it filters
-  // aliasing from the new harmonics the curve introduces — but Chromium's
-  // interpolation filter overshoots past the curve's own bound right at the
-  // saturation knee, which is exactly the ceiling this node exists to
-  // guarantee. Measured: "4x" let true peaks reach 1.22; "none" held them at
-  // exactly 0.9 every time.
-  drive.oversample = "none";
-
-  limiter.connect(drive);
-  drive.connect(master);
-
-  shotBus = limiter;
-  return shotBus;
-}
-
-/** Filtered noise burst — the basis of clicks, riffles and explosions. */
+/** Filtered noise for clicks and riffles. */
 function burst({
   duration = 0.1,
   type = "bandpass",
@@ -183,8 +112,7 @@ function burst({
   attack = 0.002,
   delay = 0,
   pan = 0,
-  curve = "exp",
-  bus = null
+  curve = "exp"
 } = {}) {
   if (!ensureContext()) {
     return;
@@ -212,7 +140,7 @@ function burst({
   amp.gain.exponentialRampToValueAtTime(gain, start + attack);
   amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
-  chain(source, [filter, amp, panner(pan)], bus || master);
+  chain(source, [filter, amp, panner(pan)]);
 
   const offset = Math.random() * 1.5;
   source.start(start, offset, duration + 0.05);
@@ -232,8 +160,7 @@ function tone({
   attack = 0.006,
   delay = 0,
   pan = 0,
-  detune = 0,
-  bus = null
+  detune = 0
 } = {}) {
   if (!ensureContext()) {
     return;
@@ -255,7 +182,7 @@ function tone({
   amp.gain.exponentialRampToValueAtTime(gain, start + attack);
   amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
-  chain(osc, [amp, panner(pan)], bus || master);
+  chain(osc, [amp, panner(pan)]);
 
   osc.start(start);
   osc.stop(start + duration + 0.02);
@@ -330,51 +257,6 @@ export function playRevealNeutral(pan = 0) {
   playFlip(pan);
   tone({ freq: 168, freqEnd: 120, type: "sine", duration: 0.2, gain: 0.2, delay: 0.06, pan });
   burst({ duration: 0.11, type: "lowpass", from: 900, to: 200, gain: 0.12, delay: 0.06, pan });
-}
-
-/**
- * One shot, unsuppressed.
- *
- * What makes a gunshot read as a gunshot is the crack, not the volume: a
- * near-instant broadband transient, then a bright report that collapses to
- * nothing in a quarter second, then the room throwing it back. Layered in
- * that order — snap, blast, body, slap — because a loud low thump alone is
- * a door slamming, and brightness is what separates the two.
- */
-export function playGunshot(shot = 0, pan = 0) {
-  if (!ensureContext()) {
-    return;
-  }
-
-  // Each shot is the same weapon, so they differ only as much as two pulls
-  // of the same trigger do.
-  const drift = 1 + shot * 0.03;
-  const bus = ensureShotBus();
-
-  // The crack, then the report a few milliseconds behind it. The stagger is
-  // both truer — the snap does arrive first — and what keeps the layers from
-  // stacking into a peak that would otherwise need clipping to tame. Run
-  // through the shot's own limited bus, so these can be mixed hot without
-  // turning into distortion.
-  burst({ duration: 0.012, type: "highpass", from: 7200, to: 6000, gain: 0.72, attack: 0.0004, pan, bus });
-  burst({ duration: 0.26, type: "lowpass", from: 11000, to: 380, q: 0.6, gain: 0.75, attack: 0.001, delay: 0.005, pan, bus });
-  // Body — the part you feel rather than hear.
-  tone({ freq: 188 * drift, freqEnd: 44, type: "sine", duration: 0.24, gain: 0.62, attack: 0.001, delay: 0.008, pan, bus });
-  tone({ freq: 94 * drift, freqEnd: 31, type: "triangle", duration: 0.32, gain: 0.27, attack: 0.002, delay: 0.013, pan, bus });
-  // The shot coming back off the walls.
-  burst({ duration: 0.46, type: "bandpass", from: 1900, to: 300, q: 0.5, gain: 0.22, delay: 0.042, pan, bus });
-  burst({ duration: 0.66, type: "lowpass", from: 950, to: 120, q: 0.5, gain: 0.15, delay: 0.105, pan, bus });
-  // The action cycling, now barely audible under all of that.
-  burst({ duration: 0.05, type: "highpass", from: 3900, to: 2500, gain: 0.1, delay: 0.085, pan, bus });
-}
-
-/** After the third shot: the room ringing, then settling. */
-export function playExecutionTail(pan = 0) {
-  tone({ freq: 74, freqEnd: 31, type: "sine", duration: 2.6, gain: 0.19, delay: 0.06, pan });
-  tone({ freq: 110, type: "sawtooth", duration: 2.2, gain: 0.042, delay: 0.1, detune: -13 });
-  tone({ freq: 110, type: "sawtooth", duration: 2.2, gain: 0.042, delay: 0.1, detune: 10 });
-  burst({ duration: 1.1, type: "bandpass", from: 3200, to: 900, q: 0.6, gain: 0.06, delay: 0.05, pan });
-  burst({ duration: 1.5, type: "lowpass", from: 520, to: 60, q: 0.5, gain: 0.085, delay: 0.12 });
 }
 
 /** The card giving up its identity — a slow swell, not an impact. */
