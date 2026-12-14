@@ -10,8 +10,6 @@ function TV() {
   const [join, setJoin] = useState(null);
   const [notice, setNotice] = useState('Opening a new hiding place…');
   const [sound, setSound] = useState(() => localStorage.getItem('chameleon.sound') !== 'off');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [armedAction, setArmedAction] = useState(null);
   const { connected, emit } = useRoomSocket(({ state: next }) => next && setState(next));
   const clock = useClock(state);
   useChameleonAudio(state, sound);
@@ -39,28 +37,14 @@ function TV() {
     localStorage.setItem('chameleon.sound', next ? 'on' : 'off');
   }
 
-  function requestAction(action) {
-    if (armedAction !== action) {
-      setArmedAction(action);
-      window.setTimeout(() => setArmedAction((current) => current === action ? null : current), 2600);
-      return;
-    }
-    setArmedAction(null);
-    setMenuOpen(false);
-    if (action === 'gamenight') {
-      window.location.assign('/');
-      return;
-    }
-    emit(action === 'new' ? 'new_room' : 'end_game').then((result) => {
-      if (result.error) return setNotice(result.error);
-      if (action === 'new') {
-        window.history.replaceState({}, '', `/chameleon/tv?room=${result.code}`);
-        setNotice('Scan the new code and choose a calling card.');
-      } else {
-        setNotice('Same room, same players. Ready for another match.');
-      }
-    });
-  }
+  const actions = {
+    lobby: () => state.phase === 'lobby' ? undefined : emit('end_game'),
+    fresh: async () => {
+      const result = await emit('new_room');
+      if (result.error) return result;
+      window.history.replaceState({}, '', `/chameleon/tv?room=${result.code}`);
+    },
+  };
 
   if (!state) return <main className="tv tv--loading"><Brand /><p className="utility">{notice}</p></main>;
   const activeSpeaker = playerById(state, state.activeSpeakerId);
@@ -69,14 +53,14 @@ function TV() {
   return <main className={`tv tv--${state.phase}`}>
     <div className="camouflage" aria-hidden="true"></div>
     <header className="tvbar">
-      {state.phase === 'lobby' ? <a className="back" href="/">← Game Night</a> : <>
+      {state.phase !== 'lobby' && <>
         <Brand small />
         <div className="tvbar__phase"><span className="utility">Round {state.roundNo}</span><strong>{PHASE_LABELS[state.phase]}</strong></div>
       </>}
       {state.phaseMs > 0 && <div className="deadline" style={{ transform: `scaleX(${Math.min(1,clock / state.phaseMs)})` }} />}
       <div className="tvbar__actions">
         {state.phase !== 'lobby' && state.phase !== 'game_over' && (state.phaseMs > 0 || state.paused) && <span className={`clock ${clock > 0 && clock < 10000 ? 'is-urgent' : ''}`}>{state.paused ? 'PAUSED' : formatClock(clock)}</span>}
-        {state.phase !== 'lobby' && <div className="gamemenu"><button className="newroombtn" type="button" onClick={() => { setMenuOpen(!menuOpen); setArmedAction(null); }} aria-expanded={menuOpen}>Game menu <span>⌄</span></button>{menuOpen && <motion.div className="gamemenu__list" initial={{ opacity: 0, y: -7, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }}><button onClick={() => requestAction('new')}>{armedAction === 'new' ? 'Tap again · New game' : 'New game'}</button><button onClick={() => requestAction('lobby')}>{armedAction === 'lobby' ? 'Tap again · Return to lobby' : 'Return to lobby'}</button><button onClick={() => requestAction('gamenight')}>{armedAction === 'gamenight' ? 'Tap again · Return to game night' : 'Return to game night'}</button></motion.div>}</div>}
+        <game-menu actions={actions} />
         <button className="soundbtn" type="button" onClick={toggleSound} aria-pressed={sound}>{sound ? 'Sound on' : 'Sound off'}</button>
         <span className={`connection ${connected ? 'is-on' : ''}`} aria-label={connected ? 'Connected' : 'Reconnecting'} />
       </div>

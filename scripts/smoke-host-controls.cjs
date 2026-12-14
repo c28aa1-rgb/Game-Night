@@ -104,6 +104,22 @@ async function exercise(game, count) {
       check(await emit(target === third.private.playerId ? giver : third, 'kick_player', { playerId: target }));
       await until(() => giver.state.activeGuesserId && giver.state.activeGuesserId !== target, 'next guesser');
     }
+    if (game === 'chameleon' || game === 'herd-mentality') {
+      const reset = game === 'chameleon' ? 'end_game' : 'reset_to_lobby';
+      assert.ok((await emit(second, reset)).error);
+      assert.ok((await emit(second, 'new_room')).error);
+      const seated = third.state.players.map(p => p.id);
+      check(await emit(tv, reset));
+      await until(() => third.state.phase === 'lobby', 'return to lobby');
+      assert.deepEqual(third.state.players.map(p => p.id), seated);
+      assert.equal(third.state.code, code);
+      const closed = once(third, 'room_closed', { signal: AbortSignal.timeout(4000) });
+      const fresh = check(await emit(tv, 'new_room'));
+      assert.notEqual(fresh.code, code);
+      assert.equal((await closed)[0].code, fresh.code);
+      await until(() => tv.state.code === fresh.code, 'new lobby');
+      assert.equal(tv.state.players.length, 0);
+    }
     console.log(game, count, 'passed');
   } finally { sockets.forEach(socket => socket.disconnect()); }
 }

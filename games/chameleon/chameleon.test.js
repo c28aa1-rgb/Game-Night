@@ -221,7 +221,7 @@ test('full Socket.IO match keeps the secret private and reaches game over', { ti
   const port = await getFreePort();
   const child = spawn(process.execPath, ['server.js'], {
     cwd: root,
-    env: { ...process.env, PORT: String(port), CHAMELEON_DEAL_MS: '40', CHAMELEON_TALLY_MS: '60' },
+    env: { ...process.env, PORT: String(port), CHAMELEON_DEAL_MS: '5000', CHAMELEON_TALLY_MS: '60' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stderr = '';
@@ -322,7 +322,43 @@ test('full Socket.IO match keeps the secret private and reaches game over', { ti
       assert.equal(ballot.ballots, undefined);
     }
   }
+  // Keep the second Chameleon in the lead regardless of the next deals.
+  // They escape if drawn again, or earn two points from a missed guess.
+  const leader = secondCham.privateState.playerId;
+  for (const round of [3, 4]) {
+    await emitAck(players[0].socket, 'continue_round');
+    await waitUntil(() => tv.state.phase === 'deal' && players.every((p) =>
+      p.state.roundNo === round && p.state.phase === 'deal'), 'missing deal');
+    for (let i = 0; i <= players.length; i++) {
+      assert.equal((await emitAck(players[0].socket, 'force_advance')).ok, true);
+    }
+    await waitUntil(() => players.every((p) => p.state.phase === 'voting'), 'missing vote');
+    const mimic = players.find((p) => p.privateState.role === 'chameleon');
+    const other = players.find((p) => p !== mimic);
+    const suspect = mimic === secondCham ? other : mimic;
+    for (const voter of players) {
+      const target = voter === suspect ? players.find((p) => p !== voter) : suspect;
+      assert.equal((await emitAck(voter.socket, 'cast_vote', { targetId: target.privateState.playerId })).ok, true);
+    }
+    if (mimic !== secondCham) {
+      await waitUntil(() => tv.state.phase === 'chameleon_guess', 'missing final guess');
+      const word = tv.state.grid.find((w) => w !== other.privateState.targetWord);
+      assert.equal((await emitAck(mimic.socket, 'submit_chameleon_guess', { word })).ok, true);
+    }
+    await waitUntil(() => tv.state.phase === 'reveal', 'missing score reveal');
+    assert.equal(tv.state.scores[leader], (round - 1) * 2);
+  }
+  await emitAck(players[0].socket, 'continue_round');
+  await waitUntil(() => tv.state.phase === 'game_over', 'match did not end');
+  assert.equal(tv.state.winner, leader);
   assert.equal((await emitAck(tv.socket, 'end_game')).ok, true);
   await waitUntil(() => tv.state.phase === 'lobby', 'TV end-game control did not return to lobby');
   assert.deepEqual(Object.values(tv.state.scores), [0, 0, 0, 0]);
+  const closed = [];
+  for (const p of players) p.socket.once('room_closed', (payload) => closed.push(payload.code));
+  const fresh = await emitAck(tv.socket, 'new_room');
+  assert.notEqual(fresh.code, room.code);
+  await waitUntil(() => tv.state.code === fresh.code && closed.length === 4, 'phones did not receive the new lobby');
+  assert.deepEqual(closed, Array(4).fill(fresh.code));
+  assert.equal(tv.state.players.length, 0);
 });

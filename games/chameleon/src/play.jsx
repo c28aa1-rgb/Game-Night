@@ -16,6 +16,10 @@ function Phone() {
   const { connected, emit } = useRoomSocket((packet) => {
     if (packet.state) setState(packet.state);
     if (packet.privateState) setPriv(packet.privateState);
+    if (packet.newRoom) {
+      localStorage.removeItem('chameleon.player');
+      window.location.replace(`/chameleon/play?room=${encodeURIComponent(packet.newRoom)}`);
+    }
     if (packet.seatTaken) {
       localStorage.removeItem('chameleon.player');
       setIdentity(null);
@@ -87,7 +91,7 @@ function Phone() {
     </header>
 
     {!['lobby', 'game_over'].includes(state.phase) && <ScoreStrip state={state} playerId={priv.playerId} />}
-    {state.phase !== 'lobby' && state.phase !== 'game_over' && <div className="phonestatus"><span>{state.paused ? 'Paused' : state.phase.replaceAll('_', ' ')}</span><b>{formatClock(clock)}</b></div>}
+    {state.phase !== 'lobby' && state.phase !== 'game_over' && <div className="phonestatus"><span>{state.paused ? 'Paused' : state.phase.replaceAll('_', ' ')}</span>{state.phaseMs > 0 && <b>{formatClock(clock)}</b>}</div>}
 
     <AnimatePresence mode="wait">
       {state.phase === 'lobby' && <PhoneLobby key="lobby" state={state} priv={priv} act={act} />}

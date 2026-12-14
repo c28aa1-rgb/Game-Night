@@ -8,6 +8,7 @@
   <link rel="icon" href="/hues-cues/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/hues-cues/theme.css" />
   <link rel="stylesheet" href="/hues-cues/tv.css" />
+  <script src="/hub/game-menu.js"></script>
 </head>
 <body class="tv">
 
@@ -26,7 +27,6 @@
     </div>
 
     <div class="rail__right">
-      <button class="tvbtn" id="newGame" type="button">Return to lobby</button>
       <button class="sound" id="sound" type="button" aria-pressed="true">
         <span class="readout">Sound</span>
         <span class="sound__state" id="soundState">On</span>
@@ -121,16 +121,7 @@
     </div>
   </section>
 
-  <!--
-    The way out. Fixed rather than placed in the bottom rail's empty left
-    column, because the lobby and the final table are full-screen sheets that
-    would bury it — and a screen the room is looking at needs its exit in the
-    same corner all night, not only between games.
-  -->
-  <a class="tv-back" href="/">
-    <span class="tv-back__arrow" aria-hidden="true">←</span>
-    <span class="tv-back__label">Game Night</span>
-  </a>
+  <game-menu></game-menu>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/hues-cues/grid-data.js"></script>

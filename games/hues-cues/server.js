@@ -36,7 +36,7 @@ const BASE = require('../registry').find((game) => game.id === 'hues-cues').base
 
 /**
  * `Number(x) || fallback` silently discards an explicit 0, which would make
- * HUES_TALLY_AT_MS=0 mean "eleven seconds" instead of "straight away". This
+ * HUES_TALLY_AT_MS=0 mean "sixteen seconds" instead of "straight away". This
  * only falls back when the variable is genuinely unset or unparseable.
  */
 function envInt(name, fallback) {

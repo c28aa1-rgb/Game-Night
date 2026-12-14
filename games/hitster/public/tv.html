@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/theme.css" />
   <link rel="stylesheet" href="/tv.css" />
   <link rel="stylesheet" href="/stage.css" />
+  <script src="/hub/game-menu.js"></script>
 </head>
 <body class="tv">
   <canvas class="soundscape" id="soundscape" aria-hidden="true"></canvas>
@@ -129,7 +130,7 @@
         <input id="volume" type="range" min="0" max="100" value="60" aria-label="Playback volume" />
       </div>
       <div class="tv-menu">
-        <button id="game-menu-btn" class="tv-reset" type="button" aria-expanded="false" aria-controls="game-menu">Game menu</button>
+        <button id="game-menu-btn" class="tv-reset" type="button" aria-expanded="false" aria-controls="game-menu">Lyrics &amp; lights</button>
         <div id="game-menu" class="tv-menu__panel" hidden>
           <button id="live-switch" type="button" aria-pressed="true">Live lyrics · On</button>
           <button id="lyrics-switch" type="button" aria-pressed="true">Reveal lyrics · On</button>
@@ -141,11 +142,9 @@
           <button id="light-switch" type="button" aria-pressed="true">Moving lights · On</button>
           <button id="mic-switch" type="button" aria-pressed="false">React to mic · Off</button>
           <p class="mic-note">Lights follow room sound locally. No recording or upload.</p>
-          <button id="return-lobby-btn" type="button">Return to lobby</button>
-          <button id="new-room-btn" type="button">New room</button>
-          <a href="/">Return to game night</a>
         </div>
       </div>
+      <game-menu></game-menu>
     </header>
 
     <section class="nowplaying">
@@ -248,10 +247,7 @@
        this screen — including when Spotify never connects and the gate is all
        there is. Below the reveal overlays, which are seconds long and own the
        screen while they run. -->
-  <a class="tv-back" href="/">
-    <span class="tv-back__arrow" aria-hidden="true">←</span>
-    <span>Game night</span>
-  </a>
+  <game-menu></game-menu>
 
   <script src="/hitster-stage.js"></script>
   <script src="/socket.io/socket.io.js"></script>

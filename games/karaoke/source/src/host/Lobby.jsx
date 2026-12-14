@@ -45,7 +45,7 @@ function QueueItem({ entry, index, onRemove }) {
   );
 }
 
-export default function Lobby() {
+export default function Lobby({ actions }) {
   const { state, send, isHost } = useRoom();
   const toast = useToast();
   const [adding, setAdding] = useState(false);
@@ -81,9 +81,7 @@ export default function Lobby() {
           </Wipe>
         </h1>
         <div className="lobby-actions lobby-actions--tv">
-          <a className="chip nav-back" href="/">
-            &larr; Game night
-          </a>
+          <game-menu actions={actions} />
           <TVGuideButton compact />
           <MicButton />
           <MicInputSelect />

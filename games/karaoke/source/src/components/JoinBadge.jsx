@@ -5,7 +5,7 @@ import { joinUrl, HostControls, useRoom } from "../lib/room.jsx";
 import { springSoft } from "../lib/motion.js";
 
 // Always in the TV's top-left: scan the QR or type the code to join from a phone.
-export default function JoinBadge({ compact = false }) {
+export default function JoinBadge({ compact = false, actions }) {
   const { code, state, status } = useRoom();
   const [svg, setSvg] = useState("");
   const url = joinUrl(code);
@@ -37,6 +37,7 @@ export default function JoinBadge({ compact = false }) {
           {status === "live" ? `${phones} ${phones === 1 ? "phone" : "phones"} connected` : status === "gone" ? "Party ended" : "Reconnecting…"}
         </span>
         <HostControls />
+        {compact && <game-menu actions={actions} />}
       </div>
     </motion.aside>
   );

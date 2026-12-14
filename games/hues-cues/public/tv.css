@@ -106,35 +106,6 @@
 
 .sound[aria-pressed="false"] .sound__state { color: var(--graphite-dim); }
 
-/*
- * Ending a game from the TV. Two taps, because one stray click on the remote
- * should not be able to wipe a game in progress — the button says what it is
- * about to do before it does it.
- */
-.tvbtn {
-  padding: 0.45rem 0.7rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--graphite);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: border-color 160ms var(--ease), color 160ms var(--ease),
-    background 160ms var(--ease);
-}
-
-.tvbtn:hover { border-color: var(--graphite-dim); color: var(--chalk); }
-
-.tvbtn.is-armed {
-  border-color: var(--fault);
-  color: var(--fault);
-  background: rgba(232, 112, 95, 0.08);
-}
-
 /* --------------------------------------------------------------------------
    The banner — whose turn, which cycle, who we are waiting on
    -------------------------------------------------------------------------- */
@@ -156,7 +127,7 @@
 .banner__who { color:color-mix(in srgb,var(--tone,var(--chalk)) 76%,white) }
 .banner__main { font-weight:900; line-height:1.05; overflow-wrap:anywhere; text-transform:none }
 .rail__right { gap:.6vw }
-.tvbtn,.sound { min-height:36px; font:700 13px var(--font-body); text-transform:none; letter-spacing:0; background:var(--bench-hi) }
+.sound { min-height:36px; font:700 13px var(--font-body); text-transform:none; letter-spacing:0; background:var(--bench-hi) }
 .code { color:var(--gold); font-size:clamp(18px,1.7vw,32px) }
 .turnclock { color:var(--live) }
 .scores .chip.is-active { box-shadow:0 0 0 2px var(--tone); background:var(--bench-hi) }
@@ -891,7 +862,7 @@
 .lobby__hint { border-top:1px solid var(--rule); margin:0; padding-top:2vh; color:var(--live); font-size:clamp(15px,1.5vw,31px); font-weight:700 }
 .lobby__blurb { font-size:clamp(15px,1.35vw,30px); margin:.9vh 0 0; font-weight:600; text-wrap:balance }
 .tv[data-phase=lobby] .sound { position:fixed; top:16px; right:16px; z-index:22; background:#090d19; padding:12px 16px }
-.tv[data-phase=lobby] .tv-back { top:16px; left:16px; bottom:auto; min-height:42px }
+.tv[data-phase=lobby] game-menu { top:16px; left:16px; bottom:auto; min-height:42px }
 @media(max-aspect-ratio:1/1) {
   #lobbySheet { --dial:130vw; --art-width:135vw; padding:76px 12px 24px }
   .lobby { width:min(95%,560px); grid-template-columns:1fr; gap:24px }
@@ -1008,70 +979,10 @@
    sheets, which cover the rail entirely, cannot take the exit away with them.
    -------------------------------------------------------------------------- */
 
-.tv-back {
-  position: fixed;
-  z-index: 21;
-  left: clamp(1rem, 2.2vw, 2rem);
-  /* Short enough to sit inside the bottom rail's band rather than break its
-     top hairline — the rail is only 40px with the scores empty. */
-  bottom: 0.6rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.7rem 0.35rem 0.55rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: rgba(8, 9, 11, 0.72);
-  color: var(--graphite-dim);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  transition: border-color 160ms var(--ease), color 160ms var(--ease);
-}
+game-menu { position:fixed; z-index:21; left:1rem; bottom:.6rem }
 
-.tv-back:hover,
-.tv-back:focus-visible {
-  border-color: var(--graphite-dim);
-  color: var(--chalk);
-}
-
-.tv-back__arrow {
-  font-family: var(--font-body);
-  font-size: 0.9rem;
-  line-height: 1;
-  transition: transform 160ms var(--snap);
-}
-
-.tv-back:hover .tv-back__arrow,
-.tv-back:focus-visible .tv-back__arrow { transform: translateX(-3px); }
-
-@media (prefers-reduced-motion: reduce) {
-  .tv-back__arrow { transition: none; }
-  .tv-back:hover .tv-back__arrow,
-  .tv-back:focus-visible .tv-back__arrow { transform: none; }
-}
-
-/* On a screen too narrow for the score rail to leave its left column alone,
-   the chip drops to the arrow and gets out of the way. The name is kept for
-   anything reading the page aloud. */
-@media (max-width: 760px) {
-  .tv-back__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .tv-back { padding: 0.35rem 0.5rem; }
-}
-
-.tv-back { color:var(--graphite); letter-spacing:0; text-transform:none; font:700 13px var(--font-body); bottom:calc(var(--rail-h,60px) / 2); translate:0 50%; left:1.3vw }
-.tv[data-phase=lobby] .tv-back { translate:none }
-.rail--bottom { padding-block:1.2vh; grid-template-columns:110px minmax(0,1fr) 110px }
+.tv[data-phase=lobby] game-menu { translate:none }
+.rail--bottom { padding-block:1.2vh; grid-template-columns:142px minmax(0,1fr) 142px }
 .scores .chip__score { font-size:clamp(16px,1.45vw,26px) }
 .scores .chip__name { font-size:clamp(14px,1.16vw,23px); max-width:10ch }
 .scores[data-size=s] .chip__name { display:block; max-width:6ch; font-size:clamp(12px,.96vw,20px) }
@@ -1102,7 +1013,6 @@
   .scores { gap:5px; flex-wrap:wrap }
   .rail__right .readout { display:none }
   .rail__right .sound__state::before { content:'♪ '; }
-  .tvbtn { font-size:11px; padding:5px }
   .banner__line { font-size:10px }
   .banner__main { font-size:16px }
   .banner__rest { display:none }

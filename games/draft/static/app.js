@@ -647,6 +647,11 @@ async function backToRoster() {
   $('nameInput').focus();
 }
 
+document.querySelector('game-menu').actions = {
+  lobby: () => state.page === 'roster' ? undefined : backToRoster(),
+  fresh: () => location.reload(),
+};
+
 $('newRosterBtn').addEventListener('click', backToRoster);
 $('abandonBtn').addEventListener('click', backToRoster);
 

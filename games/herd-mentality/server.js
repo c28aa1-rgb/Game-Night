@@ -382,11 +382,13 @@ nsp.on('connection', (socket) => {
   socket.on('new_room', (payload, ack) => {
     const oldRoom = currentRoom();
     if (!oldRoom) return ack?.({ error: 'That room is gone.' });
-    if (!canControl(oldRoom, ack)) return;
+    // The shared screen can manage its lobby. Round controls remain host-only.
+    if (!oldRoom.tvSockets.has(socket.id) && !canControl(oldRoom, ack)) return;
     const room = createRoom();
     oldRoom.tvSockets.delete(socket.id);
     attach(room);
     room.tvSockets.add(socket.id);
+    nsp.to(`room:${oldRoom.code}`).emit('room_closed', { code: room.code });
     dropRoom(oldRoom.code);
     ack?.({ ok: true, code: room.code });
     broadcast(room);
@@ -559,7 +561,7 @@ nsp.on('connection', (socket) => {
   socket.on('reset_to_lobby', (payload, ack) => {
     const room = currentRoom();
     if (!room) return ack?.({ error: 'That room is gone.' });
-    if (!canControl(room, ack)) return;
+    if (!room.tvSockets.has(socket.id) && !canControl(room, ack)) return;
     resetToLobby(room);
     ack?.({ ok: true });
   });

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/hub/tv-guide/launcher.css" />
   <script defer src="/hub/tv-guide/launcher.js"></script>
   <link rel="stylesheet" href="style.css?v=agency2" />
+  <script src="/hub/game-menu.js"></script>
 </head>
 <body>
   <div class="city" aria-hidden="true"></div>
@@ -143,8 +144,7 @@
             <button id="soundToggleBoard" class="btn btn-icon" type="button" aria-pressed="true" title="Sound">
               <span class="sound-on" aria-hidden="true">♪</span><span class="sr-only">Toggle sound</span>
             </button>
-            <button id="boardNewGameButton" class="btn btn-ghost" type="button">New game</button>
-            <button id="backToHomeFromBoard" class="btn btn-ghost" type="button">Exit</button>
+            <game-menu id="boardMenu"></game-menu>
           </div>
         </div>
       </header>

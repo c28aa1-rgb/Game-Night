@@ -550,7 +550,7 @@
      * and argue about it. Cutting straight to the numbers threw the picture
      * away right when it had become worth reading.
      */
-    const tallyEnd = runTally(reveal, reveal.tallyAt || TALLY_AT);
+    const tallyEnd = runTally(reveal, reveal.tallyAt ?? TALLY_AT);
 
     // 5 — then count the turn up, and hand off, if there is a turn to hand off
     // to. A game that just ended skips this; the winner is the thing to look at.
@@ -995,32 +995,8 @@
     }
   }
 
-  /*
-   * Return to lobby, from the TV. Armed on the first click and fired on the second,
-   * so a stray press cannot end a game that is halfway through. It disarms
-   * itself after a few seconds rather than staying hot.
-   */
-  let armed = null;
-  const newGame = el('newGame');
-
-  function disarm() {
-    clearTimeout(armed);
-    armed = null;
-    newGame.classList.remove('is-armed');
-    newGame.textContent = 'Return to lobby';
-  }
-
-  newGame.addEventListener('click', () => {
-    SFX.click();
-    if (armed) {
-      socket.emit('reset_game', {});
-      disarm();
-      return;
-    }
-    newGame.classList.add('is-armed');
-    newGame.textContent = 'Tap to confirm';
-    armed = setTimeout(disarm, 4000);
-  });
+  document.querySelector('game-menu').actions = GameMenu.socketActions(socket, 'reset_game',
+    () => location.replace('/hues-cues/tv'));
 
   el('playAgain').addEventListener('click', () => {
     SFX.click();

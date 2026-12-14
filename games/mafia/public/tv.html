@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/mafia/cinematics.css" />
   <link rel="stylesheet" href="/mafia/noir.css" />
   <script defer src="/mafia/skyline.js"></script>
+  <script src="/hub/game-menu.js"></script>
 </head>
 <body class="tv">
   <div class="skyline" aria-hidden="true"></div>
@@ -43,28 +44,9 @@
            room fills up should be able to say so once, here, and have it stick
            everywhere. -->
       <button class="chip" id="music-btn" type="button" aria-pressed="true">Music on</button>
-      <!-- The one game control the shared screen keeps: a way out. -->
-      <button class="chip" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+      <game-menu></game-menu>
     </div>
   </header>
-
-  <div class="menu" id="menu" hidden>
-    <p class="readout menu__label">Abandon this game</p>
-    <button class="menu__item" id="menu-lobby" type="button">
-      <span class="menu__name">Back to the lobby</span>
-      <span class="menu__note">Ends the game in progress. Everyone keeps their seat and their calling card.</span>
-    </button>
-    <button class="menu__item menu__item--danger" id="menu-close" type="button">
-      <span class="menu__name">Close the room</span>
-      <span class="menu__note">Everybody out, and a new room code. For a different group.</span>
-    </button>
-    <a class="menu__item" href="/">
-      <span class="menu__name">Leave Mafia</span>
-      <span class="menu__note">Back to Game night, where the other games are. The room stays open.</span>
-    </a>
-    <p class="menu__status" id="menu-status" role="alert"></p>
-    <button class="menu__cancel" id="menu-cancel" type="button">Cancel</button>
-  </div>
 
   <div class="meter" aria-hidden="true"><i id="meter-fill"></i></div>
 

@@ -338,8 +338,6 @@ function initPlayer() {
   wireAudioGate();
   wireVolume();
   wireGameMenu();
-  wireNewRoom();
-  wireReturnToLobby();
   wireSetsPanel();
   startProgressLoop();
   startClockLoop();
@@ -758,34 +756,6 @@ async function toggleSet(id) {
   }
 }
 
-let resetConfirmTimer = null;
-
-/** Abandoning a game in progress deserves a second tap. */
-function wireNewRoom() {
-  const button = el('new-room-btn');
-  button.addEventListener('click', () => {
-    if (button.dataset.confirming !== 'true') {
-      button.dataset.confirming = 'true';
-      button.textContent = 'Confirm';
-      toast('Press again to end this game and open a fresh room.');
-      clearTimeout(resetConfirmTimer);
-      resetConfirmTimer = setTimeout(() => {
-        button.dataset.confirming = 'false';
-        button.textContent = 'New room';
-      }, 4200);
-      return;
-    }
-
-    clearTimeout(resetConfirmTimer);
-    button.dataset.confirming = 'false';
-    button.textContent = 'New room';
-    socket.emit('new_room', {}, (res) => {
-      if (res?.error) toast(res.error);
-      // On success the server sends room_closed, which navigates us.
-    });
-  });
-}
-
 function startProgressLoop() {
   clearInterval(progressTimer);
   let latestSample = 0;
@@ -835,29 +805,6 @@ function wireGameMenu() {
   trigger.addEventListener('click', () => {
     panel.hidden = !panel.hidden;
     trigger.setAttribute('aria-expanded', String(!panel.hidden));
-  });
-}
-
-function wireReturnToLobby() {
-  const button = el('return-lobby-btn');
-  let timer = null;
-  button.addEventListener('click', () => {
-    if (button.dataset.confirming !== 'true') {
-      button.dataset.confirming = 'true';
-      button.textContent = 'Tap again: return to lobby';
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        button.dataset.confirming = 'false';
-        button.textContent = 'Return to lobby';
-      }, 4200);
-      return;
-    }
-    clearTimeout(timer);
-    button.dataset.confirming = 'false';
-    button.textContent = 'Return to lobby';
-    socket.emit('return_to_lobby', {}, (res) => {
-      if (res?.error) toast(res.error);
-    });
   });
 }
 
@@ -969,6 +916,9 @@ function updateAnswerClock() {
 function joinRoom() {
   const requested = new URLSearchParams(location.search).get('room') || localStorage.getItem(ROOM_KEY) || '';
   socket.emit('register_tv', { code: requested }, ({ code }) => {
+    for (const menu of document.querySelectorAll('game-menu')) {
+      menu.actions = GameMenu.socketActions(socket, 'return_to_lobby', 'new_room');
+    }
     localStorage.setItem(ROOM_KEY, code);
     loadJoinInfo(code);
   });

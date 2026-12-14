@@ -426,6 +426,7 @@ nsp.on('connection', (socket) => {
     oldRoom.tvSockets.delete(socket.id);
     attach(room);
     room.tvSockets.add(socket.id);
+    nsp.to(`room:${oldRoom.code}`).emit('room_closed', { code: room.code });
     dropRoom(oldRoom.code);
     ack?.({ ok: true, code: room.code });
     broadcast(room);

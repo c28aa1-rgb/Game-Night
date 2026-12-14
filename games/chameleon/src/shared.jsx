@@ -33,6 +33,7 @@ export function useRoomSocket(onPacket) {
     socket.on('disconnect', () => setConnected(false));
     socket.on('state', (state) => callbackRef.current?.({ state }));
     socket.on('private_state', (privateState) => callbackRef.current?.({ privateState }));
+    socket.on('room_closed', ({ code }) => callbackRef.current?.({ newRoom: code }));
     socket.on('seat_taken', (payload) => callbackRef.current?.({ seatTaken: payload }));
     return () => { dispose?.(); socket.disconnect(); };
   }, []);
@@ -41,7 +42,9 @@ export function useRoomSocket(onPacket) {
     return new Promise((resolve) => {
       const socket = socketRef.current;
       if (!socket?.connected) return resolve({ error: 'The game is reconnecting.' });
-      socket.emit(event, payload, (result = {}) => resolve(result));
+      socket.timeout(6000).emit(event, payload, (error, result) => {
+        resolve(error ? { error: 'The room did not answer. Try again.' } : result || {});
+      });
     });
   }
 

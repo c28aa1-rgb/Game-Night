@@ -12,7 +12,7 @@
 .tv:has(#audio:not([hidden])) #overlay,
 .tv[data-phase="revealing"] .stage { visibility: hidden; }
 .tv #audio { background: var(--scrim); z-index: 35; }
-.tv .tv-back { background: var(--bg); opacity: .88; }
+
 .access {
   display: grid;
   align-items: center;
@@ -100,8 +100,7 @@
 .tcard .card__title { font-size: calc(clamp(.92rem, 1.1vw, 1.3rem) * var(--tscale)); }
 .tcard .card__artist { font-size: calc(clamp(.8rem, .95vw, 1.1rem) * var(--tscale)); }
 .playerbar { height: auto; min-height: 10vh; padding: 1.4vh 0; border: 0; }
-.stage ~ .tv-back { bottom: .6rem; }
-.tv:not(:has(.gate:not([hidden]))) .tv-back { display: none; }
+.stage:not([hidden]) ~ game-menu { display: none; }
 .pplayer { padding: .65em 1em; border-radius: .85rem; background: #221511dd; }
 .pplayer--active { background: #4b2413; }
 .pplayer--matchpoint::after { display: none; }
@@ -197,7 +196,7 @@
 .demo-controls { position: fixed; right: 1rem; bottom: 1rem; z-index: 45; display: flex; gap: .4rem; }
 .demo-controls .btn { min-height: 38px; padding: 0 .85rem; font-size: .9rem; text-decoration: none; }
 .tv.demo .stage { padding-bottom: 4.2rem; }
-.tv.demo :is(.setstag,.volume,.tv-menu,.tv-back) { display: none; }
+.tv.demo :is(.setstag,.volume,.tv-menu,game-menu) { display: none; }
 @media (max-width: 900px) {
   .nowplaying { flex-direction: row; text-align: left; gap: 3vw; }
   .nowplaying__text { max-width: none; }

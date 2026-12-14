@@ -382,8 +382,8 @@ export const GAME_TUTORIALS = {
       },
       {
         title: 'Vote for the player who did not fit',
-        body: 'After all clues, choose a player on your phone and confirm your vote. You cannot vote for yourself. The TV shows only how many ballots are in.',
-        facts: ['Votes are private until the result.', 'A strict majority is needed to accuse someone immediately.'],
+        body: 'After all clues, choose a player on your phone and confirm your vote. You cannot vote for yourself. A check mark shows who has voted.',
+        facts: ['Only vote totals are revealed.', 'A strict majority is needed to accuse someone immediately.'],
         scene: { layout: 'pair', action: 'chameleon-vote', phases: [
           { label: 'Choose a suspicious player' },
           { label: 'Submit the private ballot' },

@@ -146,8 +146,7 @@ const el = {
   qrOverlayImage: $("qrOverlayImage"),
   qrOverlayCode: $("qrOverlayCode"),
   closeQrButton: $("closeQrButton"),
-  boardNewGameButton: $("boardNewGameButton"),
-  backToHomeFromBoard: $("backToHomeFromBoard"),
+  boardMenu: $("boardMenu"),
   soundToggleBoard: $("soundToggleBoard"),
   boardRedOccupancyCard: $("boardRedOccupancyCard"),
   boardBlueOccupancyCard: $("boardBlueOccupancyCard"),
@@ -300,7 +299,7 @@ function trackStreak(owner) {
 let prevBothSeated = null;
 /* ── Boot ─────────────────────────────────────────────────── */
 
-const boardControls = window.RoomControls?.create(managePlayer, el.boardNewGameButton.parentElement);
+const boardControls = window.RoomControls?.create(managePlayer, el.boardMenu.parentElement);
 const spyControls = window.RoomControls?.create(managePlayer, el.spymasterStatus.parentElement.querySelector('.bar-left'));
 
 function updateControls(room) {
@@ -420,11 +419,9 @@ function bindEvents() {
     showScreen("join");
   });
 
-  el.boardNewGameButton.addEventListener("click", requestNewGame);
   $("redealDialog").addEventListener("close", () => {
     if ($("redealDialog").returnValue === "redeal") newGame();
   });
-  el.backToHomeFromBoard.addEventListener("click", exitRoom);
   el.showQrButton.addEventListener("click", openQrOverlay);
   $("lobbyQrButton").addEventListener("click", openQrOverlay);
   el.cardActionMenu.addEventListener("cancel", closeCardMenu);
@@ -1275,7 +1272,17 @@ function renderBoardScreen() {
   }
   syncReadyChime(room);
 
-  el.boardNewGameButton.disabled = !isHost(room);
+  el.boardMenu.actions = {
+    lobby: isHost(room) ? async () => {
+      if (!view.room?.gameStarted && !view.room?.gameResult) return;
+      if (!await newGame()) throw new Error(el.boardStatus.textContent || "Could not reset this board.");
+    } : null,
+    fresh: async () => {
+      const previous = view.roomCode;
+      await createRoom();
+      if (view.roomCode === previous) throw new Error(el.homeMessage.textContent || "Could not open a room.");
+    },
+  };
 
   renderOccupancy(room);
   syncKickControls(room);

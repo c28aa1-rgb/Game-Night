@@ -9,8 +9,6 @@ function TVApp() {
   const [state, setState] = useState(null);
   const [join, setJoin] = useState(null);
   const [notice, setNotice] = useState('Opening the pasture...');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [armed, setArmed] = useState(null);
   const [sound, setSound] = useState(() => localStorage.getItem('herd-mentality.sound.tv') !== 'off');
   const registered = useRef(false);
   const { connected, emit } = useRoomSocket({ state: setState });
@@ -32,23 +30,19 @@ function TVApp() {
 
   useEffect(() => {
     if (!state?.code) return;
+    setJoin(null);
     fetch(`/herd-mentality/api/join-info?code=${encodeURIComponent(state.code)}`)
       .then((response) => response.json()).then(setJoin).catch(() => setJoin(null));
   }, [state?.code]);
 
-  async function menuAction(action) {
-    if (armed !== action) {
-      setArmed(action);
-      window.setTimeout(() => setArmed((current) => current === action ? null : current), 2600);
-      return;
-    }
-    setArmed(null);
-    setMenuOpen(false);
-    if (action === 'home') return window.location.assign('/');
-    const result = await emit(action === 'new' ? 'new_room' : 'reset_to_lobby');
-    if (result.error) return setNotice(result.error);
-    if (action === 'new') window.history.replaceState({}, '', `/herd-mentality/tv?room=${result.code}`);
-  }
+  const actions = {
+    lobby: () => state.phase === 'lobby' ? undefined : emit('reset_to_lobby'),
+    fresh: async () => {
+      const result = await emit('new_room');
+      if (result.error) return result;
+      window.history.replaceState({}, '', `/herd-mentality/tv?room=${result.code}`);
+    },
+  };
 
   if (!state) return <main className="tv tv--loading"><div className="papergrain" /><Brand /><div className="loadingdots"><i /><i /><i /></div><p>{notice}</p></main>;
 
@@ -64,14 +58,7 @@ function TVApp() {
         setSound(next);
         localStorage.setItem('herd-mentality.sound.tv', next ? 'on' : 'off');
       }} aria-pressed={sound}>{sound ? 'Sound on' : 'Sound off'}</button>
-      <div className="tvmenu">
-        <button type="button" onClick={() => { setMenuOpen(!menuOpen); setArmed(null); }} aria-expanded={menuOpen}>Game menu</button>
-        <AnimatePresence>{menuOpen && <motion.div key="tv-menu" className="tvmenu__panel" initial={{ opacity: 0, y: -8, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -5, scale: .985 }} transition={{ duration: .28 }}>
-          <button onClick={() => menuAction('new')}>{armed === 'new' ? 'Tap again: new room' : 'New room'}</button>
-          <button onClick={() => menuAction('lobby')}>{armed === 'lobby' ? 'Tap again: reset game' : 'Return to lobby'}</button>
-          <button onClick={() => menuAction('home')}>{armed === 'home' ? 'Tap again: game night' : 'Return to game night'}</button>
-        </motion.div>}</AnimatePresence>
-      </div>
+      <game-menu actions={actions} />
     </header>
     {state.phase !== 'lobby' && <ScoreRail state={state} compact />}
     <AnimatePresence mode="wait">
