@@ -22,10 +22,21 @@ a { text-decoration:none; color:inherit }
 }
 h2 { font-family:Bowlby,Impact,sans-serif; font-weight:400 }
 .cover {
-  --print:url(art/game-night-cover.webp);
-  background:#0c1420 var(--print) center 57% / cover no-repeat;
+  position:relative; isolation:isolate; background:#0c1420;
   border-bottom:3px solid #090e18;
   text-align:center;
+}
+/* Anchor each side of the print independently so wide screens keep all
+   nine illustrations in view and leave the lettering on clear paper. */
+.cover::before,.cover::after {
+  content:""; position:absolute; z-index:-1; top:0; bottom:0; width:min(50%,810px);
+  background:url(art/game-night-cover.webp) left center / 156% 100% no-repeat;
+  mask-image:linear-gradient(to right,#000 65%,transparent 98%);
+}
+.cover::before { left:0 }
+.cover::after {
+  right:0; background-position:right center;
+  mask-image:linear-gradient(to left,#000 65%,transparent 98%);
 }
 .cover .wrap {
   min-height:clamp(260px,25.4vw,420px); padding:30px 0;
@@ -100,8 +111,7 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .shelf { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .wrap { width:92% }
   .action { padding:.65em 1em }
-  .cover { background-size:100% 100% }
-  .cover .wrap { min-height:29vw }
+  .cover .wrap { min-height:27vw; padding:clamp(12px,calc(5vw - 20px),24px) 0 }
   .cover .action { font-size:15px; min-width:0; padding:10px 16px }
 }
 @media (max-width:720px) {
@@ -110,20 +120,17 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .filter { margin-left:0 }
   .shelf { gap:15px }
   .facts { font-size:3.85cqw }
+  .cover p { font-size:14px; margin-bottom:1em }
   .cover .action { font-size:14px; padding:9px 10px }
 }
 @media (max-width:615px) {
   .wrap { width:90% }
-  .cover {
-    background-image:linear-gradient(to bottom,transparent 30vw,#0c1420 41vw),var(--print);
-    background-position:top center;
-    background-size:100% 100%,105% 42vw;
-  }
+  .cover::before,.cover::after { height:36vw; background-size:192% 100% }
   .cover .wrap { padding:4.5vw 0 24px; min-height:0 }
-  .cover h1 { width:45vw }
+  .cover h1 { width:36vw; margin-right:3vw }
   .cover img { aspect-ratio:550/400 }
   .cover p { display:none }
-  .cover .actions { margin-top:6vw; width:min(100%,362px); gap:10px; flex-wrap:nowrap }
+  .cover .actions { margin-top:10vw; width:min(100%,362px); gap:10px; flex-wrap:nowrap }
   .cover .action { flex:auto; padding:10px 5px; font-size:clamp(13px,3.8vw,16px) }
   .toolbar { display:grid; grid-template-columns:1fr 1fr; row-gap:16px; margin-top:25px }
   .toolbar h2 { white-space:nowrap; font-size:min(6.8vw,26px) }
