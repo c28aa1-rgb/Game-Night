@@ -19,6 +19,7 @@ export function useRoomSocket(handlers = {}) {
 
   useEffect(() => {
     const socket = window.io(NAMESPACE, { transports: ['websocket', 'polling'] });
+    const dispose = window.RoomControls?.bind(socket, seatKey);
     socketRef.current = socket;
     socket.on('connect', () => {
       setConnected(true);
@@ -29,7 +30,7 @@ export function useRoomSocket(handlers = {}) {
     socket.on('private_state', (state) => handlersRef.current.privateState?.(state));
     socket.on('seat_taken', (payload) => handlersRef.current.seatTaken?.(payload));
     socket.on('room_closed', () => handlersRef.current.roomClosed?.());
-    return () => socket.disconnect();
+    return () => { dispose?.(); socket.disconnect(); };
   }, []);
 
   function emit(event, payload = {}) {

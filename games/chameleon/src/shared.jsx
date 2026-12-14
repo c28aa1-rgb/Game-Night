@@ -27,13 +27,14 @@ export function useRoomSocket(onPacket) {
 
   useEffect(() => {
     const socket = window.io('/chameleon');
+    const dispose = window.RoomControls?.bind(socket, STORE_KEY);
     socketRef.current = socket;
     socket.on('connect', () => setConnected(true));
     socket.on('disconnect', () => setConnected(false));
     socket.on('state', (state) => callbackRef.current?.({ state }));
     socket.on('private_state', (privateState) => callbackRef.current?.({ privateState }));
     socket.on('seat_taken', (payload) => callbackRef.current?.({ seatTaken: payload }));
-    return () => socket.disconnect();
+    return () => { dispose?.(); socket.disconnect(); };
   }, []);
 
   function emit(event, payload = {}) {

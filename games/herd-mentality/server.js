@@ -179,12 +179,12 @@ function clearAutomaticReview(room) {
 }
 
 async function requestAutomaticGrouping(room, { getMergeSetsImpl = getMergeSets } = {}) {
-  const roundNo = room.roundNo;
+  const submissions = room.submissions;
   const result = await getMergeSetsImpl({
     question: room.currentQuestion?.text || '',
     answers: Array.from(room.submissions, ([id, text]) => ({ id, text })),
   });
-  if (rooms.get(room.code) !== room || room.phase !== Engine.PHASES.REVIEW || room.roundNo !== roundNo) return;
+  if (rooms.get(room.code) !== room || room.phase !== Engine.PHASES.REVIEW || room.submissions !== submissions) return;
   const mergeSets = validateMergeSets(result.mergeSets, room.groups);
   for (const mergeSet of mergeSets) Engine.mergeGroups(room, mergeSet.groupIds);
   room.reviewPending = false;
@@ -205,7 +205,32 @@ function privateState(room, player) {
   };
 }
 
+const roomControls = require('../../lib/room-controls');
+
+function removePlayer(room, player) {
+  room.players.splice(room.players.indexOf(player), 1);
+  if (room.phase !== Engine.PHASES.LOBBY && room.players.length < Engine.MIN_PLAYERS) return resetToLobby(room);
+  delete room.scores[player.id];
+  room.submissions.delete(player.id);
+  if (room.pinkCowHolderId === player.id) room.pinkCowHolderId = null;
+  room.winnerIds = room.winnerIds.filter(id => id !== player.id);
+  for (const group of room.groups) group.answers = group.answers.filter(a => a.playerId !== player.id);
+  room.groups = room.groups.filter(group => group.answers.length);
+  if (room.phase === Engine.PHASES.REVIEW && room.submissions.size < 2) return beginRound(room);
+  if (room.phase === Engine.PHASES.REVEAL) {
+    const before = room.roundResult.scoreBefore;
+    delete before.scores[player.id];
+    if (before.pinkCowHolderId === player.id) before.pinkCowHolderId = null;
+    if (room.groups.length) Engine.rescoreRevealedRound(room);
+    else return beginRound(room);
+  }
+  if (room.phase === Engine.PHASES.GAME_OVER && !room.winnerIds.length) return resetToLobby(room);
+  if (room.phase === Engine.PHASES.ANSWERING && room.players.every(p => room.submissions.has(p.id))) return beginReview(room);
+  broadcast(room);
+}
+
 function broadcast(room) {
+  roomControls.publish(nsp, room, room.phase !== Engine.PHASES.LOBBY && room.players.length <= Engine.MIN_PLAYERS ? 'Too few players will remain. The match will end.' : '');
   room.touchedAt = Date.now();
   nsp.to(`room:${room.code}`).emit('state', publicState(room));
   for (const player of room.players) {
@@ -325,6 +350,8 @@ nsp.on('connection', (socket) => {
   let roomCode = null;
   const currentRoom = () => (roomCode ? rooms.get(roomCode) || null : null);
 
+  const ownsSeat = roomControls.bind(socket, currentRoom, broadcast, removePlayer);
+
   function attach(room) {
     if (roomCode && roomCode !== room.code) socket.leave(`room:${roomCode}`);
     roomCode = room.code;
@@ -375,6 +402,7 @@ nsp.on('connection', (socket) => {
     const returning = room.players.find((player) => player.name.toLocaleLowerCase('en-US') === name.toLocaleLowerCase('en-US'));
     if (returning) {
       if (returning.connected) return ack?.({ error: `${returning.name} is already in the room.` });
+      if (!ownsSeat(returning)) return ack?.({ error: 'Rejoin from the original phone.' });
       returning.connected = true;
       returning.socketId = socket.id;
       attach(room);
@@ -392,9 +420,10 @@ nsp.on('connection', (socket) => {
       name,
       connected: true,
     };
+    ownsSeat(player);
     room.players.push(player);
     room.scores[player.id] = 0;
-    if (!room.hostId) room.hostId = player.id;
+    reassignHost(room);
     attach(room);
     ack?.({ ok: true, code: room.code, playerId: player.id });
     broadcast(room);
@@ -408,6 +437,7 @@ nsp.on('connection', (socket) => {
     const player = room ? findPlayer(room, payload.playerId) : null;
     if (!room || !player) return ack?.({ error: 'That seat no longer exists.' });
     const displaced = player.socketId;
+    if (!ownsSeat(player)) return ack?.({ error: 'Rejoin from the original phone.' });
     player.connected = true;
     player.socketId = socket.id;
     attach(room);

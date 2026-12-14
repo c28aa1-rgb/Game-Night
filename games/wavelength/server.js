@@ -65,6 +65,8 @@ function newRoom() {
   const room = {
     code,
     phase: 'lobby',
+    hostId: null,
+    get players() { return this.teams.flatMap(team => PHONE_ROLES.map(role => team[role])).filter(Boolean); },
     teams: [
       { clue: null, guess: null },
       { clue: null, guess: null },
@@ -138,7 +140,7 @@ function privateState(room, session) {
     role,
     roleLabel: role === 'clue' ? 'CLUE GIVER' : 'GUESSING PHONE',
     isActive,
-    canHost: true,
+    canHost: session.id === room.hostId,
     canShowTarget: room.phase === 'clue' && isActive && role === 'clue',
     targetIndex: room.phase === 'clue' && isActive && role === 'clue' ? room.targetIndex : null,
     canMove: room.phase === 'guess' && isActive && role === 'guess',
@@ -147,7 +149,18 @@ function privateState(room, session) {
   };
 }
 
+const roomControls = require('../../lib/room-controls');
+
+function removePlayer(room, player) {
+  room.teams[player.team][player.role] = null;
+  broadcast(room);
+}
+
 function broadcast(room) {
+  if (!room.players.some(p => p.id === room.hostId && p.socketId)) {
+    room.hostId = room.players.find(p => p.socketId)?.id || null;
+  }
+  roomControls.publish(nsp, room, 'The seat will open for a replacement phone.');
   room.lastTouched = Date.now();
   nsp.to(`room:${room.code}`).emit('state', publicState(room));
   room.teams.forEach((team) => {
@@ -271,6 +284,8 @@ app.get(`${BASE}/api/join-info`, async (req, res) => {
 nsp.on('connection', (socket) => {
   let roomCode = null;
   function room() { return roomCode ? rooms.get(roomCode) || null : null; }
+  roomControls.bind(socket, room, broadcast, removePlayer);
+
   function attach(target) {
     if (roomCode && roomCode !== target.code) socket.leave(`room:${roomCode}`);
     roomCode = target.code;
@@ -308,9 +323,22 @@ nsp.on('connection', (socket) => {
     if (!PHONE_ROLES.includes(role)) return ack?.({ error: 'Choose a clue-giver or guessing phone.' });
     const existing = target.teams[team][role];
     const token = String(payload.token || '');
+    if (token && token !== existing?.token) return ack?.({ error: 'This seat was released. Choose an available seat.', released: true });
     if (existing && existing.token !== token && existing.socketId) return ack?.({ error: `That ${role} phone is already connected.` });
     if (existing && existing.token !== token && !existing.socketId) return ack?.({ error: `That ${role} phone is reserved. Rejoin from its original device.` });
-    const session = existing || { token: randomId(), team, role };
+    if (activeSession(target, socket.id) && activeSession(target, socket.id) !== existing) return ack?.({ error: 'Already seated.' });
+    const session = existing || {
+      id: randomId(), token: randomId(), team, role,
+      name: `Team ${team + 1} · ${role === 'clue' ? 'Clue giver' : 'Guesser'}`,
+    };
+    if (session.socketId && session.socketId !== socket.id) {
+      const displaced = nsp.sockets.get(session.socketId);
+      if (displaced) {
+        displaced.data.roster = null;
+        displaced.emit('host_roster', null);
+        displaced.leave('room:' + target.code);
+      }
+    }
     session.socketId = socket.id;
     target.teams[team][role] = session;
     attach(target);
@@ -320,7 +348,8 @@ nsp.on('connection', (socket) => {
 
   socket.on('set_rounds', (payload = {}, ack) => {
     const target = room(); const session = target && phone(target, ack);
-    if (!session || target.phase !== 'lobby') return;
+    if (!session) return;
+    if (target.phase !== 'lobby' || session.id !== target.hostId) return ack?.({ error: 'Only the host can set up the game.' });
     const rounds = Number(payload.rounds);
     if (!Number.isInteger(rounds) || rounds < MIN_ROUNDS || rounds > MAX_ROUNDS) return ack?.({ error: 'Choose 3 to 10 rounds.' });
     target.roundCount = rounds;
@@ -329,7 +358,8 @@ nsp.on('connection', (socket) => {
 
   socket.on('start_game', (payload = {}, ack) => {
     const target = room(); const session = target && phone(target, ack);
-    if (!session || target.phase !== 'lobby') return;
+    if (!session) return;
+    if (target.phase !== 'lobby' || session.id !== target.hostId) return ack?.({ error: 'Only the host can set up the game.' });
     const ready = target.teams.every((team) => PHONE_ROLES.every((role) => !!team[role]?.socketId));
     if (!ready) return ack?.({ error: 'All four team phones need to join.' });
     startGame(target); broadcast(target); ack?.({ ok: true });
@@ -381,7 +411,7 @@ nsp.on('connection', (socket) => {
   function returnToLobby(payload = {}, ack) {
     const target = room();
     if (!target) return ack?.({ error: 'That Wavelength room has ended.' });
-    if (!target.tvSockets.has(socket.id) && !phone(target, ack)) return;
+    if (!target.tvSockets.has(socket.id) && activeSession(target, socket.id)?.id !== target.hostId) return ack?.({ error: 'Only the host can reset.' });
     resetRoom(target); broadcast(target); ack?.({ ok: true });
   }
 

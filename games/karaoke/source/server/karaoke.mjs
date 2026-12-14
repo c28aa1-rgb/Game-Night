@@ -74,7 +74,12 @@ export function createKaraoke({ staticDir = null, basePath = "/karaoke", apiPath
     videoChoices: room.videoChoices,
     rejectedVideoIds: [...rejectedVideoIds],
     history: room.history.slice(0, 12),
-    phones: room.listeners.size - room.hostListeners,
+    phones: [...room.devices.values()].filter(p => p.streams.size).length,
+    hostId: room.hostId,
+    players: [
+      { id: "tv", name: "TV", connected: room.hostListeners > 0, permanent: true },
+      ...[...room.devices.values()].map(p => ({ id: p.id, name: p.name, connected: p.streams.size > 0 })),
+    ],
     rev: room.rev,
   });
 
@@ -95,10 +100,15 @@ export function createKaraoke({ staticDir = null, basePath = "/karaoke", apiPath
 
   // ── Actions ──────────────────────────────────────────────────
   function act(room, body) {
-    const isHost = body.hostToken === room.hostToken;
-    const deviceId = str(body.deviceId, 64);
+    const tv = body.hostToken === room.hostToken;
+    const deviceId = tv ? "tv" : str(body.deviceId, 64);
+    const device = room.devices.get(deviceId);
+    if (!tv && (!device?.streams.size || device.key !== body.deviceKey)) {
+      throw Object.assign(new Error("Reconnect to the party first."), { status: 403 });
+    }
+    const isHost = room.hostId === deviceId;
     const host = () => {
-      if (!isHost) throw Object.assign(new Error("Only the TV can do that."), { status: 403 });
+      if (!isHost) throw Object.assign(new Error("Only the host can do that."), { status: 403 });
     };
     const pull = () => {
       room.current = room.queue.shift() || null;
@@ -108,10 +118,36 @@ export function createKaraoke({ staticDir = null, basePath = "/karaoke", apiPath
     };
     const currentSinger = () => room.current?.deviceId && room.current.deviceId === deviceId;
     const currentOrHost = () => {
-      if (!isHost && !currentSinger()) throw Object.assign(new Error("Only the singer who's up can do that."), { status: 403 });
+      if (!tv && !isHost && !currentSinger()) throw Object.assign(new Error("Only the singer who's up can do that."), { status: 403 });
     };
 
     switch (body.action) {
+      case "transfer_host":
+      case "kick_player": {
+        host();
+        const id = body.playerId;
+        const other = room.devices.get(id);
+        if (id === deviceId || (!other && id !== "tv")) {
+          throw Object.assign(new Error("Choose another guest."), { status: 409 });
+        }
+        if (body.action === "transfer_host") {
+          if (!(id === "tv" ? room.hostListeners : other.streams.size)) {
+            throw Object.assign(new Error("That guest is offline."), { status: 409 });
+          }
+          room.hostId = id;
+        } else {
+          if (!other) throw Object.assign(new Error("The TV is needed for playback."), { status: 409 });
+          room.devices.delete(id);
+          room.revoked.add(other.key);
+          for (const stream of other.streams) {
+            room.listeners.delete(stream);
+            stream.end("event: kicked\ndata: {}\n\n");
+          }
+          room.queue = room.queue.filter(entry => entry.deviceId !== id);
+          if (room.current?.deviceId === id) pull();
+        }
+        break;
+      }
       case "add": {
         const song = cleanSong(body.song);
         const singer = str(body.singer, 30);
@@ -152,7 +188,7 @@ export function createKaraoke({ staticDir = null, basePath = "/karaoke", apiPath
       case "go": {
         // The TV, or whoever is up, can start the song.
         if (room.phase !== "upnext" || !room.current) break;
-        if (!isHost && room.current.deviceId !== deviceId) throw Object.assign(new Error("It's not your turn yet."), { status: 403 });
+        if (!tv && !isHost && room.current.deviceId !== deviceId) throw Object.assign(new Error("It's not your turn yet."), { status: 403 });
         room.phase = "playing";
         room.startedAt = Date.now();
         break;
@@ -176,13 +212,13 @@ export function createKaraoke({ staticDir = null, basePath = "/karaoke", apiPath
       case "next": // after the score, or to skip whoever is up
         // `from` makes it idempotent: a double tap (or tap + auto-advance) can't skip an extra singer.
         if (body.from && body.from !== room.phase) break;
-        if (!isHost && !(room.phase === "playing" && currentSinger())) {
+        if (!tv && !isHost && !(room.phase === "playing" && currentSinger())) {
           throw Object.assign(new Error("Only the singer who's up can skip this song."), { status: 403 });
         }
         pull();
         break;
       case "videoChoices": {
-        host();
+        if (!tv) throw Object.assign(new Error("TV playback only."), { status: 403 });
         if (!room.current || body.entryId !== room.current.id) break;
         const seen = new Set();
         room.videoChoices = (Array.isArray(body.items) ? body.items : []).slice(0, 20).flatMap((item) => {
@@ -432,6 +468,9 @@ export function createKaraoke({ staticDir = null, basePath = "/karaoke", apiPath
           history: [],
           listeners: new Set(),
           hostListeners: 0,
+          hostId: "tv",
+          devices: new Map(),
+          revoked: new Set(),
           rev: 0,
           updatedAt: Date.now(),
         };
@@ -447,7 +486,24 @@ export function createKaraoke({ staticDir = null, basePath = "/karaoke", apiPath
       if (!m[2] && req.method === "GET") return json(res, 200, { state: publicState(room) });
 
       if (m[2] === "/events" && req.method === "GET") {
-        const isHost = new URL(req.url, "http://x").searchParams.get("host") === room.hostToken;
+        const params = new URL(req.url, "http://x").searchParams;
+        const isHost = params.get("host") === room.hostToken;
+        const id = str(params.get("id"), 64);
+        const key = str(params.get("key"), 80);
+        let device = room.devices.get(id);
+        if (!isHost) {
+          if (!id || id === "tv" || key.length < 16 || (device && key !== device.key) || room.revoked.has(key)) {
+            res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+            return res.end("event: kicked\ndata: {}\n\n");
+          }
+          if (!device) {
+            if (room.devices.size >= 150) return json(res, 409, { error: "Party full." });
+            device = { id, key, streams: new Set() };
+            room.devices.set(id, device);
+          }
+          device.name = str(params.get("name"), 30) || "Guest " + room.devices.size;
+          device.streams.add(res);
+        }
         res.writeHead(200, {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
@@ -463,6 +519,13 @@ export function createKaraoke({ staticDir = null, basePath = "/karaoke", apiPath
           clearInterval(ping);
           room.listeners.delete(res);
           if (isHost) room.hostListeners--;
+          else {
+            device.streams.delete(res);
+            if (!device.streams.size && room.devices.get(id) === device) {
+              if (room.hostId === id) room.hostId = "tv";
+              if (room.current?.deviceId !== id && !room.queue.some(entry => entry.deviceId === id)) room.devices.delete(id);
+            }
+          }
           if (rooms.has(room.code)) broadcast(room);
         });
         return;

@@ -217,7 +217,24 @@ function privateState(room, player) {
   };
 }
 
+const roomControls = require('../../lib/room-controls');
+
+function removePlayer(room, player) {
+  room.players.splice(room.players.indexOf(player), 1);
+  if (room.phase !== Engine.PHASES.LOBBY && room.players.length < Engine.MIN_PLAYERS) return resetRoom(room);
+  if (![Engine.PHASES.LOBBY, Engine.PHASES.REVEAL, Engine.PHASES.GAME_OVER].includes(room.phase)) {
+    // No hint about whether the departing player had the secret role.
+    room.roundNo -= 1;
+    Engine.startRound(room, decks);
+    room.paused = false;
+    setMoment(room, 'deal');
+    armForPhase(room);
+  }
+  broadcast(room);
+}
+
 function broadcast(room) {
+  roomControls.publish(nsp, room, room.phase === Engine.PHASES.LOBBY ? '' : room.players.length <= Engine.MIN_PLAYERS ? 'Too few players will remain. The match will end.' : 'An unfinished round will be dealt again.');
   room.touchedAt = Date.now();
   nsp.to(`room:${room.code}`).emit('state', publicState(room));
   for (const player of room.players) {
@@ -341,6 +358,8 @@ nsp.on('connection', (socket) => {
   let roomCode = null;
   const currentRoom = () => (roomCode ? rooms.get(roomCode) || null : null);
 
+  const ownsSeat = roomControls.bind(socket, currentRoom, broadcast, removePlayer);
+
   function attach(room) {
     if (roomCode && roomCode !== room.code) socket.leave(`room:${roomCode}`);
     roomCode = room.code;
@@ -404,6 +423,7 @@ nsp.on('connection', (socket) => {
     const returning = room.players.find((player) => player.name.toLowerCase() === name.toLowerCase());
     if (returning) {
       if (returning.connected) return ack?.({ error: `${returning.name} is already in the room.` });
+      if (!ownsSeat(returning)) return ack?.({ error: 'Rejoin from the original phone.' });
       returning.connected = true;
       returning.socketId = socket.id;
       attach(room);
@@ -424,8 +444,9 @@ nsp.on('connection', (socket) => {
       colour: colour.id,
       connected: true,
     };
+    ownsSeat(player);
     room.players.push(player);
-    if (!room.hostId) room.hostId = player.id;
+    reassignHost(room);
     attach(room);
     ack?.({ ok: true, code: room.code, playerId: player.id, colour: player.colour });
     broadcast(room);
@@ -436,6 +457,7 @@ nsp.on('connection', (socket) => {
     const player = room ? findPlayer(room, payload.playerId) : null;
     if (!room || !player) return ack?.({ error: 'That seat no longer exists.' });
     const displaced = player.socketId;
+    if (!ownsSeat(player)) return ack?.({ error: 'Rejoin from the original phone.' });
     player.connected = true;
     player.socketId = socket.id;
     attach(room);

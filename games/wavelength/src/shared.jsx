@@ -142,12 +142,13 @@ export function useRoomSocket(onState) {
 
   useEffect(() => {
     const socket = window.io('/wavelength');
+    const dispose = window.RoomControls?.bind(socket, code => `arcade.wavelength.${code}`);
     socketRef.current = socket;
     socket.on('connect', () => setConnected(true));
     socket.on('disconnect', () => setConnected(false));
     socket.on('state', (state) => callbackRef.current?.({ state }));
     socket.on('private_state', (privateState) => callbackRef.current?.({ privateState }));
-    return () => socket.disconnect();
+    return () => { dispose?.(); socket.disconnect(); };
   }, []);
 
   function emit(name, payload = {}) {

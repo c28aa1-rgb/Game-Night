@@ -15,6 +15,7 @@ function App() {
   useEffect(() => {
     if (!connected || !joined) return;
     emit('join_team', { code: joined.code, team: joined.team, role: joined.role, token: joined.token }).then((result) => {
+      if (result.released) { localStorage.removeItem(`arcade.wavelength.${joined.code}`); setJoined(null); }
       if (result.error) setError(result.error);
       else if (result.token && result.token !== joined.token) {
         const next = { ...joined, token: result.token };
@@ -27,6 +28,7 @@ function App() {
     const remembered = (() => { try { return JSON.parse(localStorage.getItem(`arcade.wavelength.${code}`) || 'null'); } catch { return null; } })();
     const sameSeat = remembered?.team === team && remembered?.role === role;
     const result = await emit('join_team', { code, team, role, token: sameSeat ? remembered.token : '' });
+    if (result.released) localStorage.removeItem(`arcade.wavelength.${code}`);
     if (result.error) return setError(result.error);
     const next = { code, team, role, token: result.token };
     localStorage.setItem(`arcade.wavelength.${code}`, JSON.stringify(next));
@@ -75,11 +77,11 @@ function Controller({ state, privateState, emit, error, setError }) {
   const active = privateState.isActive;
   async function act(event, payload) { const result = await emit(event, payload); if (result.error) setError(result.error); else setError(''); }
   let panel;
-  if (state.phase === 'lobby') panel = <Setup state={state} act={act} />;
+  if (state.phase === 'lobby') panel = <Setup state={state} act={act} host={privateState.canHost} />;
   else if (state.phase === 'clue' && privateState.canShowTarget) panel = <Clue state={state} privateState={privateState} act={act} />;
   else if (state.phase === 'guess' && privateState.canMove) panel = <Guess state={state} privateState={privateState} act={act} />;
   else if (state.phase === 'reveal') panel = <Wait state={state} act={act} text="The room can see the target now." button="Next signal" />;
-  else if (state.phase === 'game_over') panel = <Wait state={state} act={act} text={`${teamName(state.winner)} has the clearest signal.`} button="New session" event="reset_room" />;
+  else if (state.phase === 'game_over') panel = <Wait state={state} act={act} text={`${teamName(state.winner)} has the clearest signal.`} button={privateState.canHost ? 'New session' : null} event="reset_room" />;
   else panel = <Wait state={state} act={act} text={state.phase === 'clue' ? `${teamName(state.activeTeam)}’s clue giver is reading the target.` : `${teamName(state.activeTeam)}’s guessing phone is moving the marker.`} />;
   return <main className="play"><header className="play__bar"><a href="/wavelength" className="wordmark">WAVELENGTH</a><span className="phone-role"><b>{teamName(privateState.team)}</b><em>{privateState.roleLabel}</em><small>{state.code}</small></span></header>
     <div className="phone-score"><span>TEAM 1 <b>{state.scores[0]}</b></span><span>TEAM 2 <b>{state.scores[1]}</b></span></div>
@@ -88,9 +90,9 @@ function Controller({ state, privateState, emit, error, setError }) {
   </main>;
 }
 
-function Setup({ state, act }) {
-  return <><span className="readout">ROOM SETUP</span><h1>Calibrate the night.</h1><p>All four phones stay in one role for the full game.</p><div className="round-stepper"><button onClick={() => act('set_rounds', { rounds: state.roundCount - 1 })} disabled={state.roundCount <= 3}>&minus;</button><div><b>{state.roundCount}</b><span>ROUNDS</span></div><button onClick={() => act('set_rounds', { rounds: state.roundCount + 1 })} disabled={state.roundCount >= 10}>+</button></div>
-    <div className="ready-row ready-row--phones">{state.teams.flatMap((team, index) => [<span key={`${index}-clue`} className={team.clueConnected ? 'ready' : ''}>{teamName(index)} CLUE {team.clueConnected ? 'READY' : 'WAITING'}</span>, <span key={`${index}-guess`} className={team.guessConnected ? 'ready' : ''}>{teamName(index)} GUESS {team.guessConnected ? 'READY' : 'WAITING'}</span>])}</div><button className="primary" disabled={!state.teams.every((team) => team.connected)} onClick={() => act('start_game')}>Start calibration</button></>;
+function Setup({ state, act, host }) {
+  return <><span className="readout">ROOM SETUP</span><h1>Calibrate the night.</h1><p>All four phones stay in one role for the full game.</p><div className="round-stepper"><button onClick={() => act('set_rounds', { rounds: state.roundCount - 1 })} disabled={!host || state.roundCount <= 3}>&minus;</button><div><b>{state.roundCount}</b><span>ROUNDS</span></div><button onClick={() => act('set_rounds', { rounds: state.roundCount + 1 })} disabled={!host || state.roundCount >= 10}>+</button></div>
+    <div className="ready-row ready-row--phones">{state.teams.flatMap((team, index) => [<span key={`${index}-clue`} className={team.clueConnected ? 'ready' : ''}>{teamName(index)} CLUE {team.clueConnected ? 'READY' : 'WAITING'}</span>, <span key={`${index}-guess`} className={team.guessConnected ? 'ready' : ''}>{teamName(index)} GUESS {team.guessConnected ? 'READY' : 'WAITING'}</span>])}</div><button className="primary" disabled={!host || !state.teams.every((team) => team.connected)} onClick={() => act('start_game')}>{host ? 'Start calibration' : 'Waiting for host'}</button></>;
 }
 
 function Clue({ state, privateState, act }) {

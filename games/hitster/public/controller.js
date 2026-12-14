@@ -10,6 +10,7 @@
 const socket = io();
 const el = (id) => document.getElementById(id);
 const STORE = 'hitster.player';
+window.RoomControls.bind(socket, STORE);
 // A name is a person-level preference, not a room-level one. Keep the
 // Hitster session for reconnecting, but share this small convenience with the
 // other arcade games so moving between them does not mean typing it again.
@@ -253,14 +254,6 @@ function renderLobby() {
 
     if (p.isHost) {
       item.insertAdjacentHTML('beforeend', '<span class="roster__tag">host</span>');
-    } else if (me.isHost && p.connected) {
-      // Only the current host can hand it off, and only to someone actually here.
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'roster__action';
-      button.textContent = 'Make host';
-      button.addEventListener('click', () => send('transfer_host', { playerId: p.id }));
-      item.appendChild(button);
     }
 
     list.appendChild(item);

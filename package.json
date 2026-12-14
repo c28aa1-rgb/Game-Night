@@ -23,6 +23,7 @@
     "eval:herd-deployed": "node scripts/eval-herd-deployed.js",
     "test:hitster": "node --test games/hitster/src/voxel/*.test.js",
     "smoke:hitster": "node scripts/smoke-hitster.cjs",
+    "smoke:hosts": "node scripts/smoke-host-controls.cjs",
     "smoke:herd": "node scripts/smoke-herd-game.js"
   },
   "dependencies": {

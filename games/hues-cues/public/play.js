@@ -18,6 +18,7 @@
   const COLS = GRID.COLS;
 
   const KEY = 'hues.session';
+  window.RoomControls.bind(socket, KEY);
   /**
    * Not namespaced under `hues.`, and that is the point: every game on this
    * site reads and writes this one key, so a phone that joined Mafia last
@@ -311,15 +312,10 @@
     }));
   }
 
-  /**
-   * Why the host may take this player out — or null, meaning they may not.
-   *
-   * The same two cases the server enforces, worked out here as well so the
-   * button only exists where it would be honoured. A phone that has gone, and
-   * the phone the whole room is currently waiting on.
-   */
+  // Keep a shortcut beside stalled and offline players during a turn.
+  // The full roster is always available from the host menu.
   function removable(player) {
-    if (!priv?.isHost || player.id === priv.playerId) return null;
+    if (!priv?.isHost || player.id === priv.playerId || state.players.length <= 2) return null;
     if (!player.connected) return 'gone';
     if (state.phase === 'guess' && state.activeGuesserId === player.id) return 'stalling';
     return null;

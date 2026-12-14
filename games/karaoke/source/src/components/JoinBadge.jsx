@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { joinUrl, useRoom } from "../lib/room.jsx";
+import { joinUrl, HostControls, useRoom } from "../lib/room.jsx";
 import { springSoft } from "../lib/motion.js";
 
 // Always in the TV's top-left: scan the QR or type the code to join from a phone.
@@ -36,6 +36,7 @@ export default function JoinBadge({ compact = false }) {
         <span className={`join-phones ${status !== "live" ? "is-off" : ""}`}>
           {status === "live" ? `${phones} ${phones === 1 ? "phone" : "phones"} connected` : status === "gone" ? "Party ended" : "Reconnecting…"}
         </span>
+        <HostControls />
       </div>
     </motion.aside>
   );

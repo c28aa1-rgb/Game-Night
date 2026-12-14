@@ -420,7 +420,33 @@ function publicState(room) {
   };
 }
 
+const roomControls = require('../../lib/room-controls');
+
+function removePlayer(room, player) {
+  const index = room.players.indexOf(player);
+  const wasTurn = index === room.currentPlayerIndex;
+  room.players.splice(index, 1);
+  if (room.phase === PHASES.LOBBY) return broadcast(room);
+  if (room.players.length < 2 || room.winner?.id === player.id) return returnToLobby(room);
+  if (index <= room.currentPlayerIndex) room.currentPlayerIndex -= 1;
+  if (wasTurn && room.phase !== PHASES.GAME_OVER) {
+    if (room.phase !== PHASES.REVEALING) returnUndealt(room, room.currentCard);
+    toTv(room, 'stop_music', {});
+    return nextTurn(room);
+  }
+  if (room.currentPlayerIndex < 0) room.currentPlayerIndex = 0;
+  if (room.stealClaim?.playerId === player.id || (room.placerId === player.id && room.phase === PHASES.STEAL_PLACING)) {
+    clearTimers(room);
+    room.placerId = currentPlayer(room)?.id;
+    room.stealClaim = room.stealOutcome = null;
+    room.stealDeadline = 0;
+    room.phase = PHASES.PLAYING;
+  }
+  broadcast(room);
+}
+
 function broadcast(room) {
+  roomControls.publish(io.of('/'), room, room.phase !== PHASES.LOBBY && room.players.length <= 2 ? 'This ends the match and returns you to the lobby.' : '');
   io.to(`room:${room.code}`).emit('game_state', publicState(room));
 }
 
@@ -1122,6 +1148,8 @@ io.on('connection', (socket) => {
 
   const room = () => (roomCode ? rooms.get(roomCode) || null : null);
 
+  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer);
+
   function attach(target) {
     roomCode = target.code;
     socket.join(`room:${target.code}`);
@@ -1185,6 +1213,7 @@ io.on('connection', (socket) => {
     const returning = target.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (returning) {
       if (returning.connected) return ack?.({ error: `${name} is already in this game. Pick another name.` });
+      if (!ownsSeat(returning)) return ack?.({ error: 'Rejoin from the original phone.' });
       returning.connected = true;
       returning.socketId = socket.id;
       attach(target);
@@ -1208,8 +1237,9 @@ io.on('connection', (socket) => {
       timeline: [],
       connected: true,
     };
+    ownsSeat(player);
     target.players.push(player);
-    if (!target.hostId) target.hostId = player.id;
+    reassignHost(target);
 
     attach(target);
     ack?.({ ok: true, code: target.code, playerId: player.id });
@@ -1232,6 +1262,7 @@ io.on('connection', (socket) => {
     const player = findPlayer(target, payload.playerId);
     if (!player) return ack?.({ error: 'You are not in that game.' });
 
+    if (!ownsSeat(player)) return ack?.({ error: 'Rejoin from the original phone.' });
     player.connected = true;
     player.socketId = socket.id;
     attach(target);
@@ -1252,23 +1283,6 @@ io.on('connection', (socket) => {
 
     const result = startGame(target);
     if (result.error) return ack?.({ error: result.error });
-    ack?.({ ok: true });
-  });
-
-  /** Hand host duties to someone else, on purpose rather than by disconnecting. */
-  socket.on('transfer_host', (payload = {}, ack) => {
-    const target = room();
-    if (!target) return ack?.({ error: 'That game has ended.' });
-    const player = findPlayerBySocket(target, socket.id);
-    if (!player || player.id !== target.hostId) return ack?.({ error: 'Only the host can hand off host.' });
-
-    const next = findPlayer(target, payload.playerId);
-    if (!next) return ack?.({ error: 'That player is not in this game.' });
-    if (!next.connected) return ack?.({ error: `${next.name} is not connected right now.` });
-    if (next.id === target.hostId) return ack?.({ error: `${next.name} is already the host.` });
-
-    target.hostId = next.id;
-    broadcast(target);
     ack?.({ ok: true });
   });
 

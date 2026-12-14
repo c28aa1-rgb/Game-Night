@@ -16,6 +16,7 @@ const el = (id) => document.getElementById(id);
 const A = window.MafiaAvatar;
 
 const STORE = 'mafia.player';
+window.RoomControls.bind(socket, STORE);
 
 let pub = null;
 let priv = null;

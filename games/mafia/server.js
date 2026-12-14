@@ -537,7 +537,59 @@ function privateState(room, player) {
 
 const nsp = io.of('/mafia');
 
+const roomControls = require('../../lib/room-controls');
+
+function playerRemovalNotice(room) {
+  if (room.phase === PHASES.INTRO && room.players.length <= MIN_PLAYERS) {
+    return 'Too few players will remain. Everyone will return to the lobby.';
+  }
+  return [PHASES.LOBBY, PHASES.INTRO, PHASES.GAME_OVER].includes(room.phase)
+    ? '' : 'This removes their votes and could decide the game.';
+}
+
+function removePlayer(room, player) {
+  const { id } = player;
+  room.players.splice(room.players.indexOf(player), 1);
+  if (room.phase === PHASES.LOBBY) return broadcast(room);
+  if (room.phase === PHASES.INTRO) {
+    if (room.players.length < MIN_PLAYERS) return resetToLobby(room);
+    return broadcast(room);
+  }
+  if (room.phase === PHASES.GAME_OVER) {
+    room.winner.roster = room.winner.roster.filter(p => p.id !== id);
+    return broadcast(room);
+  }
+
+  // A departure changes the living majority. Preserve every unaffected role.
+  for (const votes of [room.votes, room.night?.mafiaPicks]) {
+    if (!votes) continue;
+    for (const [voter, target] of votes) {
+      if (voter === id || target === id) votes.delete(voter);
+    }
+  }
+  const night = room.night;
+  if (night) {
+    if (night.hitTargetId === id) night.hitTargetId = null;
+    if (night.scanBy === id) night.scanBy = night.scanTargetId = null;
+    if (night.protectBy === id) night.protectBy = night.protectTargetId = null;
+    if (night.protectTargetId === id) night.protectTargetId = null;
+  }
+  if (endIfWon(room)) return;
+  if (room.revengeBy?.id === id) return resolveRevenge(room, null);
+  const discussion = room.discussion;
+  if (discussion) {
+    const at = discussion.segments.findIndex(segment => segment.playerId === id);
+    if (at >= discussion.index) {
+      discussion.totalMs -= discussion.segments[at].ms;
+      discussion.segments.splice(at, 1);
+      if (at === discussion.index) return runDiscussionSegment(room);
+    }
+  }
+  broadcast(room);
+}
+
 function broadcast(room) {
+  roomControls.publish(nsp, room, playerRemovalNotice(room));
   const state = publicState(room);
   nsp.to(`room:${room.code}`).emit('game_state', state);
   // Private payloads ride alongside every broadcast rather than being pushed
@@ -929,7 +981,7 @@ function closeVote(room) {
   if (endIfWon(room, ELIMINATION_MS)) return;
 
   const canRevenge = player.role === ROLES.VIGILANTE && livingPlayers(room).length > 0;
-  startClock(room, ELIMINATION_MS, () => (canRevenge ? beginRevenge(room, player) : beginNight(room)));
+  startClock(room, ELIMINATION_MS, () => (canRevenge && room.players.includes(player) ? beginRevenge(room, player) : beginNight(room)));
   broadcast(room);
 }
 
@@ -1098,6 +1150,8 @@ app.get(`${BASE}/api/lobby`, (req, res) => {
 nsp.on('connection', (socket) => {
   let roomCode = null;
   const room = () => (roomCode ? rooms.get(roomCode) || null : null);
+
+  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer);
 
   function attach(target) {
     // A TV that has just been handed a fresh room should stop listening to the
@@ -1286,6 +1340,7 @@ nsp.on('connection', (socket) => {
     const returning = target.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (returning) {
       if (returning.connected) return ack?.({ error: `${name} is already aboard. Pick another name.` });
+      if (!ownsSeat(returning)) return ack?.({ error: 'Rejoin from the original phone.' });
       returning.connected = true;
       returning.socketId = socket.id;
       attach(target);
@@ -1317,9 +1372,10 @@ nsp.on('connection', (socket) => {
       scans: [],
       lastProtectId: null,
     };
+    ownsSeat(player);
     target.players.push(player);
     // First one aboard runs the game.
-    if (!target.hostId) target.hostId = player.id;
+    reassignHost(target);
 
     attach(target);
     ack?.({ ok: true, code: target.code, playerId: player.id });
@@ -1332,6 +1388,7 @@ nsp.on('connection', (socket) => {
     const player = findPlayer(target, payload.playerId);
     if (!player) return ack?.({ error: 'You are not on this crew.' });
 
+    if (!ownsSeat(player)) return ack?.({ error: 'Rejoin from the original phone.' });
     player.connected = true;
     player.socketId = socket.id;
     attach(target);

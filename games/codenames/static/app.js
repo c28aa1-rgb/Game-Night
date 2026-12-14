@@ -317,6 +317,44 @@ let qrBoardVersion = -1;
 
 /* ── Boot ─────────────────────────────────────────────────── */
 
+const boardControls = window.RoomControls?.create(managePlayer, el.boardNewGameButton.parentElement);
+const spyControls = window.RoomControls?.create(managePlayer, el.spymasterStatus.parentElement.querySelector('.bar-left'));
+
+function updateControls(room) {
+  let roster = null;
+  if (room && isHost(room)) {
+    const board = room.boardHostId || room.hostId;
+    const players = [{ id: board, name: "Shared board", connected: true, permanent: true }];
+    for (const team of ["red", "blue"]) {
+      const id = room.occupancy?.[team];
+      if (id && id !== board) players.push({ id, name: cap(team) + " spymaster", connected: true });
+    }
+    roster = { players, hostId: room.hostId };
+  }
+  boardControls?.update(view.screen === "board" ? roster : null);
+  spyControls?.update(view.screen === "spymaster" ? roster : null);
+}
+
+async function managePlayer(action, id) {
+  const ref = getRoomRef(view.roomCode);
+  await runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists() || !isHost(snap.data())) throw new Error("Only the current host can do that.");
+    const room = snap.data();
+    const board = room.boardHostId || room.hostId;
+    const team = ["red", "blue"].find(side => room.occupancy?.[side] === id);
+    if (!id || id === clientId || (!team && id !== board)) throw new Error("Choose another player.");
+    if (action === "transfer_host") {
+      tx.update(ref, { boardHostId: board, hostId: id, updatedAtMs: Date.now() });
+    } else if (team && id !== board) {
+      tx.update(ref, {
+        [`occupancy.${team}`]: "", [`heartbeat.${team}`]: 0,
+        kickEvent: { team, clientId: id, nonce: Date.now() }, updatedAtMs: Date.now()
+      });
+    }
+  });
+}
+
 const entryParams = new URLSearchParams(window.location.search);
 const entryHash = window.location.hash.replace(/^#/, "").trim();
 const hashMatch = entryHash.match(/^(?:spymaster|cluegiver)[:=-]([A-Z0-9]+)$/i);
@@ -649,6 +687,7 @@ function subscribe(code) {
 }
 
 function unsubscribe() {
+  updateControls(null);
   if (unsubscribeRoom) unsubscribeRoom();
   unsubscribeRoom = null;
   stopPresenceSweep();
@@ -881,10 +920,31 @@ async function reapStaleClaims(room) {
   lastReapAt = now;
 
   try {
-    await updateDoc(getRoomRef(view.roomCode), updates);
+    await updateSeats(view.roomCode, updates, room);
   } catch (error) {
     // Another client probably got there first.
   }
+}
+
+// Sweep and leave can race a handoff, a new claim, or a fresh heartbeat.
+async function updateSeats(code, updates, seen) {
+  const ref = getRoomRef(code);
+  await runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const room = snap.data();
+    const patch = { ...updates };
+    for (const team of ["red", "blue"]) {
+      if (!(`heartbeat.${team}` in patch)) continue;
+      const id = room.occupancy?.[team];
+      if (id !== seen.occupancy?.[team] ||
+          (id !== clientId && room.heartbeat?.[team] !== seen.heartbeat?.[team])) return;
+      if (patch[`occupancy.${team}`] === "" && id === room.hostId && room.boardHostId) {
+        patch.hostId = room.boardHostId;
+      }
+    }
+    tx.update(ref, patch);
+  });
 }
 
 async function releaseClaim() {
@@ -903,7 +963,7 @@ async function releaseClaim() {
   }
 
   if (Object.keys(updates).length > 1) {
-    await updateDoc(getRoomRef(view.roomCode), updates);
+    await updateSeats(view.roomCode, updates, view.room);
   }
 }
 
@@ -1031,7 +1091,7 @@ async function newGame() {
  * button, the spymaster's New Game, and the automatic deal identically.
  */
 async function handleBoardNewGame() {
-  await newGame();
+  if (view.room && isHost(view.room)) await newGame();
 }
 
 /**
@@ -1120,11 +1180,7 @@ async function kickSpymaster() {
   if (!db || !view.room || !team) return;
 
   try {
-    await updateDoc(getRoomRef(view.roomCode), {
-      [`occupancy.${team}`]: "",
-      kickEvent: { team, clientId: view.room.occupancy[team], nonce: Date.now() },
-      updatedAtMs: Date.now()
-    });
+    await managePlayer("kick_player", view.room.occupancy[team]);
 
     el.boardStatus.textContent = `${cap(team)} spymaster removed.`;
     closeKickMenu();
@@ -1160,6 +1216,7 @@ function render() {
 
   if (room.boardVersion !== anim.boardVersion) resetAnim(room.boardVersion, room);
 
+  updateControls(room);
   armExecution(room);
 
   if (view.screen === "teams") renderTeams();
@@ -2128,6 +2185,7 @@ function showScreen(name) {
   Object.entries(screens).forEach(([key, node]) => node.classList.toggle("active", key === name));
 
   view.screen = name;
+  updateControls(view.room);
   document.body.dataset.screen = name;
 
   closeCardMenu();
@@ -2339,6 +2397,7 @@ function buildRoom(code) {
   return {
     code,
     hostId: clientId,
+    boardHostId: clientId,
     // Two forms of the same deadline, on purpose:
     //   expiresAtMs — a plain number the client checks instantly, so a room
     //                 stops working the moment it turns 24 hours old.
@@ -2463,7 +2522,7 @@ function claimedTeam(room) {
 }
 
 function isHost(room) {
-  return room.hostId === clientId || sessionStorage.getItem(HOST_ROOM_KEY) === room.code || view.mode === "host";
+  return room.hostId === clientId;
 }
 
 function getRoomRef(code) {

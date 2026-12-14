@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
-import { RoomProvider, useRoom } from "../lib/room.jsx";
+import { RoomProvider, HostControls, useRoom } from "../lib/room.jsx";
 import { useLocal } from "../lib/local.js";
 import { useToast } from "../lib/toast.jsx";
 import { spring, springPop, springSoft } from "../lib/motion.js";
@@ -51,13 +51,20 @@ function YoureUp({ entry, onStart }) {
 }
 
 function QueueView({ me }) {
-  const { state, send } = useRoom();
+  const { state, send, isHost } = useRoom();
   const toast = useToast();
   const mine = (e) => e.deviceId === me;
   const firstMine = state.queue.findIndex(mine);
 
   return (
     <div className="pq">
+      {isHost && <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <button className="chip" disabled={state.queue.length < 2} onClick={() => send("shuffle").catch(e => toast(e.message))}>Shuffle</button>
+        {state.current
+          ? <button className="chip" onClick={() => send("next", { from: state.phase }).catch(e => toast(e.message))}>Skip song</button>
+          : <button className="chip" disabled={!state.queue.length} onClick={() => send("startShow").catch(e => toast(e.message))}>Start show</button>}
+        {state.current && <button className="chip" onClick={() => send("stop").catch(e => toast(e.message))}>Back to lobby</button>}
+      </div>}
       {state.current && (
         <div className={`pq-now ${mine(state.current) ? "is-me" : ""}`}>
           <span className="label">{state.phase === "playing" ? "Singing now" : "Up now"}</span>
@@ -86,7 +93,7 @@ function QueueView({ me }) {
                     {e.song.title} · {e.song.artist}
                   </span>
                 </div>
-                {mine(e) && (
+                {(isHost || mine(e)) && (
                   <button className="icon-btn icon-btn--quiet" onClick={() => send("remove", { id: e.id }).catch((err) => toast(err.message))} aria-label={`Remove ${e.song.title}`}>
                     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
@@ -189,7 +196,7 @@ function VideoFeedback({ state, deviceId, send, toast }) {
 }
 
 function Remote({ onLeave }) {
-  const { code, state, status, send } = useRoom();
+  const { code, state, status, send, isHost } = useRoom();
   const { deviceId, name } = useLocal();
   const toast = useToast();
   const [tab, setTab] = useState("songs");
@@ -203,7 +210,7 @@ function Remote({ onLeave }) {
     <div className="phone">
       <header className="phone-top">
         <div className="phone-room">
-          <span className="wordmark-dots" aria-hidden="true">
+          <span className="wordmark-dots" aria-hidden="true" style={isHost ? { display: "none" } : undefined}>
             <i />
             <i />
             <i />
@@ -212,8 +219,9 @@ function Remote({ onLeave }) {
           <span className="vfd">{code}</span>
           {status !== "live" && <span className="phone-off">{status === "gone" ? "Party ended" : "Reconnecting…"}</span>}
         </div>
+        <HostControls />
         <button className="chip" onClick={onLeave} aria-label={`Leave party${name ? ` as ${name}` : ""}`}>
-          &larr; Leave party
+          {isHost ? "Leave" : "← Leave party"}
         </button>
       </header>
 
@@ -268,8 +276,8 @@ export default function PhoneApp({ code, onLeave }) {
   return (
     <RoomProvider
       code={code}
-      onGone={() => {
-        toast("That party has ended.");
+      onGone={(reason) => {
+        toast(reason || "That party has ended.");
         onLeave();
       }}
     >

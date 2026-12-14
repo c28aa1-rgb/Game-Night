@@ -1,5 +1,5 @@
 body { overflow-x: hidden; }
-.phone { position: relative; display: flex; flex-direction: column; width: min(680px, 100%); min-height: 100svh; margin: auto; overflow: hidden; background: radial-gradient(circle at 120% 10%, rgba(217,75,53,.2), transparent 38%), linear-gradient(160deg, var(--barn) 0 72%, #142d32 100%); }
+.phone { position: relative; display: flex; flex-direction: column; width: min(680px, 100%); min-height: calc(100svh - var(--controls-height, 0px)); margin: auto; overflow: hidden; background: radial-gradient(circle at 120% 10%, rgba(217,75,53,.2), transparent 38%), linear-gradient(160deg, var(--barn) 0 72%, #142d32 100%); }
 .phone::after { position: fixed; z-index: 0; right: -80px; bottom: -160px; width: 300px; height: 300px; border: 60px solid rgba(246,201,93,.035); border-radius: 50%; content: ''; }
 .phone > * { position: relative; z-index: 1; }
 .phone--center { align-items: center; justify-content: center; gap: 1rem; padding: 2rem; text-align: center; }

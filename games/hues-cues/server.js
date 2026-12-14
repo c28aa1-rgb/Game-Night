@@ -635,7 +635,28 @@ function privateState(room, player) {
 
 const nsp = io.of('/hues-cues');
 
+const roomControls = require('../../lib/room-controls');
+
+function removePlayer(room, player) {
+  const giver = clueGiver(room);
+  const guessing = room.phase === PHASES.GUESS && activeGuesserId(room) === player.id;
+  for (const guesses of room.guesses) guesses.delete(player.id);
+  room.drafts.delete(player.id);
+  room.players.splice(room.players.indexOf(player), 1);
+  if (room.phase === PHASES.LOBBY) return broadcast(room);
+  if (room.players.length < MIN_PLAYERS || room.winnerId === player.id) return resetToLobby(room);
+  if (giver === player) {
+    room.turnIndex -= 1;
+    rotate(room);
+    return beginTurn(room);
+  }
+  room.turnIndex = Math.max(0, room.players.indexOf(giver));
+  if (guessing && !advanceGuess(room)) return closeCycle(room);
+  broadcast(room);
+}
+
 function broadcast(room) {
+  roomControls.publish(nsp, room, room.phase !== PHASES.LOBBY && room.players.length <= MIN_PLAYERS ? 'This ends the match and returns you to the lobby.' : '');
   nsp.to(`room:${room.code}`).emit('game_state', publicState(room));
   // Private payloads ride alongside every broadcast rather than being pushed
   // once when the turn starts, for the reconnect reason above.
@@ -978,6 +999,8 @@ nsp.on('connection', (socket) => {
   let roomCode = null;
   const room = () => (roomCode ? rooms.get(roomCode) || null : null);
 
+  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer);
+
   function attach(target) {
     // A TV that has just been handed a fresh room should stop listening to the
     // old one, or it keeps a channel open to a room nobody is in.
@@ -1058,6 +1081,7 @@ nsp.on('connection', (socket) => {
     const returning = target.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (returning) {
       if (returning.connected) return ack?.({ error: `${name} is already playing. Pick another name.` });
+      if (!ownsSeat(returning)) return ack?.({ error: 'Rejoin from the original phone.' });
       returning.connected = true;
       returning.socketId = socket.id;
       attach(target);
@@ -1090,9 +1114,10 @@ nsp.on('connection', (socket) => {
       /** Whether the TV closes in on this player's crosshair while they pin. */
       zoom: true,
     };
+    ownsSeat(player);
     target.players.push(player);
     // First one in runs the game.
-    if (!target.hostId) target.hostId = player.id;
+    reassignHost(target);
 
     attach(target);
     ack?.({ ok: true, code: target.code, playerId: player.id });
@@ -1121,6 +1146,7 @@ nsp.on('connection', (socket) => {
      */
     const displaced = player.socketId;
 
+    if (!ownsSeat(player)) return ack?.({ error: 'Rejoin from the original phone.' });
     player.connected = true;
     player.socketId = socket.id;
     attach(target);
@@ -1207,71 +1233,6 @@ nsp.on('connection', (socket) => {
       return ack?.({ ok: true });
     }
     ack?.({ error: 'Nothing to skip right now.' });
-  });
-
-  /**
-   * Take somebody out of the game.
-   *
-   * Only two people are ever removable, and both are cases where leaving them
-   * in means the game cannot continue: a player whose phone has gone, and the
-   * player the guess queue is currently parked on. Anyone else — sitting on a
-   * score, waiting their turn — is off limits, because "the host can remove
-   * whoever they like" is a different game to the one being played.
-   */
-  socket.on('kick_player', (payload = {}, ack) => {
-    const target = room();
-    if (!target) return ack?.({ error: 'That game has ended.' });
-    if (!canControl(target, ack)) return;
-
-    const player = findPlayer(target, String(payload.playerId || ''));
-    if (!player) return ack?.({ error: 'They have already left.' });
-    if (player.id === target.hostId) return ack?.({ error: 'You cannot remove yourself.' });
-
-    const holdingUp = target.phase === PHASES.GUESS && activeGuesserId(target) === player.id;
-    if (player.connected && !holdingUp) {
-      return ack?.({ error: `${player.name} is still playing.` });
-    }
-
-    /*
-     * Hold the clue-giver by identity before the list changes under us.
-     * turnIndex is a position, and removing anybody sitting ahead of it in
-     * join order shifts every position after them by one — so reading the
-     * index afterwards would quietly hand the turn to the wrong player.
-     */
-    const giver = clueGiver(target);
-    const wasClueGiver = giver?.id === player.id;
-
-    /*
-     * Everything they left on the board goes with them. A pin whose owner is
-     * no longer in the player list has no colour and no name, so it would sit
-     * there for the rest of the turn as an anonymous marker nobody can score.
-     */
-    for (const cycleGuesses of target.guesses) cycleGuesses.delete(player.id);
-    target.drafts.delete(player.id);
-    target.players = target.players.filter((p) => p.id !== player.id);
-
-    const stillThere = wasClueGiver ? -1 : target.players.indexOf(giver);
-    target.turnIndex = stillThere >= 0
-      ? stillThere
-      : target.turnIndex % Math.max(1, target.players.length);
-    reassignHost(target);
-    ack?.({ ok: true });
-
-    if (!target.players.length || target.phase === PHASES.LOBBY) return broadcast(target);
-
-    /*
-     * The turn cannot survive losing the person whose colour it was — nobody
-     * else knows what the clue was for — so it is re-dealt to the next player.
-     */
-    if (wasClueGiver) {
-      rotate(target);
-      beginTurn(target);
-      return;
-    }
-    if (target.phase === PHASES.GUESS) {
-      if (!advanceGuess(target)) return closeCycle(target);
-    }
-    broadcast(target);
   });
 
   socket.on('reset_game', (payload, ack) => {

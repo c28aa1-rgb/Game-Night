@@ -108,7 +108,27 @@ async function goto(name) {
 
 /* ═══════════════ PAGE 1 — ROSTER ════════════════════════ */
 
+// Draft Night runs on one shared screen. The host holds the device.
+let hostName;
+const draftControls = window.RoomControls.create(async (action, name) => {
+  if (!state.roster.includes(name) || name === hostName) return;
+  if (action === 'transfer_host') {
+    hostName = name;
+    renderRoster();
+  } else {
+    state.roster.splice(state.roster.indexOf(name), 1);
+    renderRoster();
+    if (state.page !== 'roster') await backToRoster();
+  }
+}, $('draftControls'));
+
 function renderRoster() {
+  if (!state.roster.includes(hostName)) hostName = state.roster[0];
+  draftControls.update(hostName ? {
+    hostId: hostName, label: hostName,
+    players: state.roster.map(name => ({ id: name, name, connected: true })),
+    notice: 'This removes the name from the roster and stops any current draft.',
+  } : null);
   const list = $('rosterList');
   const n = state.roster.length;
 
@@ -172,7 +192,12 @@ $('rosterList').addEventListener('click', (e) => {
   const i = Number(btn.dataset.kill);
   SFX.remove();
   row.classList.add('leaving');
-  setTimeout(() => { state.roster.splice(i, 1); renderRoster(); }, reduceMotion ? 0 : 260);
+  const removedName = state.roster[i];
+  setTimeout(() => {
+    const at = state.roster.indexOf(removedName);
+    if (at >= 0) state.roster.splice(at, 1);
+    renderRoster();
+  }, reduceMotion ? 0 : 260);
 });
 
 $('sampleBtn').addEventListener('click', () => {

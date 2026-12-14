@@ -41,5 +41,6 @@ again in the TV browser.
 - Keep the service at one instance unless room state is moved to shared storage.
 - Limits are 150 queued songs, 12 queued songs per phone, and 500 rooms.
 - Idle rooms are removed after six hours.
-- Only the TV can reorder, randomize, skip, or clear the queue. A singer may
-  start their own turn from their phone.
+- The TV starts as host. The host may hand management to a connected phone and back.
+  The TV keeps playback controls, and a departing phone host returns control to the TV.
+  Removing a guest also removes their current and queued songs.

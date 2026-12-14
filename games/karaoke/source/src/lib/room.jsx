@@ -23,6 +23,13 @@ const Ctx = createContext(null);
 
 // Live room state over Server-Sent Events. EventSource reconnects by itself after drops.
 export function RoomProvider({ code, hostToken = null, children, onGone }) {
+  const [deviceKey] = useState(() => {
+    if (hostToken) return null;
+    const storage = "nk.key." + code;
+    const key = localStorage.getItem(storage) || Array.from(crypto.getRandomValues(new Uint32Array(6))).join("-");
+    localStorage.setItem(storage, key);
+    return key;
+  });
   const [state, setState] = useState(null);
   const [status, setStatus] = useState("connecting"); // connecting | live | offline | gone
   const revRef = useRef(-1);
@@ -48,7 +55,14 @@ export function RoomProvider({ code, hostToken = null, children, onGone }) {
         goneRef.current?.();
         return;
       }
-      es = new EventSource(`${API}/rooms/${code}/events${hostToken ? `?host=${hostToken}` : ""}`);
+      const { deviceId, name } = local.get();
+      const params = new URLSearchParams(hostToken ? { host: hostToken } : { id: deviceId, name, key: deviceKey });
+      es = new EventSource(`${API}/rooms/${code}/events?${params}`);
+      es.addEventListener("kicked", () => {
+        es.close();
+        localStorage.removeItem("nk.key." + code);
+        goneRef.current?.("The host removed you from the party.");
+      });
       es.onopen = () => setStatus("live");
       es.onmessage = (e) => {
         try {
@@ -76,24 +90,41 @@ export function RoomProvider({ code, hostToken = null, children, onGone }) {
       cancelled = true;
       es?.close();
     };
-  }, [code, hostToken, accept]);
+  }, [code, hostToken, accept, deviceKey]);
 
   const send = useCallback(
     async (action, payload = {}) => {
       const res = await fetch(`${API}/rooms/${code}/actions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, hostToken, deviceId: local.get().deviceId, ...payload }),
+        body: JSON.stringify({ action, hostToken, deviceKey, deviceId: local.get().deviceId, ...payload }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "That didn't work. Try again.");
       accept(body.state);
       return body.state;
     },
-    [code, hostToken, accept]
+    [code, hostToken, accept, deviceKey]
   );
 
-  return <Ctx.Provider value={{ code, state, status, send, isHost: Boolean(hostToken) }}>{children}</Ctx.Provider>;
+  const isHost = state?.hostId === (hostToken ? "tv" : local.get().deviceId);
+  return <Ctx.Provider value={{ code, state, status, send, isHost }}>{children}</Ctx.Provider>;
+}
+
+export function HostControls() {
+  const { state, send, isHost, status } = useRoom();
+  const mount = useRef(null);
+  const controls = useRef(null);
+  useEffect(() => {
+    controls.current = window.RoomControls?.create((action, playerId) => send(action, { playerId }), mount.current);
+    return () => controls.current?.destroy();
+  }, [send]);
+  useEffect(() => {
+    controls.current?.update(isHost && status === "live" ? {
+      hostId: state.hostId, players: state.players, notice: "Their songs will be removed, including any song playing now.",
+    } : null);
+  }, [state, isHost, status]);
+  return <div ref={mount} hidden={!isHost} />;
 }
 
 export function useRoom() {
