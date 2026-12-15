@@ -1,0 +1,43 @@
+<!doctype html>
+<html data-base="/Game-Night/" data-backend="https://game-night-qnpb.onrender.com" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101b2a" />
+  <title>Herd Mentality</title>
+  <link rel="icon" href="/Game-Night/herd-mentality/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/Game-Night/herd-mentality/theme.css" />
+  <link rel="stylesheet" href="/Game-Night/herd-mentality/start.css" />
+  <link rel="stylesheet" href="/Game-Night/hub/tv-guide/launcher.css" />
+  <script defer src="/Game-Night/hub/tv-guide/launcher.js"></script>
+</head>
+<body>
+  <main class="start">
+    <section class="start__panel">
+      <a class="start__back" href="/Game-Night/">&larr; Game night</a>
+      <div class="brand" aria-label="Herd Mentality"><span>Herd</span><b>Mentality</b></div>
+      <span class="kicker">Think like the crowd</span>
+      <h1>Match minds.<br />Build your herd.</h1>
+      <p>Everyone answers the same question in secret. Match the most popular answer to earn a cow. Stand alone and the Pink Cow blocks your win.</p>
+      <div class="start__facts"><span>4-12 players</span><span>TV + phones</span><span>20-30 min</span></div>
+      <div class="start__actions">
+        <a class="primary" href="/Game-Night/herd-mentality/tv/">Start on the TV</a>
+        <button class="gn-tv-launcher" type="button" data-tv-guide aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Show this game on a TV</span><span aria-hidden="true">↗</span></button>
+        <form class="joinform" id="join-form">
+          <label for="room-code">Already have a room?</label>
+          <input id="room-code" name="room" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="HERD" aria-label="Room code" />
+          <button type="submit">Join</button>
+        </form>
+        <a class="rules-video-link" href="https://www.youtube.com/watch?v=_rxOJ7Gt3FY" target="_blank" rel="noopener noreferrer" aria-label="Watch Herd Mentality rules on YouTube (opens in a new tab)">Watch how to play</a>
+      </div>
+    </section>
+  </main>
+  <script>
+    document.getElementById('join-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var code = document.getElementById('room-code').value.trim().toUpperCase();
+      if (code) window.location.assign('/Game-Night/herd-mentality/play/?room=' + encodeURIComponent(code));
+    });
+  </script>
+</body>
+</html>

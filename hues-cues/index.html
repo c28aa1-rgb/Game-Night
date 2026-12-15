@@ -1,0 +1,50 @@
+<!doctype html>
+<html data-base="/Game-Night/" data-backend="https://game-night-qnpb.onrender.com" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b16" />
+  <title>Hues &amp; Cues</title>
+  <link rel="icon" href="/Game-Night/hues-cues/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/Game-Night/hub/fonts/bowlby.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/Game-Night/hues-cues/theme.css" />
+  <link rel="stylesheet" href="/Game-Night/hues-cues/start.css" />
+  <link rel="stylesheet" href="/Game-Night/hub/tutorial/tutorial.css" />
+  <link rel="stylesheet" href="/Game-Night/hub/tv-guide/launcher.css" />
+  <script defer src="/Game-Night/hub/tv-guide/launcher.js"></script>
+  <script defer src="/Game-Night/hub/tutorial/tutorial.js"></script>
+</head>
+<body class="start">
+  <main class="cover">
+    <div class="spectrum" aria-hidden="true">
+      <div class="scenes"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <a class="back" href="/Game-Night/"><span aria-hidden="true">←</span> Game Night</a>
+    <header>
+      <h1 class="logotype"><span class="rainbow">Hues</span><span class="and">and</span>Cues</h1>
+      <p class="tag">Two clues. One colour. <b>480 choices.</b></p>
+    </header>
+    <nav class="picks" aria-label="Play Hues and Cues">
+      <a class="pick" href="/Game-Night/hues-cues/tv/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="4" width="30" height="20" rx="3"/><path d="M10 28h12M16 24v4"/></svg>
+        <span><strong>Host on TV</strong>Open the board and get a code</span>
+        <span aria-hidden="true">→</span>
+      </a>
+      <a class="pick" href="/Game-Night/hues-cues/play/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="1" width="18" height="30" rx="4"/><path d="M14 27h4M14 5h4"/></svg>
+        <span><strong>Join on a phone</strong>Enter a room code to play</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </nav>
+    <p class="meta">2–10 players <i></i> 1 TV <i></i> 1 phone each</p>
+    <footer>
+      <button type="button" data-tv-guide aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V5h18v14h-7M3 15a4 4 0 0 1 4 4m-4-7a7 7 0 0 1 7 7M3 19h.1"/></svg>TV setup
+      </button>
+      <button type="button" data-game-tutorial="hues-cues">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>How to play
+      </button>
+    </footer>
+  </main>
+</body>
+</html>

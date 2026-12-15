@@ -1,0 +1,113 @@
+.tv {
+  height:100dvh; min-height:480px; isolation:isolate; padding:1.8vh 3.4vw 2.7vh;
+  display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:1.35vh;
+  font-size:clamp(14px,min(1.6vw,2.7vh),38px);
+}
+.tv--lobby,.tv--game_over { grid-template-rows:auto minmax(0,1fr) }
+.tv--loading { display:flex; align-items:center; justify-content:center; flex-direction:column }
+.tv .brand { width:min(18vw,33vh) }
+.tvbar,.tvbar__actions,.tvbar__phase { display:flex; align-items:center; gap:1em }
+.tvbar { position:relative; padding-bottom:1.3vh; border-bottom:1px solid var(--line); z-index:4 }
+.tvbar__actions { gap:.55em; margin-left:auto }
+.tvbar .utility,.tv .kicker { font-size:.72em }
+.deadline { position:absolute; bottom:-2px; height:3px; width:100%; background:var(--rainbow); transform-origin:left; transition:transform .2s linear }
+.clock { color:var(--gold); font:800 1.34em/1 var(--body); font-variant-numeric:tabular-nums }
+.clock.is-urgent { color:var(--pink) }
+.connection { background:var(--pink); width:10px; height:10px; border-radius:50% }
+.connection.is-on { background:var(--leaf) }
+.phase { min-height:0; min-width:0 }
+.lobby { display:grid; grid-template-columns:1.14fr 1fr; gap:4vw; align-items:center; margin:auto; width:min(100%,166vh) }
+.lobby__join {
+  display:flex; align-items:center; justify-content:center; gap:1.3em;
+  background:var(--chalk); padding:.75em; border-radius:1em; color:var(--ink);
+  margin:1vh auto 0; width:95%; box-shadow:0 6px #ad9878;
+}
+.qrframe { width:min(15vw,24vh); aspect-ratio:1; flex:none; border-radius:.6em; background:white; padding:.48em }
+.qrframe img { display:block; width:100%; height:100% }
+.lobby__join .utility { color:inherit; font-size:.77em }
+.roomcode { display:block; font:900 min(6vw,10vh)/1.06 var(--body); letter-spacing:.045em }
+.lobby__join small { display:block; font-size:.75em; overflow-wrap:anywhere }
+.lobby__roster { min-width:0; background:#131319ed; border:1px solid var(--line); border-radius:1.2em; overflow:hidden }
+.lobby__roster::before { content:""; display:block; height:6px; background:var(--rainbow) }
+.rosterhead { display:flex; align-items:center; justify-content:space-between; padding:1em 1.2em }
+.rosterhead h2 { font-size:1.65em }
+.rosterhead b,.lobby__status { color:var(--leaf) }
+.empty,.lobby__status { text-align:center; padding:1em 1.2em; border-top:1px solid var(--line) }
+.empty { display:grid; justify-items:center; gap:.55em; padding:1.5em 2em }
+.empty strong { font:700 1.4em var(--display) }
+.empty p,.phasecopy p,.overscene p { color:var(--muted); text-wrap:balance }
+.portrait { width:5.4em }
+.lobby__status { font-weight:750 }
+.playerlist,.suspects,.tallyboard,.finalroster { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55em }
+.playerlist { padding:0 1em 1em; font-size:.9em }
+.playerchip { animation:pop .35s var(--ease) }
+@keyframes pop { from { transform:scale(.92) translateY(6%); opacity:0 } }
+.boardphase { display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:1.9vh }
+.boardphase--reveal { grid-template-rows:auto minmax(0,1fr) auto auto; gap:1.4vh }
+.phasecopy { text-align:center; line-height:1.2 }
+.phasecopy h1,.overscene h1 { font-size:2.25em; margin-top:.1em }
+.phasecopy--row { display:flex; align-items:center; justify-content:space-between; text-align:left }
+.phasecopy h1 i { font-style:normal; color:var(--speaker) }
+.speakerbadge { display:flex; align-items:center; gap:.7em; font-weight:800; --player:var(--speaker); animation:pop .35s var(--ease) }
+.speakerbadge span { font-size:1.42em }
+.wordcell { container-type:size; border-left:clamp(3px,.38vw,8px) solid var(--cell-color) }
+.wordcell__word { font-size:min(13.1cqw,39cqh); max-width:95% }
+.wordcell[data-long=true] .wordcell__word { font-size:min(10.6cqw,34cqh) }
+.wordcell__coord { position:absolute; top:4%; left:3%; font-size:min(5.7cqw,17cqh) }
+.wordcell__target { right:3%; font-size:min(5cqw,15cqh) }
+.instruction,.dealpulse,.turns,.revealfoot,.revealtally { display:flex; align-items:center; justify-content:center; gap:1em }
+.dealpulse span,.turns span { height:.65em; width:.65em; border-radius:50%; background:var(--leaf) }
+.turns { gap:.4em }
+.turns .now { outline:2px solid white; outline-offset:2px }
+.instruction b { color:var(--leaf); margin-left:.25em }
+.votescene,.tallyscene,.overscene { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vh; text-align:center }
+.phasecopy p { margin-top:.55em }
+.suspects,.finalroster,.tallyboard { width:min(95%,140vh); grid-template-columns:repeat(3,minmax(0,1fr)) }
+.voteprogress { background:#25232b; width:min(45vw,70vh); height:2.5em; border-radius:.7em; position:relative; overflow:hidden }
+.voteprogress span { display:block; height:100%; background:#47772e; transition:width .45s var(--ease) }
+.voteprogress b { position:absolute; inset:0; display:grid; place-content:center }
+.tallyboard { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.2vh 2em }
+.tallyrow { display:grid; align-items:center; gap:.7em; grid-template-columns:minmax(0,1fr) 1fr 2ch; padding:.52em 1em; background:var(--panel); border-radius:.6em }
+.tallyrow b,.revealtally b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left }
+.tallyrow span,.tallyrow i { display:block; height:.7em; border-radius:1em; background:#ffffff17 }
+.tallyrow i { transform-origin:left; background:var(--player) }
+.tallyverdict { display:grid; gap:.3em }
+.tallyverdict strong { font:700 1.65em var(--display); color:var(--leaf) }
+.boardphase--reveal .phasecopy p { color:var(--leaf); font-weight:800; margin-top:.2em }
+.boardphase--reveal .phasecopy h1 { font-size:1.8em }
+.revealrole { display:grid; grid-template-columns:auto auto; align-items:center; column-gap:.8em }
+.revealrole .portrait { grid-row:span 2; width:4em; border-color:var(--player) }
+.revealrole span { font:700 1.6em var(--display); color:var(--player) }
+.boardphase--reveal .wordcell:not(.is-target) { filter:brightness(.55) }
+.wordcell.is-target { border-color:var(--leaf); z-index:1; animation:reveal .6s .45s var(--ease) forwards }
+@keyframes reveal { 55% { scale:1.09; rotate:-2deg } 100% { scale:1.035 } }
+.revealfoot strong { color:var(--leaf); margin-left:.3em }
+.revealtally { font-size:.82em }
+.revealtally span { min-width:0; display:flex; gap:.4em }
+.revealtally strong { color:var(--player) }
+.overscene .scorestrip { font-size:1.04em }
+.overscene .portrait { width:4em }
+.overscene h1 { color:var(--leaf) }
+@media (max-width:980px) {
+  .tv { padding-inline:2vw }
+  .tvbar,.tvbar__phase { gap:.6em }
+  .tvbar__phase strong { display:none }
+  .lobby { gap:2vw }
+  .lobby__join { width:100% }
+  .tvbar button { font-size:12px; padding:0 8px }
+}
+@media (orientation:portrait) {
+  .tv--lobby { height:auto; min-height:100svh }
+  .lobby { grid-template-columns:1fr; width:min(94%,580px); padding:1em 0 }
+  .qrframe { width:26vw }
+  .roomcode { font-size:11vw }
+  .tvbar .brand,.tvbar__phase,.goal { display:none }
+  .scores { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .tv { font-size:clamp(11px,2.7vw,18px) }
+  .phasecopy h1 { font-size:1.65em }
+  .wordgrid { gap:4px }
+  .wordcell__word { font-size:clamp(10px,14cqw,22px); overflow-wrap:anywhere }
+  .wordcell[data-long=true] .wordcell__word { font-size:clamp(10px,12cqw,20px) }
+  .wordcell__coord,.wordcell__target { font-size:9px }
+  .suspects,.finalroster { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}

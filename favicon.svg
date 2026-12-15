@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Hitster">
+  <rect width="32" height="32" rx="7" fill="#110c0a"/>
+
+  <!-- The timeline. -->
+  <rect x="4" y="26" width="24" height="2.2" rx="1.1" fill="#ff603b"/>
+
+  <!-- Already placed, with the slot open between them. -->
+  <rect x="5"    y="14.5" width="6.5" height="11.5" rx="1.2" fill="#fff6e8"/>
+  <rect x="20.5" y="14.5" width="6.5" height="11.5" rx="1.2" fill="#fff6e8"/>
+
+  <!-- In your hand. -->
+  <rect x="12.75" y="3" width="6.5" height="9" rx="1.2" fill="#ffc143"/>
+</svg>

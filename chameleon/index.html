@@ -1,0 +1,44 @@
+<!doctype html>
+<html data-base="/Game-Night/" data-backend="https://game-night-qnpb.onrender.com" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090d" />
+  <title>Chameleon</title>
+  <link rel="icon" href="/Game-Night/chameleon/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/Game-Night/chameleon/theme.css" />
+  <link rel="stylesheet" href="/Game-Night/chameleon/start.css" />
+  <link rel="stylesheet" href="/Game-Night/hub/tutorial/tutorial.css" />
+  <link rel="stylesheet" href="/Game-Night/hub/tv-guide/launcher.css" />
+  <script defer src="/Game-Night/hub/tv-guide/launcher.js"></script>
+</head>
+<body>
+  <main class="start">
+    <div class="camouflage" aria-hidden="true"></div>
+    <a class="back" href="/Game-Night/">← Game Night</a>
+    <h1 class="poster" aria-label="Chameleon. Blend in. Figure it out. Don’t get caught."></h1>
+    <nav aria-label="Choose your screen">
+      <a href="/Game-Night/chameleon/tv/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="4" width="30" height="20" rx="3"/><path d="M10 28h12M16 24v4"/></svg>
+        <span><strong>Host on TV</strong>Open a room and get a code</span>
+        <span aria-hidden="true">→</span>
+      </a>
+      <a href="/Game-Night/chameleon/play/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="1" width="18" height="30" rx="4"/><path d="M14 27h4M14 5h4"/></svg>
+        <span><strong>Join on a phone</strong>Enter a code to get your role</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </nav>
+    <p>4–12 players <i></i> 1 TV <i></i> 1 phone each</p>
+    <footer>
+      <button type="button" data-tv-guide aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V5h18v14h-7M3 15a4 4 0 0 1 4 4m-4-7a7 7 0 0 1 7 7M3 19h.1"/></svg>TV setup
+      </button>
+      <button type="button" data-game-tutorial="chameleon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>How to play
+      </button>
+    </footer>
+  </main>
+  <script defer src="/Game-Night/hub/tutorial/tutorial.js"></script>
+</body>
+</html>

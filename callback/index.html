@@ -1,0 +1,43 @@
+<!doctype html>
+<html data-base="/Game-Night/" data-backend="https://game-night-qnpb.onrender.com" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Connecting Spotify…</title>
+  <link rel="icon" href="/Game-Night/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/Game-Night/theme.css" />
+  <style>
+    .wrap {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+      text-align: center;
+    }
+    .wrap h1 { margin: 0 0 0.6rem; font-size: 2.4rem; }
+    .wrap p { margin: 0; color: var(--tonearm-silver); max-width: 28rem; line-height: 1.6; }
+    .wrap a { color: var(--label-gold); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <h1 class="display" id="headline">Connecting Spotify</h1>
+      <p id="detail">One moment.</p>
+    </div>
+  </div>
+
+  <script src="/Game-Night/spotify-auth.js"></script>
+  <script>
+    SpotifyAuth.completeLogin()
+      .then((returnTo) => { location.replace(returnTo); })
+      .catch((err) => {
+        document.getElementById('headline').textContent = 'Spotify did not connect';
+        const link = document.createElement('a');
+        link.href = '/Game-Night/hitster/tv/';
+        link.textContent = 'Back to the TV screen';
+        document.getElementById('detail').replaceChildren(err.message, document.createElement('br'), link);
+      });
+  </script>
+</body>
+</html>

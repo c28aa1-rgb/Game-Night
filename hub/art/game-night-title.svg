@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1040 240">
+  <title>Game Night</title>
+  <!-- Both arrangements use the same hand-lettered printing blocks. -->
+  <view id="stacked" viewBox="0 270 550 400"/>
+  <defs>
+    <filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".32" numOctaves="3" seed="31"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 .08  0 0 0 0 .04  0 0 0 0 .01  5 0 0 0 -3.3"/>
+      <feComposite in2="SourceGraphic" operator="atop"/>
+    </filter>
+    <path id="G" d="M110 67H66V44Q66 32 55 32T44 44V119Q44 132 55 132T66 119V101H54V76H110V121Q110 164 55 164T0 118V46Q0 0 55 0T110 46Z"/>
+    <path id="A" fill-rule="evenodd" d="M0 160L26 0H93L119 160H75L72 134H46L44 160ZM49 104H69L59 38Z"/>
+    <path id="M" d="M0 160V0H53L68 73L82 0H135V160H97V75L81 160H54L38 75V160Z"/>
+    <path id="E" d="M0 0H90V35H44V62H84V96H44V125H90V160H0Z"/>
+    <path id="N" d="M0 160V0H42L73 78V0H111V160H70L38 83V160Z"/>
+    <path id="I" d="M0 0H44V160H0Z"/>
+    <path id="H" d="M0 0H44V61H66V0H110V160H66V98H44V160H0Z"/>
+    <path id="T" d="M0 0H104V36H74V160H30V36H0Z"/>
+    <g id="wide">
+      <use xlink:href="#G" transform="translate(10 50) skewY(-9)"/>
+      <use xlink:href="#A" transform="translate(123 34) skewY(-6)"/>
+      <use xlink:href="#M" transform="translate(249 21) skewY(-3.5)"/>
+      <use xlink:href="#E" transform="translate(393 13) skewY(-1)"/>
+      <use xlink:href="#N" transform="translate(534 11) skewY(1.4)"/>
+      <use xlink:href="#I" transform="translate(654 14) skewY(3)"/>
+      <use xlink:href="#G" transform="translate(706 15) skewY(4.5)"/>
+      <use xlink:href="#H" transform="translate(825 27) skewY(6.5)"/>
+      <use xlink:href="#T" transform="translate(942 40) skewY(9) scale(.85 1)"/>
+    </g>
+    <g id="compact">
+      <use xlink:href="#G" x="39" y="289"/>
+      <use xlink:href="#A" x="152" y="291"/>
+      <use xlink:href="#M" x="278" y="291"/>
+      <use xlink:href="#E" x="422" y="291"/>
+      <use xlink:href="#N" x="16" y="470"/>
+      <use xlink:href="#I" x="136" y="470"/>
+      <use xlink:href="#G" x="189" y="468"/>
+      <use xlink:href="#H" x="308" y="470"/>
+      <use xlink:href="#T" x="427" y="470"/>
+    </g>
+    <g id="type"><use xlink:href="#wide"/><use xlink:href="#compact"/></g>
+  </defs>
+  <g stroke-linejoin="round">
+    <use xlink:href="#type" stroke="#080c14" stroke-width="17" transform="translate(0 10)"/>
+    <use xlink:href="#type" fill="#bd391b" transform="translate(0 7)"/>
+    <use xlink:href="#type" fill="#ffe4ac" filter="url(#paper)"/>
+  </g>
+</svg>

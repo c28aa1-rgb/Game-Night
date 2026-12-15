@@ -1,0 +1,271 @@
+/* The cover art frames setup. In play, the board and pins supply the colour. */
+@font-face{font-family:DM;src:url(/Game-Night/hub/fonts/dm-sans.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Bowlby;src:url(/Game-Night/hub/fonts/bowlby.woff2) format("woff2");font-display:swap}
+:root {
+  --void:#070b16; --bench:#121929; --bench-hi:#1d2639;
+  --rule:#303b51; --rule-soft:#243046;
+  --chalk:#fff5df; --graphite:#bbc6da; --graphite-dim:#8796b1;
+  --live:#62f1d4; --live-glow:#62f1d42b; --fault:#ff8273; --gold:#ffd464;
+  --font-display:DM,system-ui,sans-serif; --font-body:var(--font-display);
+  --title:Bowlby,Impact,sans-serif; --font-mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --ease:cubic-bezier(.22,.61,.36,1); --snap:cubic-bezier(.16,1,.3,1);
+  --radius:12px; --radius-lg:20px;
+  --spectrum:linear-gradient(104deg,#ff455e 2%,#ff8027 20%,#ffda41 38%,#abed43 54%,#28e1be 66%,#37b5ff 80%,#ac7aff 97%);
+}
+
+* { box-sizing: border-box; }
+
+/*
+ * The UA stylesheet's [hidden] rule loses to any author rule that sets
+ * display, including .btn below. Without this, el.hidden = true does nothing
+ * to a flex element.
+ */
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--void);
+  color: var(--chalk);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* --------------------------------------------------------------------------
+   Type roles
+   -------------------------------------------------------------------------- */
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 0.92;
+  text-transform: uppercase;
+}
+
+.readout {
+  font-family: var(--font-body);
+  font-size: .74rem;
+  font-weight: 800;
+  letter-spacing: .105em;
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+
+/* A board coordinate — K14, P3. The game's whole vocabulary is these. */
+.coord {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.figure {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* --------------------------------------------------------------------------
+   Panels
+   -------------------------------------------------------------------------- */
+
+.panel {
+  background: var(--bench);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 54px;
+  padding: 0 1.4rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bench-hi);
+  color: var(--chalk);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  cursor: pointer;
+  transition: transform 110ms var(--ease), border-color 160ms var(--ease),
+    background 160ms var(--ease), box-shadow 160ms var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:hover:not(:disabled) { border-color: var(--graphite); }
+.btn:active:not(:disabled) { transform: scale(0.985); }
+
+.btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.btn--go {
+  background: var(--live);
+  border-color: var(--live);
+  color: #04120C;
+}
+
+.btn--go:hover:not(:disabled) { box-shadow: 0 0 0 4px var(--live-glow); }
+
+.btn--ghost { background: transparent; }
+
+.btn--block { width: 100%; }
+
+.btn--small {
+  min-height: 40px;
+  padding: 0 0.85rem;
+  font-size: .9rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   Player marks
+
+   A pin has to stay findable on any of 480 grounds, several of which are the
+   player's own colour. So it is never only a colour: a dark ring, a chalk
+   rim, and the player's initial, in that order, on every single one.
+   -------------------------------------------------------------------------- */
+
+.pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--tone, var(--graphite));
+  border: 2px solid var(--void);
+  box-shadow: 0 0 0 1.5px rgba(233, 236, 239, 0.9);
+  color: var(--tone-ink, #08090B);
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Swatch + name, never one without the other — colour is never the only cue. */
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.who__dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--tone, var(--graphite));
+  box-shadow: 0 0 0 1px rgba(8, 9, 11, 0.9), 0 0 0 2px rgba(233, 236, 239, 0.35);
+}
+
+.who__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who.is-off .who__name { color: var(--graphite-dim); }
+
+/* --------------------------------------------------------------------------
+   Accessibility floor
+   -------------------------------------------------------------------------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.rainbow {
+  color:#ffcf58;
+  background:var(--spectrum);
+  background-clip:text;
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.logotype { font:400 1rem/1 var(--title); letter-spacing:-.045em; text-transform:uppercase; margin:0 }
+.logotype em { color:var(--gold); font-style:normal; font-size:.76em; margin:0 .17em }
+
+/* The two tiled circles share the light-to-dark sweep of the hub artwork. */
+.spectrum {
+  position:absolute; inset:0; overflow:hidden; z-index:-1; pointer-events:none;
+  background:radial-gradient(ellipse at 50% 36%,#15203a 0,#070c1c 43%,#030611 82%);
+}
+.spectrum::before {
+  content:""; display:block; position:absolute; width:var(--dial,79%); aspect-ratio:1;
+  left:50%; top:var(--centre,55%); translate:-50% -50%;
+  background:
+    radial-gradient(closest-side, #05091655 85%, transparent 85.5%),
+    conic-gradient(#ffda0f,#a3df1d 11%,#05b789 19%,#00c6e9 25%,#2168f5 35%,#6518ba 50%,#9a18d7 60%,#eb1687 73%,#fb2932 85%,#ff7b09 93%,#ffda0f);
+  mask:radial-gradient(closest-side,transparent 70%,#000 70.15% 84%,transparent 84.2% 85.5%,#000 85.7% 99%,transparent 99.2%),
+       repeating-conic-gradient(transparent 0deg .64deg,black .79deg 6.77deg,transparent 6.92deg 7.5deg);
+  mask-composite:intersect;
+  opacity:var(--intensity,.82);
+  animation:spin-in 1s var(--snap) both;
+}
+.spectrum::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(transparent 10%,#04081912 36%,#040817c7 78%,#040713 99%);
+}
+@keyframes spin-in { from { rotate:-18deg; scale:1.09; opacity:0 } }
+
+/* Isolate the six already-illustrated cards in the 1200 × 675 game cover.
+   Keeping the cutouts in the cover's coordinates preserves their perspective. */
+.scenes {
+  position:absolute; width:var(--art-width,100%); aspect-ratio:1200/675;
+  left:50%; top:50%; translate:-50% -50%; z-index:1;
+  filter:drop-shadow(0 10px 11px #020310c9);
+}
+.scenes i {
+  position:absolute; inset:0; background:center/100% 100% url(/Game-Night/hub/art/hues-cues.webp);
+  animation:deal-in .72s var(--snap) both;
+}
+.scenes i:nth-child(1) { clip-path:polygon(2.2% 12.5%,14.1% 4.4%,19.5% 31.7%,7.1% 39.3%); }
+.scenes i:nth-child(2) { clip-path:polygon(1.9% 42.2%,13.1% 36.5%,17% 62.6%,5.5% 68%); animation-delay:80ms }
+.scenes i:nth-child(3) { clip-path:polygon(1.5% 71.8%,11.8% 66%,15% 85%,12% 90%,11.9% 92.5%,4.9% 96.6%); animation-delay:160ms }
+.scenes i:nth-child(4) { clip-path:polygon(85.7% 3.8%,97.3% 11.6%,92.6% 38%,80.4% 31.5%); }
+.scenes i:nth-child(5) { clip-path:polygon(86.6% 36.7%,97.9% 42.6%,93.8% 67.6%,82.7% 62%); animation-delay:80ms }
+.scenes i:nth-child(6) { clip-path:polygon(87.5% 66%,98% 71.3%,93.8% 96.4%,87.1% 93%,86.7% 90%,83.9% 86%); animation-delay:160ms }
+@keyframes deal-in { from { translate:0 7%; opacity:0 } }
+@keyframes arrive { from { transform:translateY(9px); opacity:0 } }
+.back {
+  display:inline-flex; align-items:center; min-height:42px; gap:9px; color:var(--chalk);
+  text-decoration:none; font-weight:700; padding:0 15px; border-radius:30px; font-size:14px;
+  background:#070b18d9; border:1px solid #ffffff28;
+}
+.back:hover { border-color:var(--chalk) }
+@media (prefers-reduced-motion:reduce) {
+  .scenes i { animation-delay:0ms }
+}

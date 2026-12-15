@@ -1,0 +1,92 @@
+.joinpage,.phone { isolation:isolate; padding:max(14px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom)); min-height:100svh }
+.joinpage { display:flex; justify-content:center; align-items:center; gap:3vw }
+.joinpage .back { position:absolute; top:max(16px,env(safe-area-inset-top)); left:16px }
+.joinpage .poster { width:min(53vw,900px) }
+.joincard,.phonepanel,.setupcard { display:grid; gap:16px }
+.joincard,.setupcard { background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:22px; text-align:left }
+.joincard { width:min(100%,408px) }
+.joincard h1,.phonepanel h1 { font-size:clamp(30px,8vw,40px); text-wrap:balance }
+.joincard label { display:grid; gap:6px; font-size:14px; font-weight:750 }
+.joincard input { background:var(--night); padding:13px 15px; min-width:0; border-radius:12px; border:1px solid var(--line); font-size:18px }
+.joincard label:last-of-type input { text-transform:uppercase; letter-spacing:.15em }
+.formerror { color:#ff99ab }
+.phone { width:min(100%,540px); margin:auto }
+.phonebar,.phonestatus,.setting,.stepper,.segments,.hostrail,.listening,.phone-tallypulse { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.phonebar .playerchip { padding:0; border:none; background:none; margin-right:auto }
+.phonebar__code { font-weight:850; letter-spacing:.1em; font-size:14px }
+.sounddot { padding:0; width:42px; flex:none; font-size:20px }
+.myscore { display:flex; justify-content:space-between; margin:16px 0; font-weight:800; font-size:14px }
+.myscore b { color:var(--leaf) }
+.myscore span:last-child { color:var(--gold) }
+.standings { width:100% }
+.standings .scores { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.rules { font-size:14px }
+.phonestatus { padding:8px 0; border-block:1px solid var(--line); font-size:13px; font-weight:800; letter-spacing:.09em; text-transform:uppercase }
+.phonestatus b { font-size:16px; color:var(--gold); font-variant-numeric:tabular-nums }
+.phonepanel { text-align:center; margin-top:clamp(20px,4vh,56px) }
+.phonepanel p,.waitnote,.votehint,.home-link { color:var(--muted); text-wrap:balance; overflow-wrap:anywhere }
+.phonepanel h1+p,.lobbyphone h1 { margin-top:-5px }
+.lobbyphone h1 { margin:6px 0 }
+.phoneroster,.votelist { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; font-size:14px }
+.setupcard { padding:16px; gap:12px }
+.setting small { display:block; font-size:12px; color:var(--muted) }
+.stepper button,.segments button { width:41px; height:42px; font-size:20px; font-weight:800 }
+.stepper strong { min-width:2ch; text-align:center }
+.segments { gap:2px; border-radius:12px; background:var(--night); padding:3px }
+.segments button { border-radius:10px; font-size:16px }
+.segments .is-on,.toggle.is-on { background:var(--leaf); color:var(--ink) }
+.toggle { border-radius:24px; padding:5px; width:68px; height:40px; background:#45444e }
+.toggle span { display:block; border-radius:50%; width:30px; height:30px; background:var(--chalk); transition:transform .2s }
+.toggle.is-on span { background:var(--ink); transform:translateX(28px) }
+.home-link { padding:8px; font-size:14px }
+.hostrail { margin:22px auto 0; padding:14px 0; border-top:1px solid var(--line); justify-content:center }
+.hostrail button { flex:1; min-height:44px }
+.secretcard,.targetcard {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; position:relative;
+  border:2px solid transparent; border-radius:22px; background:linear-gradient(145deg,#211827,#0e1019) padding-box,var(--rainbow) border-box;
+  padding:18px; height:clamp(235px,38svh,340px); user-select:none; -webkit-user-select:none; overflow:hidden;
+}
+.secretcard span { display:grid; place-content:center; width:108px; height:108px; font:700 65px var(--display);
+  background:radial-gradient(closest-side,var(--night) 67%,transparent 69% 80%,var(--night) 81% 88%,transparent 89%),conic-gradient(#ff4775,#ff9933,#eaee37,#70cf62,#3399df,#9860cf,#ff4775);
+  border-radius:50%; margin-bottom:9px; transform:rotate(-9deg) }
+.secretcard b { font:700 28px/1 var(--display); letter-spacing:-.035em }
+.secretcard small { font-size:14px; color:var(--muted) }
+.secretcard.is-open,.targetcard { background:var(--chalk); color:var(--ink) }
+.secretcard.is-open small { color:inherit }
+.secretcard.is-open::after { content:""; position:absolute; bottom:0; height:5px; width:100%; background:var(--pink); transform-origin:left; animation:hide 6s linear forwards }
+@keyframes hide { to { transform:scaleX(0) } }
+.secretcard strong,.targetcard strong { font:700 clamp(30px,9vw,44px)/1 var(--display); overflow-wrap:anywhere; max-width:100%; letter-spacing:-.045em }
+.secretcard.compact { height:106px; padding:5px 12px; gap:3px; margin-bottom:10px }
+.secretcard.compact b,.secretcard.compact strong { font-size:23px }
+.secretcard.compact small { font-size:12px }
+.listening,.phone-tallypulse { justify-content:center; height:56px }
+.listening span,.phone-tallypulse span { width:10px; height:16px; border-radius:8px; background:var(--pink); animation:listen 1.2s infinite alternate }
+.listening span:nth-child(2),.phone-tallypulse span:nth-child(2) { background:var(--gold); animation-delay:-.45s }
+.listening span:nth-child(3),.phone-tallypulse span:nth-child(3) { background:var(--leaf); animation-delay:-.8s }
+.phone-tallypulse span:last-child { background:var(--teal) }
+@keyframes listen { 40% { transform:scaleY(2.1) } 85% { transform:scaleY(1.2) } }
+.votelist button { display:flex; gap:8px; align-items:center; padding:9px; background:var(--panel); border:2px solid var(--line); border-radius:13px; text-align:left }
+.votelist b { overflow-wrap:anywhere }
+.votelist [aria-pressed=true] { border-color:var(--leaf); background:#283019 }
+.votephone .primary,.guessphone .primary { position:sticky; bottom:max(14px,env(safe-area-inset-bottom)); box-shadow:0 4px #6f8834,0 12px 24px 6px var(--night); z-index:1; overflow-wrap:anywhere }
+.votephone .primary:disabled,.guessphone .primary:disabled { box-shadow:0 10px 16px #0007 }
+.portrait { width:115px; margin:0 auto }
+.wordgrid { grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:none; grid-auto-rows:minmax(65px,auto); gap:9px 6px }
+.wordcell { padding:18px 3px 6px; font-size:clamp(13px,3.9vw,18px); border-radius:10px }
+.wordcell[data-long=true] { font-size:clamp(12px,3.3vw,16px) }
+.wordcell__word { overflow-wrap:anywhere; max-width:100% }
+.wordcell__coord { position:absolute; top:3px; left:6px; font-size:10px }
+.targetcard { height:180px; background:var(--leaf); box-shadow:0 5px #7c982d; rotate:-1deg }
+.pointsaward { color:var(--leaf); font-weight:850; font-size:19px }
+.toast { background:#731c39; color:white; border-radius:12px; padding:14px; margin-top:12px; text-align:center }
+@media(max-width:850px) {
+  .joinpage { flex-direction:column; padding-top:max(74px,env(safe-area-inset-top)); gap:8px; justify-content:flex-start }
+  .joinpage .poster { width:min(100vw,460px) }
+}
+@media(max-width:370px) {
+  .phone { padding-inline:10px }
+  .phonepanel { margin-top:16px; gap:12px }
+  .wordgrid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .setupcard { padding:12px }
+  .stepper button,.segments button { width:35px }
+}

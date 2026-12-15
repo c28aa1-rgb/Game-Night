@@ -1,0 +1,60 @@
+﻿<!doctype html>
+<html data-base="/Game-Night/" data-backend="https://game-night-qnpb.onrender.com" lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0D0F" />
+  <title>Mafia</title>
+  <link rel="icon" href="/Game-Night/mafia/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/Game-Night/mafia/theme.css" />
+  <link rel="stylesheet" href="/Game-Night/hub/tutorial/tutorial.css" />
+  <link rel="stylesheet" href="/Game-Night/hub/tv-guide/launcher.css" />
+  <script defer src="/Game-Night/hub/tv-guide/launcher.js"></script>
+  <link rel="stylesheet" href="/Game-Night/mafia/noir.css" />
+  <link rel="stylesheet" href="/Game-Night/mafia/start.css" />
+  <script defer src="/Game-Night/mafia/skyline.js"></script>
+</head>
+<body class="start">
+  <div class="skyline" aria-hidden="true"></div>
+  <div class="stranger" aria-hidden="true"></div>
+  <div class="poster">
+    <header class="topline">
+      <a href="/Game-Night/" class="back"><span aria-hidden="true">←</span> Game Night</a>
+      <span>New York &nbsp; ◆ &nbsp; 1931</span>
+    </header>
+    <main>
+      <div class="billing">
+        <div class="flourish">A game of deception</div>
+        <h1>Mafia</h1>
+        <p class="tag">Trust no one at the table.</p>
+        <p class="facts">5–12 players <i>◆</i> 1 TV <i>◆</i> 1 phone each</p>
+      </div>
+      <nav aria-label="Choose a screen">
+        <a href="/Game-Night/mafia/tv/" class="choice">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="5" width="36" height="25" rx="3"/><path d="M10 36h20M20 30v6"/></svg>
+          <span><strong>Host on TV</strong><small>Open the table and start the narration.</small></span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a href="/Game-Night/mafia/play/" class="choice">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="10" y="2" width="20" height="36" rx="3"/><path d="M18 33h4M17 7h6"/></svg>
+          <span><strong>Join on phone</strong><small>Enter the table code to take your seat.</small></span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </nav>
+      <div class="guides">
+    <button class="gn-tv-launcher" type="button" data-tv-guide aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>TV setup</span></button>
+
+    <button class="tutorial-launch" type="button" data-game-tutorial="mafia" style="--tutorial-accent:#FF3B1F">
+      How to play
+    </button>
+
+      </div>
+    </main>
+    <details>
+      <summary>The rules</summary>
+      <p>Each night, the Mafia choose a player to remove. Each day, the town debates and votes. A majority vote removes a suspect. The town wins by finding every Mafia member. The Mafia win when they equal or outnumber the town.</p>
+    </details>
+  </div>
+  <script defer src="/Game-Night/hub/tutorial/tutorial.js"></script>
+</body>
+</html>

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html data-base="/Game-Night/" data-backend="https://game-night-qnpb.onrender.com" lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111623" />
+  <title>Codenames</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=safelight1" />
+  <link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="agents.webp" as="image" />
+  <link rel="stylesheet" href="/Game-Night/hub/tutorial/tutorial.css" />
+  <link rel="stylesheet" href="/Game-Night/hub/tv-guide/launcher.css" />
+  <script defer src="/Game-Night/hub/tv-guide/launcher.js"></script>
+  <link rel="stylesheet" href="style.css?v=agency2" />
+  <script src="/Game-Night/hub/game-menu.js"></script>
+</head>
+<body>
+  <div class="city" aria-hidden="true"></div>
+
+  <main class="app-shell">
+
+    <!-- ── HOME ─────────────────────────────────────────────── -->
+    <section id="homeScreen" class="screen active" data-screen="home">
+      <a class="back" href="/Game-Night/"><span aria-hidden="true">←</span> Game Night</a>
+      <div class="home-layout">
+        <div class="home-lede">
+          <p class="notation">4+ players &nbsp; ◆ &nbsp; 2 teams &nbsp; ◆ &nbsp; 2 phones</p>
+          <h1 class="wordmark">Codenames</h1>
+          <p class="home-sub">One word. Find your agents. Avoid the assassin.</p>
+        </div>
+        <div class="home-actions">
+          <button id="hostBoardChoice" class="entry-card entry-primary" type="button">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="4" width="28" height="19" rx="2"/><path d="M11 28h10M16 23v5"/></svg>
+            <span><strong>Host a game</strong>Start a new board on this screen</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <button id="spymasterChoice" class="entry-card" type="button">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="2" width="16" height="28" rx="2"/><path d="M14 25h4M13 6h6"/></svg>
+            <span><strong>Join as spymaster</strong>See the private key on your phone</span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <button id="joinBoardChoice" class="mirror" type="button">Open an existing board <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></button>
+          <p id="homeMessage" class="message" role="status"></p>
+        </div>
+      </div>
+      <div class="resources">
+        <button type="button" data-tv-guide aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>TV setup
+        </button>
+        <button type="button" data-game-tutorial="codenames"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>How to play</button>
+      </div>
+    </section>
+
+    <!-- ── CODE ENTRY ───────────────────────────────────────── -->
+    <section id="joinScreen" class="screen" data-screen="join">
+      <div class="slab slab-narrow">
+        <p class="notation" id="joinEyebrow">Spymaster</p>
+        <h2 id="joinScreenTitle">Enter the room code</h2>
+        <p class="slab-sub" id="joinScreenSubtitle">Four characters, shown on the board screen.</p>
+
+        <label class="field">
+          <span class="field-label">Room code</span>
+          <input
+            id="joinCodeInput"
+            class="code-input"
+            type="text"
+            inputmode="latin"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            placeholder="ABCD"
+            maxlength="8"
+          />
+        </label>
+
+        <div class="button-row">
+          <button id="joinCodeButton" class="btn btn-primary" type="button">Open room</button>
+          <button id="backToHomeFromJoin" class="btn btn-ghost" type="button">Back</button>
+        </div>
+
+        <p id="joinMessage" class="message" role="status"></p>
+      </div>
+    </section>
+
+    <!-- ── TEAM PICK ────────────────────────────────────────── -->
+    <section id="teamScreen" class="screen" data-screen="teams">
+      <div class="slab slab-narrow">
+        <p class="notation" id="teamScreenLabel">Room ····</p>
+        <h2>Take a side</h2>
+        <p class="slab-sub">Each team needs one spymaster. Keep your key private.</p>
+
+        <div class="team-grid">
+          <button id="redTeamButton" class="side-card side-red" type="button">
+            <span class="side-mark" aria-hidden="true"></span>
+            <span class="side-name">Red</span>
+            <span id="redTeamStatus" class="side-status">Open</span>
+          </button>
+          <button id="blueTeamButton" class="side-card side-blue" type="button">
+            <span class="side-mark" aria-hidden="true"></span>
+            <span class="side-name">Blue</span>
+            <span id="blueTeamStatus" class="side-status">Open</span>
+          </button>
+        </div>
+
+        <div class="button-row">
+          <button id="confirmTeamButton" class="btn btn-primary" type="button" disabled>Take this side</button>
+          <button id="backToJoinButton" class="btn btn-ghost" type="button">Back</button>
+        </div>
+
+        <p id="teamMessage" class="message" role="status"></p>
+      </div>
+    </section>
+
+    <!-- ── PUBLIC BOARD ─────────────────────────────────────── -->
+    <section id="boardScreen" class="screen" data-screen="board" data-playing="false">
+      <header class="bar">
+        <div class="bar-left">
+          <p class="notation">Room code</p>
+          <div class="code-row">
+            <strong id="boardTitle" class="room-code">····</strong>
+            <button
+              id="showQrButton"
+              class="qr-trigger"
+              type="button"
+              title="Show join code"
+              aria-haspopup="dialog"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 3h7v7H3V3zm2 2v3h3V5H5zM14 3h7v7h-7V3zm2 2v3h3V5h-3zM3 14h7v7H3v-7zm2 2v3h3v-3H5z" />
+                <path d="M14 14h3v3h-3v-3zM18 14h3v3h-3v-3zM14 18h3v3h-3v-3zM18 18h3v3h-3v-3z" />
+              </svg>
+              <span class="sr-only">Show join code</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bar-center">
+          <span class="mini-title">Codenames</span>
+          <p id="boardStatus" class="bar-status" role="status">Public board</p>
+        </div>
+
+        <div class="bar-right">
+          <div class="bar-buttons">
+            <button id="soundToggleBoard" class="btn btn-icon" type="button" aria-pressed="true" title="Sound">
+              <span class="sound-on" aria-hidden="true">♪</span><span class="sr-only">Toggle sound</span>
+            </button>
+            <game-menu id="boardMenu"></game-menu>
+          </div>
+        </div>
+      </header>
+
+      <div class="occupancy-strip">
+        <button id="boardRedOccupancyCard" class="occ-card occ-red" type="button">
+          <span class="occ-label">Red spymaster</span>
+          <strong id="boardRedOccupancy" class="occ-value">Waiting</strong>
+        </button>
+        <div class="link-state" id="linkState">
+          <span class="link-dot" aria-hidden="true"></span>
+          <span id="linkStateText" class="link-text">Live</span>
+        </div>
+        <button id="boardBlueOccupancyCard" class="occ-card occ-blue" type="button">
+          <span class="occ-label">Blue spymaster</span>
+          <strong id="boardBlueOccupancy" class="occ-value">Waiting</strong>
+        </button>
+      </div>
+
+      <div id="boardWaiting" class="waiting-plate">
+        <h2 class="wordmark">Codenames</h2>
+        <div class="ticket">
+          <div class="ticket-copy">
+            <p class="notation">Spymaster access</p>
+            <strong id="lobbyCode">····</strong>
+            <p>Scan on two phones, then choose Red or Blue.</p>
+          </div>
+          <button id="lobbyQrButton" type="button" aria-label="Enlarge join code" aria-haspopup="dialog">
+            <img id="lobbyQr" alt="Scan to join this room" />
+          </button>
+        </div>
+        <p id="boardWaitingMessage" role="status"></p>
+      </div>
+
+      <div class="table-plane">
+        <div id="board" class="board" aria-label="Codenames board"></div>
+        <div id="assassinScene" hidden aria-hidden="true">
+          <div class="case-file">
+            <div class="case-photo">
+              <span class="case-id">NO. <span class="case-number"></span></span>
+              <strong class="case-stamp">Assassin</strong>
+            </div>
+            <span class="case-word"></span>
+          </div>
+        </div>
+      </div>
+
+      <footer class="readout" aria-label="Agents remaining">
+        <div id="boardRedChip" class="score-chip chip-red">
+          <span class="chip-label">Red <small>remaining</small></span>
+          <strong id="boardRedRemaining" class="counter">—</strong>
+        </div>
+        <div id="resultBanner" class="result-banner" role="status">
+          <strong id="resultBannerText">—</strong>
+          <span id="boardIntel"></span>
+        </div>
+        <div id="boardBlueChip" class="score-chip chip-blue">
+          <span class="chip-label">Blue <small>remaining</small></span>
+          <strong id="boardBlueRemaining" class="counter">—</strong>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ── SPYMASTER ────────────────────────────────────────── -->
+    <section id="spymasterScreen" class="screen" data-screen="spymaster">
+      <header class="bar bar-compact">
+        <div class="bar-left">
+          <p class="notation" id="spymasterRole">Spymaster</p>
+          <strong id="spymasterTitle" class="room-code">····</strong>
+        </div>
+        <div class="bar-right">
+          <button id="startGameButton" class="btn btn-primary" type="button">Start game</button>
+          <button id="leaveTeamButton" class="btn btn-ghost" type="button">Leave</button>
+        </div>
+      </header>
+
+      <p id="spymasterStatus" class="bar-status spy-status" role="status">Reveal cards from here.</p>
+
+      <div class="occupancy-strip strip-compact">
+        <div class="occ-card occ-red occ-static">
+          <span class="occ-label">Red</span>
+          <strong id="spyRedOccupancy" class="occ-value">Waiting</strong>
+        </div>
+        <div class="occ-card occ-blue occ-static">
+          <span class="occ-label">Blue</span>
+          <strong id="spyBlueOccupancy" class="occ-value">Waiting</strong>
+        </div>
+      </div>
+
+      <div id="phoneWaiting" class="phone-wait">
+        <div class="identity" aria-hidden="true"></div>
+        <p class="notation">Private briefing</p>
+        <h2 id="spyTeam"></h2>
+        <p>Give your team a one-word clue and a number. Tap a word on your key to confirm their guess.</p>
+      </div>
+      <div class="tab-row" role="tablist" aria-label="Spymaster views">
+        <button id="keyTabButton" class="tab" role="tab" aria-selected="true" type="button">Key</button>
+        <button id="boardTabButton" class="tab" role="tab" aria-selected="false" type="button">Board</button>
+        <button id="listTabButton" class="tab" role="tab" aria-selected="false" type="button">List</button>
+      </div>
+
+      <div id="keyTabPanel" class="tab-panel active">
+        <div class="board-wrap safelight-zone">
+          <div id="spymasterBoard" class="board board-key" aria-label="Spymaster key"></div>
+        </div>
+      </div>
+
+      <div id="boardTabPanel" class="tab-panel">
+        <div class="board-wrap">
+          <div id="spymasterPublicBoard" class="board" aria-label="Public board as players see it"></div>
+        </div>
+      </div>
+
+      <div id="listTabPanel" class="tab-panel">
+        <div id="spymasterListView" class="list-grid"></div>
+      </div>
+
+      <dialog class="action-dialog" id="cardActionMenu" aria-labelledby="selectedWord">
+        <p class="notation" id="selectedIdentity"></p>
+        <h2 id="selectedWord"></h2>
+        <button id="revealCardButton" class="menu-item menu-primary" type="button">Reveal</button>
+        <button id="newCardButton" class="menu-item" type="button">Swap word</button>
+        <button id="closeCardMenuButton" class="menu-item menu-quiet" type="button">Cancel</button>
+      </dialog>
+    </section>
+  </main>
+
+  <!-- ── OVERLAYS ───────────────────────────────────────────── -->
+  <dialog class="action-dialog" id="redealDialog" aria-labelledby="redealTitle" aria-describedby="redealNotice">
+    <h2 id="redealTitle">New game?</h2>
+    <p class="overlay-sub" id="redealNotice">This ends the current round for both teams. Everyone keeps their seat.</p>
+    <form method="dialog">
+      <button class="menu-item" autofocus>Keep playing</button>
+      <button class="menu-item menu-primary" value="redeal">Deal new cards</button>
+    </form>
+  </dialog>
+
+  <div id="hostKickMenu" class="card-menu" role="menu">
+    <button id="kickCluegiverButton" class="menu-item" type="button" role="menuitem">Remove</button>
+    <button id="closeHostKickMenuButton" class="menu-item menu-quiet" type="button" role="menuitem">Cancel</button>
+  </div>
+
+  <div id="qrOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="qrOverlayHeading">
+    <div class="overlay-plate qr-plate">
+      <p class="notation" id="qrOverlayHeading">Join as spymaster</p>
+      <strong id="qrOverlayCode" class="qr-overlay-code">····</strong>
+      <div class="qr-frame">
+        <img id="qrOverlayImage" class="qr-overlay-image" alt="QR code that opens this room's team picker" />
+      </div>
+      <p class="overlay-sub">Scan to land straight on the team picker. Or type the code above.</p>
+      <button id="closeQrButton" class="btn btn-primary" type="button">Done</button>
+    </div>
+  </div>
+
+  <div id="startTeamOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="startTeamText">
+    <div class="overlay-plate">
+      <p class="notation">First move</p>
+      <strong id="startTeamText" class="overlay-headline">Red starts</strong>
+      <p class="overlay-sub">Nine agents to find. The other side has eight.</p>
+      <button id="dismissStartTeamButton" class="btn btn-primary" type="button">Begin</button>
+    </div>
+  </div>
+
+  <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
+
+  <!-- Load the shared lobby music controller before the game module. -->
+  <script src="/Game-Night/hub/lobby-music.js"></script>
+  <script defer src="/Game-Night/hub/tutorial/tutorial.js"></script>
+  <script src="/Game-Night/hub/room-controls.js"></script>
+  <script type="module" src="app.js?v=agency2"></script>
+</body>
+</html>

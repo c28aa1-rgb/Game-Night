@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#861016"/><stop offset="1" stop-color="#f14d21"/>
+    </linearGradient>
+    <pattern id="ink" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <circle cx="2.5" cy="2.5" r="1.25" fill="#100d16"/>
+    </pattern>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">
+      <path stroke="#e84220" stroke-width="2" d="M0 0v5"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h600v360H0z"/>
+  <circle cx="310" cy="206" r="181" fill="#ffbb58"/>
+  <path fill="#ffe5a4" opacity=".75" d="M0 58l215 184-215-77zM600 3L370 228l230-106z"/>
+  <path fill="url(#ink)" opacity=".42" d="M0 0h600v360H0z"/>
+  <path fill="#6e1518" d="M0 178l28 9v47h10v-32h18v-39h6l9-41 10 41h7v52h16v-18h16v32h48v109H0zm600-12l-24 15v43h-12v-70h-19l-5-45-4 45h-15v50h-33v38h-56v96h168z"/>
+  <path fill="#120f18" d="M0 244h69v-12h32v22h26v-54h9v51h42v89H0zm600-21h-29v32h-24v-19h-31v15h-42v-30h-14v119h140z"/>
+  <path stroke="#ffb245" stroke-dasharray="4 8" stroke-width="8" d="M12 257h84m-84 14h84m397 0h66m17-25h26"/>
+  <!-- Angular coat, raised collar and a single sliver of light below the brim. -->
+  <path fill="#0c0e17" d="M0 360v-31l168-75-53-69 133 48 99-25 119-35-58 84 192 75v28Z"/>
+  <path fill="#ffb653" d="M122 191l125 48 52 89-87-88zm333-10-92 42-42 89 75-101z"/>
+  <path fill="#d72c19" d="M223 163l18 69 72 71 63-84 13-89z"/>
+  <path fill="#0b0e16" d="M226 133l19 91 69 65 54-74 21-92z"/>
+  <path fill="#ffbc5c" d="M258 181l48 6-11 4-20-1zm69 3 35-18-12 15-19 6zm-12 5 13 25-16 4 8-8z"/>
+  <path fill="#0b0e16" d="M205 139l14-73q2-16 18-16l43 5 66-22q13-3 18 8l40 77z"/>
+  <path fill="url(#hatch)" d="M225 68l45 7-21 47-37 7zm122-25 37 64-15-2z"/>
+  <path fill="#982019" d="M210 116l180-33 11 23-197 36z"/>
+  <path fill="#0a0d15" d="M83 188q16-27 133-63l181-29q94-16 117-4-26 30-197 63-169 34-234 33z"/>
+  <path fill="#ffba54" d="M90 187q262-38 418-94-42 38-243 72z"/>
+  <path fill="url(#hatch)" d="M46 325l132-61 71 61-89-31zm360-57 123 55-104-28-82 31z"/>
+</svg>

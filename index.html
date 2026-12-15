@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html data-base="/Game-Night/" data-backend="https://game-night-qnpb.onrender.com" lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Game Night</title>
+<meta name="description" content="Pick a screen. Gather a room. Party games, music, and friendly competition for your next game night." />
+<link rel="canonical" href="https://c28aa1-rgb.github.io/Game-Night/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Game Night" />
+<meta property="og:title" content="Game Night" />
+<meta property="og:description" content="Pick a screen. Gather a room. Party games, music, and friendly competition for your next game night." />
+<meta property="og:url" content="https://c28aa1-rgb.github.io/Game-Night/" />
+<meta property="og:image" content="https://c28aa1-rgb.github.io/Game-Night/hub/art/game-night-share-square-v2.jpg" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="1200" />
+<meta property="og:image:alt" content="Colorful dice, cards, a record, a color fan, and a phone gathered on a dark background." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Game Night" />
+<meta name="twitter:description" content="Pick a screen. Gather a room. Party games, music, and friendly competition for your next game night." />
+<meta name="twitter:image" content="https://c28aa1-rgb.github.io/Game-Night/hub/art/game-night-share-v1.jpg" />
+<meta name="twitter:image:alt" content="Game Night — Pick a screen. Gather a room. Colorful dice, cards, a record, and a phone on a dark background." />
+<link rel="icon" type="image/svg+xml" href="/Game-Night/hub/favicon.svg" />
+<link rel="apple-touch-icon" sizes="180x180" href="/Game-Night/hub/apple-touch-icon.png" />
+<meta name="theme-color" content="#0c1420" />
+<link rel="preload" href="/Game-Night/hub/fonts/bowlby.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/Game-Night/hub/tv-guide/launcher.css" />
+<link rel="stylesheet" href="/Game-Night/hub/home.css" />
+<script defer src="/Game-Night/hub/tv-guide/launcher.js"></script>
+<script defer src="/Game-Night/hub/home.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3a6 6 0 0 1 4 6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="shuffle" viewBox="0 0 24 24"><path d="M2 6h2c7 0 7 12 14 12h4m-4-4 4 4-4 4M2 18h2q3 0 5-3M15 8q1-2 4-2h3m-4-4 4 4-4 4"/></symbol>
+  </svg>
+  <header class="cover">
+    <div class="wrap">
+      <h1>
+        <picture>
+          <source media="(max-width: 615px)" srcset="/Game-Night/hub/art/game-night-title.svg#stacked"/>
+          <img src="/Game-Night/hub/art/game-night-title.svg" alt="Game Night" width="1040" height="240"/>
+        </picture>
+      </h1>
+      <p>Party games for one big screen and a room full of friends.</p>
+      <div class="actions">
+        <button class="action" type="button" id="join" aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+          Join a room
+        </button>
+        <button class="action secondary" type="button" data-tv-guide aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13.5" rx="2.5"/><path d="M8 21h8M12 17.5V21"/></svg>
+          TV setup
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="games">
+    <div class="toolbar">
+      <h2>Pick a game</h2>
+      <span id="count" aria-live="polite">9 games</span>
+      <label class="filter">
+        <svg aria-hidden="true"><use href="#people"/></svg>
+        <select aria-label="Group size" id="size">
+          <option value="0">All groups</option>
+          <option value="2">2 players</option><option value="3">3 players</option>
+          <option value="4">4 players</option><option value="5">5 players</option>
+          <option value="6">6 players</option><option value="7">7 players</option>
+          <option value="8">8 players</option><option value="9">9 players</option>
+          <option value="10">10 players</option><option value="11">11 players</option>
+          <option value="12">12 players</option><option value="13">13+ players</option>
+        </select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </label>
+      <button id="pick" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#shuffle"/></svg>Pick for me</button>
+    </div>
+    <div class="shelf">
+      <a class="card" href="/Game-Night/hitster/" data-min="2" data-max="10"
+         data-tagline="Hear a song, guess the year, build your timeline." data-setup="TV + phones · Spotify Premium">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/hitster.webp" alt="Hitster" width="1200" height="675" decoding="async" />
+          
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>2–10 players</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>20–40 min</span>
+          <span class="age">Ages 13+</span>
+        </div>
+      </a>
+
+      <a class="card" href="/Game-Night/codenames/" data-min="4" data-max=""
+         data-tagline="One word, many meanings. Get your team to the right cards." data-setup="board on a TV, spymasters on phones">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/codenames.webp" alt="Codenames" width="1200" height="675" decoding="async" />
+          
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>4+ players</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>15–30 min</span>
+          <span class="age">Ages 10+</span>
+        </div>
+      </a>
+
+      <a class="card" href="/Game-Night/mafia/" data-min="5" data-max="12"
+         data-tagline="Trust some. Question all. Survive together." data-setup="TV narrates, phones decide">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/mafia.webp" alt="Mafia" width="1200" height="675" decoding="async" />
+          
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>5–12 players</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>15–60 min</span>
+          <span class="age">Ages 7+</span>
+        </div>
+      </a>
+
+      <a class="card" href="/Game-Night/hues-cues/" data-min="2" data-max="10"
+         data-tagline="One word. Four hundred and eighty colours." data-setup="TV + phones">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/hues-cues.webp" alt="Hues &amp; Cues" width="1200" height="675" decoding="async" />
+          
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>2–10 players</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>30–60 min</span>
+          <span class="age">Ages 8+</span>
+        </div>
+      </a>
+
+      <a class="card" href="/Game-Night/wavelength/" data-min="4" data-max=""
+         data-tagline="Find the exact point where your minds meet." data-setup="TV + 4 phones">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/wavelength.webp" alt="Wavelength" width="1200" height="675" decoding="async" />
+          
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>4+ players</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>15–30 min</span>
+          <span class="age">Ages 11+</span>
+        </div>
+      </a>
+
+      <a class="card" href="/Game-Night/chameleon/" data-min="4" data-max="12"
+         data-tagline="Blend in. Figure it out. Don’t get caught." data-setup="TV + phones">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/chameleon.webp" alt="Chameleon" width="1200" height="675" decoding="async" />
+          <span class="badge">In progress</span>
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>4–12 players</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>15–30 min</span>
+          <span class="age">Ages 10+</span>
+        </div>
+      </a>
+
+      <a class="card" href="/Game-Night/herd-mentality/" data-min="4" data-max="12"
+         data-tagline="Match the crowd. Build your herd. Avoid the Pink Cow." data-setup="TV + phones">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/herd-mentality.webp" alt="Herd Mentality" width="1200" height="675" decoding="async" />
+          
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>4–12 players</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>20–30 min</span>
+          <span class="age">Ages 10+</span>
+        </div>
+      </a>
+
+      <a class="card" href="/Game-Night/karaoke/" data-min="2" data-max=""
+         data-tagline="Pick a song, pass the mic, and own the room." data-setup="TV + phones">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/karaoke.webp" alt="Karaoke" width="1200" height="675" decoding="async" />
+          
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>2+ singers</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>Flexible</span>
+          <span class="age">All ages</span>
+        </div>
+      </a>
+
+      <a class="card" href="/Game-Night/draft/" data-min="2" data-max=""
+         data-tagline="Spin the wheel, split the room into two, three or four teams." data-setup="one screen">
+        <div class="frame">
+          <img src="/Game-Night/hub/art/draft.webp" alt="Draft Night" width="1200" height="675" decoding="async" />
+          
+        </div>
+        <div class="facts">
+          <span><svg aria-hidden="true"><use href="#people"/></svg>2+ players</span>
+          <span><svg aria-hidden="true"><use href="#clock"/></svg>5 min</span>
+          <span class="age">No limit</span>
+        </div>
+      </a></div>
+  </main>
+
+  <dialog id="room" aria-labelledby="join-title">
+    <button class="close" type="button" aria-label="Close">×</button>
+    <h2 id="join-title">Join a room</h2>
+    <form id="entry">
+      <label for="code">Enter the room code on the TV.</label>
+      <input id="code" placeholder="ABCD" autocomplete="off" spellcheck="false" autocapitalize="characters" required pattern="[A-Za-z0-9]{4,6}" minlength="4" maxlength="6" title="4 to 6 letters or numbers" autofocus />
+      <p role="alert" id="error"></p>
+      <button class="action" type="submit">Join game →</button>
+    </form>
+  </dialog>
+  <dialog id="choice" aria-labelledby="choice-title">
+    <button class="close" type="button" aria-label="Close">×</button>
+    <h2 id="choice-title">Tonight’s pick</h2>
+    <div id="selection"></div>
+    <p id="tagline"></p>
+    <p id="setup"></p>
+    <div class="actions">
+      <a class="action" id="play">Play now →</a>
+      <button type="button" id="again"><svg aria-hidden="true"><use href="#shuffle"/></svg>Pick again</button>
+    </div>
+  </dialog>
+</body>
+</html>
