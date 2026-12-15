@@ -21,13 +21,18 @@ test('all game routes, metadata and local assets are present under the Pages pre
   const files = fs.readdirSync(output, { recursive: true });
   const read = file => fs.readFileSync(path.join(output, file), 'utf8');
   const hub = read('index.html');
+  const notice = 'src="/Game-Night/hub/link-notice.js"';
+  assert.ok(hub.includes(notice));
+  assert.ok(!read('callback/index.html').includes(notice));
   assert.ok(hub.includes('href="' + site.href + '"'));
   for (const game of games) {
     assert.ok(hub.includes('href="/Game-Night/' + game.id + '/"'));
     assert.ok(files.includes(game.id + '/index.html'));
+    assert.ok(read(game.id + '/index.html').includes(notice));
     if (game.type === 'node') {
       for (const page of ['play', 'tv']) {
         const pageFile = game.id + '/' + page + '/index.html';
+        assert.ok(!read(pageFile).includes(notice));
         assert.ok(read(pageFile).includes('/Game-Night/socket.io/socket.io.js'), pageFile);
       }
     }
@@ -66,7 +71,12 @@ test('Render redirects only page routes and retains room and Spotify parameters'
   const get = (route, options) => fetch('http://127.0.0.1:' + server.address().port + route,
     { redirect: 'manual', ...options });
   for (const [from, to] of [
-    ['/', ''], ['/mafia/tv?room=MIST', 'mafia/tv/?room=MIST'],
+    ['/', '?gn_from=render'],
+    ['/?x=a%2Bb', '?x=a%2Bb&gn_from=render'],
+    ['/mafia', 'mafia/?gn_from=render'],
+    ['/codenames/', 'codenames/?gn_from=render'],
+    ['/?room=LEAF', '?room=LEAF'],
+    ['/mafia/tv?room=MIST', 'mafia/tv/?room=MIST'],
     ['/chameleon/?room=LEAF', 'chameleon/play/?room=LEAF'],
     ['/karaoke/?join=MUSE', 'karaoke/?join=MUSE'],
     ['/callback?code=a%2Bb&state=x', 'callback/?code=a%2Bb&state=x'],

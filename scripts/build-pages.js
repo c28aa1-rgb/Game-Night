@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const games = require('../games/registry');
 const { renderHub } = require('../lib/hub');
-const { backend, site } = require('../lib/pages');
+const { backend, site, landingPages } = require('../lib/pages');
 
 const root = path.resolve(__dirname, '..');
 const base = site.pathname;
@@ -43,7 +43,11 @@ function rewrite(text, file) {
 }
 
 function build(output) {
+  const entries = new Set([...landingPages].map(route => route === '/' ? 'index.html' : route.slice(1) + '/index.html'));
   function write(relative, body) {
+    if (entries.has(relative)) {
+      body = body.replace('</head>', '<script defer src="' + base + 'hub/link-notice.js"></script>\n</head>');
+    }
     const file = path.join(output, relative);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, body);
