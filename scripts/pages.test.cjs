@@ -1,0 +1,87 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { once } = require('node:events');
+const express = require('express');
+const games = require('../games/registry');
+
+process.env.RENDER_EXTERNAL_HOSTNAME = 'backend.example';
+process.env.GAME_BACKEND_URL = 'https://backend.example';
+process.env.GAME_PAGES_URL = 'https://owner.github.io/Game-Night/';
+delete process.env.PAGES_REDIRECT;
+const { installPages, destination, joinDestination, site, backend } = require('../lib/pages');
+const { build, rewrite } = require('./build-pages');
+
+test('all game routes, metadata and local assets are present under the Pages prefix', t => {
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'));
+  t.after(() => fs.rmSync(output, { recursive: true, force: true }));
+  build(output);
+  const files = fs.readdirSync(output, { recursive: true });
+  const read = file => fs.readFileSync(path.join(output, file), 'utf8');
+  const hub = read('index.html');
+  assert.ok(hub.includes('href="' + site.href + '"'));
+  for (const game of games) {
+    assert.ok(hub.includes('href="/Game-Night/' + game.id + '/"'));
+    assert.ok(files.includes(game.id + '/index.html'));
+    if (game.type === 'node') {
+      for (const page of ['play', 'tv']) {
+        const pageFile = game.id + '/' + page + '/index.html';
+        assert.ok(read(pageFile).includes('/Game-Night/socket.io/socket.io.js'), pageFile);
+      }
+    }
+  }
+  assert.ok(!files.some(file => /(^|[/\\])(?:\.env|node_modules|server\.js|package\.json|songs\.json)$/.test(file)));
+  for (const file of files.filter(name => /\.(html|css)$/.test(name))) {
+    const content = read(file);
+    for (const [, ref] of content.matchAll(/(?:href=|src=|url\()\s*["']?(\/[^/"'?#)\s][^"'?#)\s]*)/g)) {
+      assert.ok(ref.startsWith(site.pathname), file + ' references ' + ref);
+      const relative = ref.slice(site.pathname.length);
+      assert.ok(fs.existsSync(path.join(output, relative)), 'Missing ' + ref + ' in ' + file);
+    }
+  }
+  assert.ok(read('socket.io/socket.io.js').includes(backend));
+  assert.ok(read('chameleon/assets/tv.js').includes(backend + '/chameleon/api/join-info'));
+  assert.ok(read('callback/index.html').includes('data-backend="' + backend + '"'));
+  assert.ok(read('hub/game-menu.js').includes("location.assign('/Game-Night/')"));
+});
+
+test('API calls go to Render and Spotify paths and Socket.IO namespaces stay intact', () => {
+  assert.equal(rewrite("io('/mafia'); fetch('/mafia/api/lobby');", 'tv.js'),
+    "io('/mafia'); fetch('https://backend.example/mafia/api/lobby');");
+  assert.equal(rewrite("spotifyFetch('/me/player')", 'tv.js'), "spotifyFetch('/me/player')");
+  assert.equal(destination('/hitster/?invalid'), null);
+  assert.equal(destination('//untrusted.example'), null);
+  assert.equal(joinDestination('/codenames/', 'H7CI'), site.href + 'codenames/?room=H7CI');
+});
+
+test('Render redirects only page routes and retains room and Spotify parameters', async t => {
+  const app = express();
+  installPages(app);
+  app.use((req, res) => res.sendStatus(200));
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const get = (route, options) => fetch('http://127.0.0.1:' + server.address().port + route,
+    { redirect: 'manual', ...options });
+  for (const [from, to] of [
+    ['/', ''], ['/mafia/tv?room=MIST', 'mafia/tv/?room=MIST'],
+    ['/chameleon/?room=LEAF', 'chameleon/play/?room=LEAF'],
+    ['/karaoke/?join=MUSE', 'karaoke/?join=MUSE'],
+    ['/callback?code=a%2Bb&state=x', 'callback/?code=a%2Bb&state=x'],
+  ]) {
+    const res = await get(from);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), site.href + to);
+  }
+  for (const route of ['/healthz', '/api/config', '/j/LEAF', '/socket.io/', '/karaoke-api/rooms/TEST/events']) {
+    assert.equal((await get(route)).status, 200);
+  }
+  const preflight = await get('/codenames/api/join-code', { method: 'OPTIONS', headers: { Origin: site.origin } });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), site.origin);
+  assert.match(preflight.headers.get('access-control-allow-methods'), /DELETE/);
+  const other = await get('/api/sets', { headers: { Origin: 'https://other.example' } });
+  assert.equal(other.headers.get('access-control-allow-origin'), null);
+});

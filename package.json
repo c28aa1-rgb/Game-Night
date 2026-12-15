@@ -10,6 +10,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "build:pages": "node scripts/build-pages.js",
+    "test:pages": "node --test scripts/pages.test.cjs",
     "build:hitster": "node scripts/build-hitster.js",
     "build:tutorial": "node scripts/build-tutorial.js",
     "build:tv-guide": "node scripts/build-tv-guide.js",

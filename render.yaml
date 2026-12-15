@@ -10,10 +10,10 @@ services:
     plan: free
     buildCommand: npm install --omit=dev
     startCommand: npm start
-    healthCheckPath: /
+    healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
-        value: "20"
+        value: "22.23.4"
       # Hitster needs this to play music. Everything else — Codenames, Draft
       # Night, Mafia — runs without it, so an unset value only costs you
       # Hitster. Set it in the Render dashboard rather than here.

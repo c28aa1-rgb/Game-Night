@@ -33,8 +33,10 @@
       .then((returnTo) => { location.replace(returnTo); })
       .catch((err) => {
         document.getElementById('headline').textContent = 'Spotify did not connect';
-        document.getElementById('detail').innerHTML =
-          `${err.message} <br /><br /><a href="/hitster/tv">Back to the TV screen</a>`;
+        const link = document.createElement('a');
+        link.href = '/hitster/tv';
+        link.textContent = 'Back to the TV screen';
+        document.getElementById('detail').replaceChildren(err.message, document.createElement('br'), link);
       });
   </script>
 </body>

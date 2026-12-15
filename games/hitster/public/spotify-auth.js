@@ -25,7 +25,8 @@
     'playlist-modify-private',
   ].join(' ');
 
-  const redirectUri = `${location.origin}/callback`;
+  // Keep the registered Spotify callback on Render even when the TV runs on Pages.
+  const redirectUri = `${document.documentElement.dataset.backend || location.origin}/callback`;
 
   function readStore() {
     try {

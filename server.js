@@ -26,52 +26,15 @@ const PORT = Number(process.env.PORT) || 3000;
 // ---------------------------------------------------------------------------
 
 const HUB_DIR = path.join(__dirname, 'hub');
-const hubTemplate = fs.readFileSync(path.join(HUB_DIR, 'template.html'), 'utf8');
-// Optional canonical domain; otherwise use the request's host and proxy-aware
-// protocol so previews work on both local development and deployed domains.
+const { renderHub, esc } = require('./lib/hub');
+const { installPages, joinDestination } = require('./lib/pages');
 const siteOrigin = process.env.SITE_URL ? new URL(process.env.SITE_URL).origin : null;
 
-/** Escape anything from the registry before it lands in the hub's markup. */
-function esc(value) {
-  return String(value).replace(/[&<>"']/g, (ch) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[ch]);
-}
-
-function renderCards() {
-  return games
-    .map((game) => {
-      const href = game.href || game.basePath;
-      const [range, ...setup] = (game.players || 'Any number').split(' · ');
-      const players = range.replace('-', '–');
-      const [min, max] = players.match(/\d+/g) || [];
-      const badge = game.status === 'draft' ? '<span class="badge">In progress</span>' : '';
-      return `
-      <a class="card" href="${esc(href)}" data-min="${min || 0}" data-max="${max || ''}"
-         data-tagline="${esc(game.tagline || '')}" data-setup="${esc(setup.join(' · '))}">
-        <div class="frame">
-          <img src="${esc(game.art)}" alt="${esc(game.name)}" width="1200" height="675" decoding="async" />
-          ${badge}
-        </div>
-        <div class="facts">
-          <span><svg aria-hidden="true"><use href="#people"/></svg>${esc(players)}</span>
-          <span><svg aria-hidden="true"><use href="#clock"/></svg>${esc((game.time || 'Flexible').replace('-', '–'))}</span>
-          <span class="age">${/^\d/.test(game.age) ? 'Ages ' : ''}${esc(game.age || 'All ages')}</span>
-        </div>
-      </a>`;
-    })
-    .join('\n');
-}
+installPages(app);
 
 app.get('/', (req, res) => {
-  const count = `${games.length} game${games.length === 1 ? '' : 's'}`;
   const origin = siteOrigin || new URL(`${req.protocol}://${req.get('host')}`).origin;
-  res.type('html').send(
-    hubTemplate
-      .replace('<!--TILES-->', renderCards())
-      .replace('<!--COUNT-->', count)
-      .replaceAll('<!--SITE_ORIGIN-->', esc(origin))
-  );
+  res.type('html').send(renderHub(origin));
 });
 
 // The hub's own assets. Namespaced so no game's static folder can shadow them,
@@ -97,7 +60,7 @@ app.use('/hub', express.static(path.join(HUB_DIR, 'public')));
 app.get('/j/:code', (req, res) => {
   const code = String(req.params.code || '').toUpperCase();
   const room = joinCodes.lookup(code);
-  if (room) return res.redirect(302, `${room.joinPath}?room=${encodeURIComponent(code)}`);
+  if (room) return res.redirect(302, joinDestination(room.joinPath, code));
 
   /*
    * No such room. Almost always a code from a game that has already finished,

@@ -1,5 +1,5 @@
 (() => {
-  const game = location.pathname.split('/')[1];
+  const game = location.pathname.slice((document.documentElement.dataset.base || '/').length).split('/')[0];
   const themedGames = ['hitster', 'hues-cues', 'mafia', 'wavelength', 'chameleon', 'herd-mentality', 'codenames', 'draft', 'karaoke'];
   document.documentElement.dataset.tvGuideTheme = themedGames.includes(game) ? game : 'hub';
   let loading;
