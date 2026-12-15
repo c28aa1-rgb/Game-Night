@@ -1,6 +1,6 @@
 # Arcade
 
-Party games behind one hub page, served by one Express process.
+Party games with a shared hub. GitHub Pages serves the public site and Render runs the live game server. Locally, Express serves both.
 
 ```
 /                 hub landing page
@@ -396,6 +396,30 @@ one TV and ten phones with simulated Spotify, microphone and LRCLIB input.
 
 ## Deploying
 
-Nothing here is tied to a host or a domain. It is one Node process serving one
-origin: `npm start` with `PORT` set is all a host needs. Whatever origin it ends
-up on, register `<origin>/callback` as a redirect URI in the Spotify dashboard.
+[Game Night](https://c28aa1-rgb.github.io/Game-Night/) is published from the root of the
+`gh-pages` branch. The server at `https://game-night-qnpb.onrender.com` follows
+`main`. Keep it running for Socket.IO, QR lookups, Karaoke streams and the other
+game APIs. The server keeps rooms in memory, so deploy between games.
+
+1. Rebuild any changed game bundles with their usual build commands and commit
+   them with the source. Run `npm run build:pages` to inspect the generated
+   `_site` directory locally. It contains only public browser files.
+2. Push the source commit to `main`. This updates the Render service.
+3. From that same clean checkout, run `npm run publish:pages` for frontend changes.
+   This tests the static build and pushes a new commit to `gh-pages` only if the
+   files changed. A push to `main` alone leaves the Pages site unchanged.
+
+Render responds to browser page requests with a temporary HTTP redirect.
+Old QR codes still use `/j/CODE` on the server, then redirect to the matching
+phone page. Render may need to wake up on the first request. Use `/healthz`
+for the service health check and set `PAGES_REDIRECT=false` on Render to
+serve the UI there again. Leave the redirect setting unset during local play.
+
+The registered Spotify redirect URI stays
+`https://game-night-qnpb.onrender.com/callback`. Render forwards the code to
+the TV browser on Pages, where the PKCE verifier was saved. Existing players
+may need to reconnect Spotify once after the domain change.
+
+For a separate staging deployment, set `GAME_PAGES_URL` (including the project
+path) and `GAME_BACKEND_URL` (an origin) for both the server and the static
+build. Keep these settings public and never add API secrets to the site build.

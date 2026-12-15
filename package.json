@@ -11,6 +11,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "build:pages": "node scripts/build-pages.js",
+    "publish:pages": "npm run test:pages && node scripts/publish-pages.js",
     "test:pages": "node --test scripts/pages.test.cjs",
     "build:hitster": "node scripts/build-hitster.js",
     "build:tutorial": "node scripts/build-tutorial.js",
