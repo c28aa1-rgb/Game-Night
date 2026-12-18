@@ -167,20 +167,54 @@
 .live-lyrics, .verse {
   pointer-events: none;
   min-width: 0;
-  font: 760 min(3.1vw, 5vh)/1.22 HitsterInter, var(--font-display);
-  letter-spacing: -.025em;
+  font: 820 min(3.25vw, 5.3vh)/1.36 HitsterInter, var(--font-display);
+  letter-spacing: -.035em;
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
   text-shadow: 0 2px 8px #100704;
 }
-.caption { width: 100%; }
+.caption { width: 100%; --direction: to right; }
+.caption:dir(rtl) { --direction: to left; }
+.caption span { display: inline-block; max-width: 100%; vertical-align: middle; }
 .caption .upcoming { color: var(--muted); }
-.caption .sung { color: var(--text); }
+.caption .sung { color: var(--text); text-shadow: 0 .055em #64200e, 0 .1em .24em #100704; }
 .caption .singing {
-  color: #ffce52;
-  text-decoration: underline .07em;
-  text-underline-offset: .12em;
+  position: relative;
+  color: #ffcb43;
+  text-shadow: none;
+  filter: drop-shadow(0 .055em #ac3110) drop-shadow(0 .03em .25em #ff6c153d);
+}
+@supports (background-clip: text) {
+  .caption .singing {
+    background: linear-gradient(var(--direction), #ffe36b calc(var(--sweep) - .4em), #ffb32f calc(var(--sweep) + .4em));
+    background-clip: text;
+    color: transparent;
+  }
+}
+/* The brush stroke and its glint share the word's timing, never its layout. */
+.caption .singing::before, .caption .singing::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.caption .singing::before {
+  inset: auto -.05em .025em;
+  height: .15em;
+  background: linear-gradient(var(--direction), #ffbd29 var(--sweep), #ff5d24 var(--sweep));
+  clip-path: polygon(0 54%, 8% 39%, 23% 22%, 48% 9%, 72% 10%, 92% 23%, 100% 38%, 76% 41%, 53% 52%, 26% 72%, 4% 100%);
+}
+.caption .singing::after {
+  width: .32em;
+  height: .32em;
+  bottom: -.045em;
+  inset-inline-start: calc(var(--sweep) - .16em);
+  background: #fff3a5;
+  clip-path: polygon(50% 0, 62% 36%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 36%);
+}
+@media (forced-colors: active) {
+  .caption .singing { color: CanvasText; text-decoration: underline; filter: none; }
+  .caption .singing::before, .caption .singing::after { display: none; }
 }
 .live-lyrics { display: grid; align-items: center; height: 27vh; flex: 0 0 35%; }
 .live-lyrics .upcoming { visibility: hidden; }
@@ -197,6 +231,24 @@
   margin-top: 4vh;
   font-size: min(4.4vw, 6vh, 5rem);
 }
+/* On the reveal, frame short lines with a pair of tapered record grooves. */
+.verse .caption {
+  position: relative;
+  width: fit-content;
+  justify-self: center;
+  --groove: min(2.6em, (88vw - 100%) / 2 - .5em);
+}
+.verse .caption::before, .verse .caption::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - .17em);
+  width: max(0px, var(--groove));
+  height: .34em;
+  background: linear-gradient(90deg, transparent, #fa4c1b 56%, #ffca51);
+  clip-path: polygon(0 0, 77% 0, 77% 13%, 0 13%, 0 43%, 100% 43%, 100% 57%, 0 57%, 0 87%, 77% 87%, 77% 100%, 0 100%);
+}
+.verse .caption::before { right: calc(100% + .5em); }
+.verse .caption::after { left: calc(100% + .5em); transform: scaleX(-1); }
 .demo-controls { position: fixed; right: 1rem; bottom: 1rem; z-index: 45; display: flex; gap: .4rem; }
 .demo-controls .btn { min-height: 38px; padding: 0 .85rem; font-size: .9rem; text-decoration: none; }
 .tv.demo .stage { padding-bottom: 4.2rem; }

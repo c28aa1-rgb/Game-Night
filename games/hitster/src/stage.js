@@ -175,11 +175,21 @@ function renderWords(line, index, time) {
     }
     node.replaceChildren(caption);
   }
+  // Read the playhead directly so the glint pauses and seeks with the vocal.
+  // Keep the accent still on rapid syllables and for reduced motion.
+  const caption = node.firstElementChild;
+  const duration = word.endTime - word.time;
+  const progress = reduced.matches || duration < .28 ? 1
+    : Math.min(1, Math.max(0, (time - word.time) / duration));
+  if (phrase.progress !== progress) {
+    caption.style.setProperty('--sweep', (progress * 100).toFixed(1) + '%');
+    phrase.progress = progress;
+  }
   if (phrase.index === index) return;
   phrase.index = index;
   // Reserve the entire phrase so highlighting never moves the other words.
   // Only the reveal shows upcoming lyrics ahead of their timestamps.
-  for (const [i, span] of Array.from(node.firstElementChild.children).entries()) {
+  for (const [i, span] of Array.from(caption.children).entries()) {
     const offset = i + phrase.start - index;
     span.className = offset === 0 ? 'singing' : offset < 0 ? 'sung' : 'upcoming';
   }
