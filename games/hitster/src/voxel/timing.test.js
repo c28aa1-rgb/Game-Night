@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLrc, activeLineIndex } from './lrclib.js';
-import { inferPulse, alignEstimates } from './rhythm.js';
+import { inferPulse, alignEstimates, smoothPulse } from './rhythm.js';
 import { vocalWeight, wordAnimationDuration, distributeWords } from './wordTiming.js';
 import { PlaybackClock, STOPPED } from './playback.js';
 
@@ -156,6 +156,27 @@ test('regular entrances retain their pickup phase and sparse or irregular lyrics
   assert.equal(inferPulse(anchors.slice(0,5)), null);
   const uneven = [1.3,2.25,3.13,4.561,6.9,8,9.27,10,12.2,15.5,17.8,20,22.9,30.1,32.9,35.3];
   assert.equal(inferPulse(uneven.map(time => ({time, text:'Line'}))), null);
+});
+
+test('light pulses rise and fall on each beat without snapping after a delayed frame', () => {
+  for (const bpm of [75, 120, 165]) {
+    const frames = Math.round(30 * 60 / bpm);
+    let level = 0;
+    for (let beat = 0; beat < 5; beat++) {
+      const start = level;
+      let peak = 0;
+      for (let i = 0; i < frames; i++) {
+        const next = smoothPulse(level, Math.exp(-5 * i / frames), 1000 / 30);
+        assert.ok(Math.abs(next - level) <= .16001);
+        peak = Math.max(peak, next);
+        level = next;
+      }
+      assert.ok(peak - start > .15 && peak - level > .15);
+    }
+  }
+  assert.ok(smoothPulse(0, 1, 5000) <= .16);
+  assert.ok(smoothPulse(1, 0, 5000) >= .84);
+  assert.equal(smoothPulse(0, 0, 33), 0);
 });
 
 test('a held final note does not slow the entire phrase', () => {

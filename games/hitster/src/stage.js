@@ -1,9 +1,8 @@
 import { animate } from 'motion/mini';
 import { PlaybackClock } from './voxel/playback.js';
 import { fetchLyrics, activeLineIndex, parseLrc } from './voxel/lrclib.js';
-import { inferPulse } from './voxel/rhythm.js';
-import { kineticFrame } from './voxel/kinetic.js';
-import { wordAnimationDuration } from './voxel/wordTiming.js';
+import { inferPulse, smoothPulse } from './voxel/rhythm.js';
+import { kineticPhrases } from './voxel/kinetic.js';
 import { createLights, roomPulse } from './lights.js';
 
 const byId = id => document.getElementById(id);
@@ -149,7 +148,7 @@ function isClue(text) {
   return tokens(text).some(token => masked.has(token) || /^(?:18|19|20)\d\d$/.test(token));
 }
 
-function renderWords(line, index, time, lineIndex) {
+function renderWords(line, index, time) {
   const guessing = phase === 'playing' || phase === 'steal_placing';
   const node = guessing ? liveStage : verse;
   if (!node) return;
@@ -162,49 +161,42 @@ function renderWords(line, index, time, lineIndex) {
     phrase = null;
     return;
   }
-  if (phrase?.line === line && phrase.index === index) return;
-  if (!guessing) node.parentElement.classList.add('has-lyrics');
-  const frame = kineticFrame(line, time, lineIndex);
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '-370 -230 740 460');
-  const previous = phrase?.key === frame.key && index === phrase.index + 1 ? phrase.words : [];
-  phrase = {line, index, key: frame.key, words: frame.words};
-  const duration = Math.max(0, Math.min(word.endTime - time, wordAnimationDuration(word)));
-  for (const [i, slot] of frame.words.entries()) {
-    const text = document.createElementNS(svg.namespaceURI, 'text');
-    const hidden = guessing && isClue(slot.text);
-    text.textContent = hidden ? '•••' : slot.text;
-    text.setAttribute('text-anchor', 'middle');
-    text.setAttribute('dominant-baseline', 'central');
-    text.setAttribute('class', slot.current ? 'singing' : slot.short ? 'sung short' : 'sung');
-    text.setAttribute('font-size', hidden ? Math.min(144, slot.size) : slot.size);
-    const pose = (x, y, angle, scale) => 'translate(' + x + 'px,' + y + 'px) rotate(' + angle + 'deg) scale(' + scale + ')';
-    const end = pose(slot.x, slot.y, reduced.matches ? 0 : slot.rotate, 1);
-    text.style.transform = end;
-    svg.append(text);
-    if (!reduced.matches && duration > 0) {
-      const from = previous[i];
-      const start = from ? pose(from.x, from.y, from.rotate, from.size / slot.size)
-        : pose(slot.x, slot.y + 24, slot.rotate - 6, .82);
-      text.animate([{transform:start}, {transform:end}], {
-        duration:duration*1000, easing:'cubic-bezier(.16,1,.3,1)',
-      });
+  if (phrase?.line !== line || index < phrase.start || index >= phrase.end) {
+    if (!guessing) node.parentElement.classList.add('has-lyrics');
+    const range = kineticPhrases(line.words).find(p => index >= p.start && index < p.end);
+    phrase = { line, ...range };
+    const caption = document.createElement('div');
+    caption.className = 'caption';
+    for (const token of line.words.slice(range.start, range.end)) {
+      const span = document.createElement('span');
+      span.textContent = guessing && isClue(token.text) ? '•••' : token.text;
+      if (caption.childElementCount) caption.append(' ');
+      caption.append(span);
     }
+    node.replaceChildren(caption);
   }
-  node.replaceChildren(svg);
+  if (phrase.index === index) return;
+  phrase.index = index;
+  // Reserve the entire phrase so highlighting never moves the other words.
+  // Only the reveal shows upcoming lyrics ahead of their timestamps.
+  for (const [i, span] of Array.from(node.firstElementChild.children).entries()) {
+    const offset = i + phrase.start - index;
+    span.className = offset === 0 ? 'singing' : offset < 0 ? 'sung' : 'upcoming';
+  }
 }
 
-let frameTime = -Infinity, barTime, barEnergy;
+let frameTime = -Infinity, barTime, barEnergy, energy = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (now - frameTime < 32 || document.hidden) return;
+  const elapsed = now - frameTime;
   frameTime = now;
   const playbackTime = clock.positionAt(now);
   const position = playbackTime + offsetControl.valueAsNumber;
   const lineIndex = clock.sample ? activeLineIndex(lines, position) : -1;
   const line = lines[lineIndex];
   const index = line ? activeLineIndex(line.words, position) : -1;
-  renderWords(line, index, position, lineIndex);
+  renderWords(line, index, position);
   const still = reduced.matches || !moving;
   const playing = clock.sample?.status === 'Playing';
   const word = line?.words[index];
@@ -213,7 +205,8 @@ function frame(now) {
   // seeks, including through gaps between lines. Prefer real room audio.
   const cycles = pulse ? (playbackTime - pulse.origin) / pulse.period : 0;
   const beat = pulse ? Math.exp(-5 * (cycles - Math.floor(cycles))) : 0;
-  const energy = still || !playing ? 0 : mic.read() ?? Math.max(beat, onset * (pulse ? .55 : 1));
+  const target = still || !playing ? 0 : mic.read() ?? Math.max(beat, onset * (pulse ? .55 : 1));
+  energy = still ? 0 : smoothPulse(energy, target, elapsed);
   const t = still ? 0 : phase === 'auth' ? now / 2500 : playbackTime;
   lights(t, energy, phase);
   if (phase === 'playing' || phase === 'steal_placing') {

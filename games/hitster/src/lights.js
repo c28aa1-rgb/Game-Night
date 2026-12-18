@@ -37,26 +37,25 @@ export function createLights(canvas) {
         ctx.rotate(Math.PI);
       }
       const drift = t * .63 + side * 2.6;
-      const glow = ctx.createRadialGradient(.09*w, h, 0, .09*w, h, (.43 + kick*.13)*w);
+      const glow = ctx.createRadialGradient(.09*w, h, 0, .09*w, h, .47*w);
       glow.addColorStop(0, side ? '#c02e06' : '#d74805');
       glow.addColorStop(1, 'transparent');
       ctx.fillStyle = glow;
-      ctx.globalAlpha = intensity * (.42 + kick * .34);
+      ctx.globalAlpha = intensity * .51;
       ctx.fillRect(0,0,w,h);
-      ctx.globalCompositeOperation = 'lighter';
-      // Bend the same family of grooves on each attack. The biggest motion
-      // stays in the two corners, away from the timeline and words.
+      // The beat bends the grooves without changing their brightness.
+      // Normal compositing keeps overlapping strokes from flaring white.
       for (let i = 0; i < 36; i++) {
         const k = i / 35;
         const ripple = Math.sin(drift * 2 + k * 5);
-        const rise = .075 * Math.sin(drift + 2*k) + kick * (.135 - .085*k);
+        const rise = .075 * Math.sin(drift + 2*k) + kick * (.095 - .06*k);
         ctx.beginPath();
         ctx.moveTo(0,h * (.68 + .38*k - rise));
         ctx.bezierCurveTo(.21*w,h*(1.14-.5*k + rise),.34*w,h*(.72+.54*k - rise),.56*w,h*(.98+.095*k + .03*ripple));
-        ctx.bezierCurveTo(.68*w,h*(1.09-.13*k - .15*kick),.79*w,h*(.94+.23*k),w,h*1.12);
+        ctx.bezierCurveTo(.68*w,h*(1.09-.13*k - .095*kick),.79*w,h*(.94+.23*k),w,h*1.12);
         ctx.strokeStyle = palette[Math.floor(4.99*k)];
-        ctx.lineWidth = Math.max(.85, w / 1350) * (1 + kick*.42);
-        ctx.globalAlpha = intensity * (.13 + .23*(1-k) + .17*kick);
+        ctx.lineWidth = Math.max(1, w / 1200);
+        ctx.globalAlpha = intensity * (.17 + .24*(1-k));
         ctx.stroke();
       }
       ctx.restore();

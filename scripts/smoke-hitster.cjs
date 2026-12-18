@@ -63,6 +63,9 @@ async function run(browser) {
   await tv.waitForTimeout(600);
   await tv.waitForSelector('#live-lyrics .singing:text("•••")');
   await tv.waitForSelector('#live-lyrics .sung:text("First")');
+  const firstWord = tv.locator('#live-lyrics .caption span').first();
+  const initialBox = await firstWord.boundingBox();
+  assert.equal(await tv.locator('#live-lyrics').innerText().then(text => text.includes('Secret')), false);
   await shot(tv,'full');
   assert.ok(await tv.locator('.pplayer').evaluateAll(items => items.every(item => {
     const box = item.getBoundingClientRect();
@@ -71,10 +74,13 @@ async function run(browser) {
   await tv.click('#game-menu-btn');
   await tv.locator('#lyrics-offset').fill('-1');
   await tv.waitForSelector('#live-lyrics .singing:text("First")');
+  assert.deepEqual(await firstWord.boundingBox(), initialBox, 'highlighting should not shift the lyrics');
+  await tv.waitForSelector('#live-lyrics .upcoming', {state:'attached'});
+  assert.equal(await tv.locator('#live-lyrics .upcoming').first().isVisible(), false);
   await tv.locator('#lyrics-offset').fill('0');
   await tv.waitForSelector('#live-lyrics .singing:text("•••")');
   await tv.click('#live-switch');
-  await tv.waitForSelector('#live-lyrics svg', {state:'detached'});
+  await tv.waitForSelector('#live-lyrics .caption', {state:'detached'});
   await tv.click('#live-switch');
   await tv.waitForSelector('#live-lyrics .singing:text("•••")');
   await tv.click('#mic-switch');

@@ -1,3 +1,13 @@
+// Ease the beat, lyric and mic inputs alike. Cap the step even after a slow
+// frame or a hidden tab so a single transient can't snap the ribbons outward.
+export function smoothPulse(previous, target, elapsedMs) {
+  const tau = target > previous ? 85 : 165;
+  const blend = 1 - Math.exp(-Math.min(elapsedMs, 50) / tau);
+  const change = Math.max(-.16, Math.min(.16, (target - previous) * blend));
+  const level = previous + change;
+  return level < .001 ? 0 : level;
+}
+
 // Estimate a pulse only when many independent lyric entrances share a phase.
 // No audio is available from the playback APIs. Avoid inventing a beat when
 // the line starts are sparse or the tempo changes through the recording.
