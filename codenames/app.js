@@ -2279,9 +2279,7 @@ function confirmJoinCode(code, token) {
 }
 
 function qrUrlFor(code, size = 200) {
-  // First-party PNG: its payload is only /j/CODE. The server turns loopback
-  // into the TV's LAN address before rendering it, so no third-party QR host
-  // sees the code and the same image works locally and in production.
+  // Generate the PNG on our server so the code stays out of third-party services.
   return `https://game-night-qnpb.onrender.com/codenames/api/join-qr?code=${encodeURIComponent(code)}&size=${Math.round(size)}`;
 }
 

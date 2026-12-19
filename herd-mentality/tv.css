@@ -35,7 +35,7 @@ body { overflow: hidden; }
 .joinblock > div:last-child { display: grid; min-width: 0; }
 .joinblock small { color: var(--muted); font: 700 .78rem/1 var(--utility); text-transform: uppercase; }
 .joinblock b { color: var(--hay); font: 400 min(5vw,8.6vh)/1.15 var(--display); letter-spacing: .04em; }
-.joinblock p { max-width: 27vw; margin: .3rem 0 0; overflow: hidden; color: var(--muted); font-size: .7rem; text-overflow: ellipsis; white-space: nowrap; }
+.joinblock p { max-width: 27vw; margin: .3rem 0 0; overflow-wrap: anywhere; color: var(--muted); font-size: .7rem; }
 .tvlobby__pen { align-self: stretch; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; padding: 1rem; border: 1px solid var(--line); background: #0c1a2b; border-radius: 18px; box-shadow: 0 7px 0 #091321; }
 .tvlobby__pen > header { display: flex; justify-content: space-between; padding-bottom: .8rem; border-bottom: 1px solid var(--line); font: 700 .85rem/1 var(--utility); text-transform: uppercase; }
 .tvlobby__pen > header b { color: var(--hay); }
