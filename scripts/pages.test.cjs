@@ -13,6 +13,7 @@ process.env.GAME_PAGES_URL = 'https://owner.github.io/Game-Night/';
 delete process.env.PAGES_REDIRECT;
 const { installPages, destination, joinDestination, site, backend } = require('../lib/pages');
 const { build, rewrite } = require('./build-pages');
+const joins = require('../lib/join');
 
 test('all game routes, metadata and local assets are present under the Pages prefix', t => {
   const output = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'));
@@ -23,6 +24,11 @@ test('all game routes, metadata and local assets are present under the Pages pre
   const hub = read('index.html');
   const notice = 'src="/Game-Night/hub/link-notice.js"';
   assert.ok(hub.includes(notice));
+  const home = read('hub/home.js');
+  assert.ok(home.includes(backend + '/api/join/'));
+  assert.ok(home.includes(site.pathname + 'karaoke/?join='));
+  assert.ok(!home.includes(backend + '/j/'));
+  assert.ok(hub.includes('pattern="[A-Za-z0-9]{2,8}"'));
   assert.ok(!read('callback/index.html').includes(notice));
   assert.ok(hub.includes('href="' + site.href + '"'));
   for (const game of games) {
@@ -59,6 +65,23 @@ test('API calls go to Render and Spotify paths and Socket.IO namespaces stay int
   assert.equal(destination('/hitster/?invalid'), null);
   assert.equal(destination('//untrusted.example'), null);
   assert.equal(joinDestination('/codenames/', 'H7CI'), site.href + 'codenames/?room=H7CI');
+});
+
+test('production invites open the Pages controller with the original room code', t => {
+  const req = { get: () => 'backend.example', protocol: 'https' };
+  const samples = { 'herd-mentality': 'PASTURE', chameleon: 'INK', codenames: 'H7CI' };
+  for (const game of games.filter(g => g.type === 'node' || g.id === 'codenames')) {
+    const code = samples[game.id] || 'NOTE';
+    const route = game.basePath + (game.id === 'codenames' ? '/' : '/play');
+    assert.ok(joins.claim(code, game.id, route));
+    t.after(() => joins.release(code));
+    const link = joins.joinUrl(req, code.toLowerCase());
+    const path = game.id === 'codenames' ? 'codenames/' : game.id + '/play/';
+    assert.equal(link, site.href + path + '?room=' + code);
+    assert.equal(link, joinDestination(route, code));
+    joins.release(code);
+  }
+  assert.equal(joins.joinUrl(req, 'gone'), site.href + '?room=GONE');
 });
 
 test('Render redirects only page routes and retains room and Spotify parameters', async t => {

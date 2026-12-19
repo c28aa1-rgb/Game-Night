@@ -211,7 +211,7 @@ body.tv::before {
 
 .join__qr img { width: min(200px, 16vw); height: auto; }
 
-.join__url { word-break: break-all; font-size: 0.6rem; letter-spacing: 0.08em; }
+.join__url { text-transform: none; overflow-wrap: anywhere; font-size: 0.6rem; letter-spacing: 0.08em; }
 
 .muster { display: flex; flex-direction: column; min-height: 0; }
 

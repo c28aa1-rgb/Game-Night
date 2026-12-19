@@ -3,9 +3,7 @@
  *
  * The game state stays in Firestore and the browser remains its sole client.
  * This file only reserves its short-lived room code in the site's shared join
- * directory and renders the local QR image. That lets its phones enter through
- * the same short /j/CODE address as the Socket.io games without moving any
- * Firebase state into this server.
+ * directory and renders the QR image. Firebase still owns the game state.
  */
 
 const crypto = require('crypto');
@@ -75,11 +73,7 @@ app.post(`${BASE}/api/join-code/confirm`, (req, res) => {
   res.status(204).end();
 });
 
-/**
- * QR image endpoint rather than a third-party QR service. `joinUrl` swaps a
- * local TV's loopback host for its LAN address, so phones on the same Wi-Fi can
- * scan the exact same generic route that production uses.
- */
+// The shared URL builder handles direct Pages links and local LAN addresses.
 app.get(`${BASE}/api/join-qr`, async (req, res) => {
   const code = normalise(req.query.code);
   if (!CODE.test(code) || !activeCodenamesRoom(code)) return res.sendStatus(404);

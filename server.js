@@ -45,18 +45,17 @@ app.use('/hub', express.static(path.join(HUB_DIR, 'public')));
 // Joining
 // ---------------------------------------------------------------------------
 
-/**
- * The one address every QR code on the site points at.
- *
- * A code on a TV used to encode that game's own join page — /hues-cues/play
- * ?room=HUES — which is long enough that the symbol came out dense and fiddly
- * to scan across a room. Everything now goes through /j/HUES and is forwarded
- * from here, which is fifteen characters shorter and a version or two simpler.
- *
- * It also means the phone does not have to know which game it is joining. The
- * code alone decides, because every room registers its code with lib/join.js
- * the moment it is created.
- */
+// The hub checks the live directory without sending the browser to Render.
+app.get('/api/join/:code', (req, res) => {
+  const code = req.params.code.toUpperCase();
+  const room = joinCodes.lookup(code);
+  res.set('Cache-Control', 'no-store');
+  if (!room) return res.sendStatus(404);
+  const game = games.find(entry => entry.id === room.gameId);
+  res.json({ url: joinDestination(room.joinPath, code), name: game?.name });
+});
+
+// Local QR codes and invitations shared before the move to Pages.
 app.get('/j/:code', (req, res) => {
   const code = String(req.params.code || '').toUpperCase();
   const room = joinCodes.lookup(code);

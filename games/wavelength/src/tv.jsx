@@ -133,7 +133,7 @@ function Lobby({ state, join, notice }) {
       <div className="team-lights">{state.teams.flatMap((team, index) => [<span key={`${index}-clue`} className={team.clueConnected ? 'ready' : ''}>{teamName(index)} CLUE {team.clueConnected ? 'READY' : 'WAITING'}</span>, <span key={`${index}-guess`} className={team.guessConnected ? 'ready' : ''}>{teamName(index)} GUESS {team.guessConnected ? 'READY' : 'WAITING'}</span>])}</div>
     </div>
     <div className="qr-panel">{join?.qr ? <img src={join.qr} alt={`QR code to join room ${state.code}`} /> : <div className="qr-placeholder" />}
-      <strong>{state.code}</strong><span>Scan or visit <em>/j/{state.code}</em></span><small>{notice}</small></div>
+      <strong>{state.code}</strong>{join?.url && <span><em>{join.url.split('://').at(-1)}</em></span>}<small>{notice}</small></div>
   </div>;
 }
 

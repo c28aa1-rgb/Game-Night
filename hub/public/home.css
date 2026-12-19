@@ -101,6 +101,14 @@ dialog::backdrop { background:#0f0916cc }
 dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
 .close { position:absolute; right:9px; top:10px; width:44px; height:44px; font:500 32px/1 DM,sans-serif }
 #entry .action,#code { width:100% }
+#entry:has(:disabled) #join-hint { color:var(--yellow) }
+#entry .action:disabled { cursor:progress; color:var(--ink); background:var(--yellow); transform:none; box-shadow:0 4px var(--ink); opacity:1 }
+#entry .action:disabled::before {
+  content:""; flex:none; width:1em; height:1em; border:3px solid #16131e45;
+  border-top-color:currentColor; border-radius:50%; animation:join-spin .8s linear infinite;
+}
+@keyframes join-spin { to { transform:rotate(1turn) } }
+@media (prefers-reduced-motion:reduce) { #entry .action:disabled::before { animation:none } }
 #code { margin:16px 0; padding:10px; font:700 32px/1.4 DM,sans-serif; text-transform:uppercase; background:var(--ink); letter-spacing:.16em; border:1px solid #847787; border-radius:8px; text-align:center }
 #error { color:#ff9e8f; margin-bottom:12px }
 #tagline { margin:20px 0 6px; font-size:18px; font-weight:700 }

@@ -102,18 +102,11 @@ them directly, and `/api/games` returns the same data as JSON.
 
 ## Joining a room
 
-Every QR code on the site encodes one address — `https://host/j/CODE` — and
-`server.js` forwards it to whichever game claimed that code. Two reasons it
-works that way rather than each game encoding its own join page:
-
-- **The symbol is smaller.** A QR's density comes from how many characters it
-  carries, and `/j/HUES` is fifteen characters shorter than
-  `/hues-cues/play?room=HUES`. That is a version or two off the code somebody
-  is scanning across a room, off a TV.
-- **Codes are unique site-wide.** The games invent four-letter codes from their
-  own vocabularies and those vocabularies overlap — `TONE` is in both Hitster's
-  list and Hues & Cues'. Since a scanned code now has to decide on its own
-  which game it belongs to, it has to mean exactly one room.
+Production QR codes open the game’s GitHub Pages controller directly, for
+example `https://c28aa1-rgb.github.io/Game-Night/mafia/play/?room=IRIS`.
+The hub looks up typed codes using `/api/join/:code` and opens the same
+destination. Karaoke keeps its own directory and uses `?join=CODE`.
+Local QR codes and old Render links still work through `/j/CODE`.
 
 A game with a server does three things to take part, all in `lib/join.js`:
 
@@ -127,10 +120,9 @@ joinCodes.claim(code, '<game id>', '<basePath>/play');  // on createRoom
 joinCodes.release(code);                                // on every path that ends a room
 ```
 
-`joinCodes.joinUrl(req, code)` builds the address to put in the QR, answering a
-loopback request with this machine's LAN address so a phone can actually reach
-it. An unknown code lands on a small page saying the game has finished, rather
-than a bare 404 in somebody's hand.
+`joinCodes.joinUrl(req, code)` uses the configured Pages base in production.
+For local development, it substitutes the computer’s LAN address for loopback
+so phones on the same network can scan the code.
 
 Player names are remembered site-wide under the `arcade.name` localStorage key,
 so you type your name once per evening rather than once per game.

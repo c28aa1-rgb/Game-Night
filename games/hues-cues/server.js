@@ -257,13 +257,7 @@ const PHASES = {
   GAME_OVER: 'game_over',
 };
 
-/*
- * Codes are checked against the whole site, not just this game's rooms. Every
- * QR on the site now encodes /j/CODE and is forwarded on the code alone, so two
- * games holding the same four letters at once would send half a room to the
- * wrong game — and the vocabularies genuinely collide: TONE and GOLD are in
- * Hitster's list too. See lib/join.js.
- */
+// A typed room code must identify one game across the whole site.
 function newCode() {
   const free = CODE_WORDS.filter((word) => !rooms.has(word) && joinCodes.isFree(word));
   if (free.length) return free[Math.floor(Math.random() * free.length)];
@@ -950,12 +944,6 @@ app.get(BASE, page('start.html'));
 app.get(`${BASE}/play`, page('play.html'));
 app.get(`${BASE}/tv`, page('tv.html'));
 
-/*
- * Both of these moved to lib/join.js when every game's QR started encoding the
- * site-wide /j/CODE address rather than this game's own join page. A shorter
- * string makes a less dense symbol, which is the entire point: the code is
- * scanned across a room, off a TV, by whoever is sitting furthest from it.
- */
 const { lanAddress, joinUrl: joinUrlFor } = joinCodes;
 
 /**
