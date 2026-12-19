@@ -138,14 +138,15 @@ so you type your name once per evening rather than once per game.
 ## Herd Mentality answer grouping
 
 Herd Mentality groups exact spelling, punctuation, article, and plural variants
-locally. When more than one group remains, the server asks GPT-5.4 nano for a
+locally. When more than one group remains, the server asks GPT-6 Luna for a
 strict list of duplicate-answer merges, validates the returned IDs, applies the
 merges, and reveals automatically. The request uses low reasoning and a
 shared 7-second deadline. If the primary model is retired or returns a server
-error, the server tries GPT-5.4 mini. Change `HERD_MODEL` and
+error, the server tries GPT-5.6 Luna. Change `HERD_MODEL` and
 `HERD_FALLBACK_MODEL` in Render to switch models without editing code. Both
 must support the Responses API, structured outputs and low reasoning effort.
-Use the same ID for both to disable the second attempt. Without a key or
+The server replaces old GPT-5 nano and GPT-5.4 nano settings with the new
+defaults. Use the same ID for both to disable the second attempt. Without a key or
 a usable response, the game scores the local groups. The API key stays on the server.
 
 The host can merge or split groups after the reveal; either correction restores

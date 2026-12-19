@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Engine = require('./engine');
 const {
-  MODEL, REASONING_EFFORT, TIMEOUT_MS, getMergeSets, groupingPrompt, validateMergeSets,
+  MODEL, REASONING_EFFORT, TIMEOUT_MS, herdModels, getMergeSets, groupingPrompt, validateMergeSets,
 } = require('./review-suggestions');
 const evalCases = require('./answer-grouping-evals.json');
 const deployedEvalCases = require('./deployed-answer-grouping-evals.json');
@@ -148,25 +148,38 @@ test('every labeled evaluation partition is compatible with local grouping and v
   }
 });
 
+test('Herd replaces deprecated nano settings and preserves other model choices', () => {
+  const defaults = { model: 'gpt-6-luna', fallbackModel: 'gpt-5.6-luna' };
+  assert.deepEqual(herdModels({}), defaults);
+  assert.deepEqual(herdModels({ HERD_MODEL: ' gpt-5.4-nano ', HERD_FALLBACK_MODEL: 'gpt-5-nano' }), defaults);
+  assert.deepEqual(herdModels({
+    HERD_MODEL: 'gpt-5-nano-2025-08-07', HERD_FALLBACK_MODEL: 'gpt-5.4-nano-2026-03-17',
+  }), defaults);
+  assert.deepEqual(herdModels({ HERD_MODEL: 'gpt-5.4-nano', HERD_FALLBACK_MODEL: 'gpt-5.4-nano' }),
+    { model: defaults.model, fallbackModel: defaults.model });
+  assert.deepEqual(herdModels({ HERD_MODEL: ' custom ', HERD_FALLBACK_MODEL: 'backup' }),
+    { model: 'custom', fallbackModel: 'backup' });
+});
+
 test('retired model falls back once within the same review deadline', async () => {
   const calls = [];
   const result = await getMergeSets({ question: 'What fruit?', answers: [] }, {
-    model: 'retired', fallbackModel: 'current', apiKey: 'test',
+    ...herdModels({}), apiKey: 'test',
     fetchImpl: async (_url, { signal, body }) => {
       const { model, store } = JSON.parse(body);
       assert.equal(store, false);
       calls.push({ signal, model });
-      if (model === 'retired') return { ok: false, status: 404 };
+      if (model === 'gpt-6-luna') return { ok: false, status: 404 };
       return { ok: true, json: async () => ({ output_text: '{"mergeSets":[]}' }) };
     },
   });
   assert.equal(result.status, 'ok');
-  assert.deepEqual(calls.map(c => c.model), ['retired', 'current']);
+  assert.deepEqual(calls.map(c => c.model), ['gpt-6-luna', 'gpt-5.6-luna']);
   assert.equal(calls[0].signal, calls[1].signal);
 });
 
 test('model failures fall back to local grouping without retrying account errors', async () => {
-  for (const [status, expected] of [[401,1], [429,1], [503,2]]) {
+  for (const [status, expected] of [[401,1], [410,2], [429,1], [503,2]]) {
     let calls = 0;
     const result = await getMergeSets({ question: 'What fruit?', answers: [] }, {
       model: 'primary', fallbackModel: 'backup', apiKey: 'test',

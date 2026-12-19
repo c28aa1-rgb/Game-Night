@@ -1,8 +1,23 @@
 'use strict';
 
 const OPENAI_URL = 'https://api.openai.com/v1/responses';
-const MODEL = process.env.HERD_MODEL?.trim() || 'gpt-5.4-nano';
-const FALLBACK_MODEL = process.env.HERD_FALLBACK_MODEL?.trim() || 'gpt-5.4-mini';
+// Render can retain the old nano IDs after a deploy, including dated snapshots.
+const LEGACY_NANO = new Set([
+  'gpt-5-nano', 'gpt-5-nano-2025-08-07',
+  'gpt-5.4-nano', 'gpt-5.4-nano-2026-03-17',
+]);
+
+function herdModels(env) {
+  const primary = env.HERD_MODEL?.trim();
+  const backup = env.HERD_FALLBACK_MODEL?.trim();
+  const model = !primary || LEGACY_NANO.has(primary) ? 'gpt-6-luna' : primary;
+  // Preserve the opt-out when both settings explicitly name the same model.
+  if (backup && backup === primary) return { model, fallbackModel: model };
+  const fallbackModel = !backup || LEGACY_NANO.has(backup) ? 'gpt-5.6-luna' : backup;
+  return { model, fallbackModel };
+}
+
+const { model: MODEL, fallbackModel: FALLBACK_MODEL } = herdModels(process.env);
 const REASONING_EFFORT = 'low';
 const TIMEOUT_MS = 7000;
 
@@ -115,7 +130,7 @@ async function getMergeSets(
       });
       if (!response.ok) {
         const code = (await response.json?.().catch(() => null))?.error?.code;
-        if (response.status === 404 || response.status >= 500 ||
+        if (response.status === 404 || response.status === 410 || response.status >= 500 ||
             ['model_not_found', 'model_deprecated', 'model_not_available'].includes(code)) continue;
         break;
       }
@@ -160,4 +175,4 @@ function validateMergeSets(mergeSets, groups) {
   }).slice(0, 6) : [];
 }
 
-module.exports = { MODEL, REASONING_EFFORT, TIMEOUT_MS, getMergeSets, groupingPrompt, validateMergeSets };
+module.exports = { MODEL, REASONING_EFFORT, TIMEOUT_MS, herdModels, getMergeSets, groupingPrompt, validateMergeSets };
