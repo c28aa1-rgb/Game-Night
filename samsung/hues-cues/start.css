@@ -1,0 +1,72 @@
+.cover {
+  position:relative; isolation:isolate; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; text-align:center;
+  min-height:100vh; min-height:100vh;
+  padding:clamp(60px,10vh,130px) 12px clamp(64px,8vh,100px);
+  --dial:min(79vw,132vh); --centre:51%; --art-width:min(97vw,148vh);
+}
+.cover .back { position:absolute; z-index:1; top:max(16px,env(safe-area-inset-top)); left:max(16px,env(safe-area-inset-left)) }
+.cover .logotype {
+  display:grid; line-height:.95; font-size:clamp(72px,min(10vw,14vh),185px);
+  width:fit-content; margin:auto; filter:drop-shadow(0 .05em #02030e);
+}
+.cover .rainbow { padding:.05em .05em .02em 0 }
+.and { display:flex; align-items:center; gap:.6em; font:900 .21em/1 DM,sans-serif; letter-spacing:.18em; margin:.28em 0 .52em }
+.and::before,.and::after { content:""; height:.15em; flex:1; border-radius:2px; background:linear-gradient(90deg,#fd2259,#ffbb24) }
+.and::after { background:linear-gradient(90deg,#49dfc1,#408aff) }
+.tag { margin:clamp(12px,2.2vh,28px) 0 0; font-size:clamp(16px,1.53vw,26px); font-weight:600; letter-spacing:-.02em }
+.tag b { color:var(--gold) }
+.picks { margin:clamp(18px,3.6vh,54px) 0 0; display:grid; gap:13px; width:min(46vw,430px) }
+.pick {
+  display:grid; align-items:center; grid-template-columns:auto 1fr auto; gap:18px;
+  padding:clamp(12px,1.75vh,22px) 22px; border-radius:17px;
+  background:#131c31; border:1px solid #53617c; color:var(--chalk); text-align:left;
+  text-decoration:none; box-shadow:0 4px 0 #020413,0 12px 24px #01041355;
+  transition:transform .2s var(--snap),background .2s,border-color .2s;
+}
+.pick:first-child { background:var(--chalk); color:#0a1426; border-color:white; box-shadow:0 4px 0 #ccab74,0 12px 24px #02041388 }
+.pick > span { font-size:14px; font-weight:600 }
+.pick strong { display:block; font-size:clamp(20px,1.7vw,28px); line-height:1.1; margin-bottom:4px; letter-spacing:-.035em; font-weight:900 }
+.pick > span:last-child { font-size:25px }
+.cover svg { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.pick:hover { transform:translateY(-3px); border-color:var(--live) }
+.pick:active { transform:translateY(2px) }
+.meta { color:var(--graphite); font-size:clamp(13px,1.05vw,18px); font-weight:700; margin:clamp(18px,3.5vh,42px) 0 0 }
+.meta i { display:inline-block; vertical-align:middle; width:5px; height:5px; background:#ff6a55; border-radius:50%; margin:0 .62em }
+.meta i+i { background:var(--live) }
+.cover footer { display:flex; position:absolute; bottom:max(12px,env(safe-area-inset-bottom)); gap:24px }
+.cover button { display:inline-flex; align-items:center; gap:8px; cursor:pointer; border:0; background:none; color:var(--chalk); padding:10px 4px; min-height:44px; font:700 15px DM,sans-serif }
+.cover button:hover { color:var(--gold) }
+.cover button svg { color:var(--gold); width:20px; height:20px }
+@media(max-aspect-ratio:6/5) {
+  .cover { --dial:min(110vw,720px); --centre:min(49vw,330px); --art-width:min(103vw,740px); justify-content:start;
+    padding-top:min(25vw,166px); padding-bottom:max(22px,env(safe-area-inset-bottom)) }
+  .scenes { top:var(--centre) }
+  .spectrum::after { background:linear-gradient(transparent 30vw,#060b18 83vw) }
+  .cover .logotype { font-size:min(18vw,120px) }
+  .tag { margin-top:clamp(38px,12vw,62px) }
+  .picks { width:min(94%,440px) }
+  .cover footer { position:static; margin-top:clamp(18px,5vh,52px) }
+  .pick { padding:16px; gap:12px }
+  .pick > span { font-size:clamp(11px,3.2vw,14px) }
+  .pick svg { width:26px }
+  .cover .back { min-height:36px; font-size:13px; top:max(9px,env(safe-area-inset-top)); left:10px }
+}
+@media(max-height:560px) and (orientation:landscape) {
+  .cover { padding:18px 12px 50px }
+  .cover .logotype { font-size:14vh }
+  .tag,.meta { margin-top:8px; font-size:13px }
+  .picks { margin-top:12px; width:min(56vw,380px); gap:8px }
+  .pick { gap:10px; padding:8px 14px }
+  .pick > span { font-size:11px }
+  .pick strong { font-size:17px }
+  .cover footer { bottom:3px }
+}
+@media(max-height:610px) and (orientation:portrait) {
+  .cover { padding-bottom:10px }
+  .cover footer { margin-top:10px }
+  .pick { padding:12px }
+}
+@media(max-height:460px) and (orientation:landscape) {
+  .cover { --centre:42%; --dial:145vh }
+}

@@ -1,0 +1,62 @@
+body.start { min-height:100vh; background:#100b12 }
+.start .skyline svg { position:absolute; right:0; width:max(100vw,145vh) }
+.start .stranger { background:url('/Game-Night/mafia/stranger.svg') no-repeat 89% bottom / auto min(84vh,62vw) }
+.start .stranger::before { content:""; position:absolute; top:0;right:0;bottom:0;left:0; background:linear-gradient(90deg,#0b0910f5 4%,#110c16e8 24%,#160c16a8 42%,transparent 61%),linear-gradient(to top,#090810 0%,transparent 16%) }
+.start .stranger::after { content:""; position:absolute; top:0;right:0;bottom:0;left:0; pointer-events:none; opacity:.14; background:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' width='180' height='180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.85' d='M0 0h180v180H0z'/%3E%3C/svg%3E") }
+.poster { position:relative; min-height:100vh; padding:clamp(18px,4vh,42px) 5vw; display:grid; grid-template-rows:auto 1fr auto; gap:1.2rem }
+.topline, .facts, .back, .flourish, .poster summary { font:400 clamp(11px,1vw,15px)/1.45 var(--font-mono); letter-spacing:.12em; text-transform:uppercase }
+.topline, .back { display:flex; align-items:center; gap:1em }
+.topline { justify-content:space-between; color:var(--brass) }
+.topline::before { content:''; order:1; height:4px; border-block:1px solid #e3aa5366; flex:1 }
+.topline>span { order:2 }
+.back { color:var(--bone); text-decoration:none; padding-block:.4rem }
+.back span { font:1.5rem/1 var(--font-body) }
+.back:hover, .poster summary:hover { color:var(--brass) }
+.poster main, .poster details { width:min(40vw,560px); margin-left:4vw; align-self:center }
+.billing { text-align:center }
+.flourish { display:flex; align-items:center; gap:1em; color:var(--brass); letter-spacing:.24em }
+.flourish::before, .flourish::after {content:''; flex:1; height:7px; border-block:1px solid; background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat}
+.billing h1 { font:400 min(10.8vw,151px)/.96 var(--font-deco); letter-spacing:-.045em; text-transform:uppercase; margin:.095em 0 .065em; text-shadow:0 .035em #a82a22,0 .055em #471118; transform:scaleY(1.13) }
+.tag { font:italic clamp(21px,2.05vw,34px)/1.3 Georgia,serif; margin: .75em 0 .58em }
+.facts { margin:0; letter-spacing:.07em; color:#ffe0b4 }
+.facts i { color:#ff733c; font:normal .68em sans-serif; margin:0 .55em }
+.start nav { margin:clamp(1.65rem,4.4vh,3rem) 0 1rem; display:grid; gap:13px }
+.choice { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:clamp(15px,1.65vw,26px); padding:clamp(14px,1.95vh,24px) clamp(18px,1.8vw,32px); text-decoration:none; color:var(--bone); background:#170e14ed; border:1px solid #bf8143; box-shadow:inset 0 0 0 4px #170e14,inset 0 0 0 5px #86552b60; transition:transform .25s,background .25s }
+.choice:first-child { background:#ffda8e; color:#251218; border-color:#ffe4a4; box-shadow:inset 0 0 0 4px #ffda8e,inset 0 0 0 5px #773e29 }
+.choice:hover,.choice:focus-visible { transform:translateX(5px); background:#481620 }
+.choice:first-child:is(:hover,:focus-visible) { background:#ffe6af }
+.choice svg { width:clamp(25px,2.9vw,44px); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round }
+.choice strong { font:400 clamp(27px,2.55vw,42px)/1 var(--font-display); letter-spacing:.04em; display:block }
+.choice small { font-weight:550; font-size:clamp(12px,1vw,16px); opacity:.86 }
+.choice span:last-child { font-size:28px }
+.guides { display:flex; justify-content:center; align-items:center; gap:16px }
+.start .guides button { display:inline-flex; margin:0; box-shadow:none; background:none; padding:10px; color:#f6deb8; border:0; border-radius:0; font:600 14px var(--font-body); letter-spacing:.01em; text-transform:none; min-height:44px }
+.start .guides button:hover { color:#ffbf60 }
+.start .tutorial-launch::before { color:var(--brass); border:1px solid; width:18px; height:18px; background:none; box-shadow:none }
+.poster summary { cursor:pointer; color:#d4b494; text-align:center; list-style:none; padding:.5rem }
+.poster summary::after {content:' +'}
+.poster details[open] summary::after {content:' −'}
+.poster details p { line-height:1.6; margin:8px 0; font-size:15px }
+@media(max-aspect-ratio:6/5) {
+  .poster main, .poster details { margin-left:0; width:48vw }
+  .billing h1 { font-size:13vw }
+  .start .skyline svg { right:-23vw; width:145vh }
+  .start .stranger { background-position:125% bottom; background-size:auto 61vh }
+}
+@media(max-width:760px), (max-aspect-ratio:4/5) {
+  .poster { padding: max(12px,env(safe-area-inset-top)) 5vw max(14px,env(safe-area-inset-bottom)); gap:6px }
+  .poster main, .poster details { width:min(100%,470px); justify-self:center; margin:0 }
+  .poster main { align-self:end; padding-top:clamp(140px,30vh,340px) }
+  .topline,.back,.facts,.flourish { font-size:clamp(10px,2.5vw,13px) }
+  .start .skyline,.start .stranger { position:absolute; height:clamp(270px,52vh,530px); overflow:hidden }
+  .start .skyline svg { width:100%; right:0; transform:translateX(-26%); overflow:visible }
+  .start .stranger { background-size:auto 81%; background-position:56% bottom }
+  .start .stranger::before { background:linear-gradient(#0a0710b0,transparent 24%,transparent 49%,#100b12db 73%,#100b12 98%) }
+  .billing h1 { font-size:min(23vw,125px) }
+  .tag { margin:.42em auto .35em }
+  .choice { padding:13px 17px; gap:13px }
+  .choice small { font-size:12px }
+  .choice span:last-child { font-size:21px }
+  .start nav { margin:1.35rem 0 .6rem }
+  .poster details { align-self:start }
+}

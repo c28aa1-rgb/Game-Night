@@ -233,3 +233,79 @@ summary{cursor:pointer;font-weight:700}
 [data-page=play] .comics span{font-size:.88rem;padding:.5em}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
 .code button{flex:none;white-space:nowrap}
+
+/* The house games share the controls and each has its own front door. */
+.landing{grid-template-columns:100%;gap:1rem}
+.landing>.back{justify-self:start}
+.dispatch,.museum{display:grid;align-items:center;gap:5vw;grid-template-columns:1.25fr 1fr}
+.case{padding:2vw;background:#141615;box-shadow:0 22px 48px #0009;border:1px solid #ffc39455;transform:rotate(-2deg)}
+.case .poster{margin:1.25rem 0}
+.dispatch .ticket{border-top:5px solid var(--second);background:#20201cf5;gap:1.1rem}
+.dispatch .ticket h2{font-size:clamp(2rem,3.7vw,4.4rem);margin:0}
+.dispatch p,.museum p{font-size:clamp(1rem,1.4vw,1.4rem)}
+.dispatch .signal{height:14px;justify-content:flex-start}
+.signal{display:flex;align-items:center;justify-content:center;height:4rem;gap:.35em}
+.signal i{width:.55em;height:100%;border-radius:1em;background:var(--gold);animation:soundcheck .68s ease-in-out infinite alternate}
+[data-game=secret-hitler] .signal i{width:1.35em;border-radius:0;background:var(--second);animation:relay 1.2s ease-in-out infinite alternate}
+@keyframes soundcheck{to{transform:scaleY(.14);background:var(--second)}}
+@keyframes relay{to{opacity:.18}}
+.landing .marquee{max-width:min(530px,65vh);min-width:min(360px,100%)}
+.marquee .poster{transform:rotate(-2deg);box-shadow:0 0 0 6px #611226,0 0 0 8px #ffcf68,0 .8em 2em #140510}
+.marquee .ticket{margin:.45em auto 0;background:#ffe5ad;color:#531528;border:2px dashed #922643;outline:5px solid #ffe5ad;padding:1.25em;gap:.85em;text-align:center}
+.marquee .eyebrow,.marquee .facts{color:#75182e;letter-spacing:.055em}
+.marquee .eyebrow{font-family:Bowlby,sans-serif;font-size:1.2rem}
+.marquee .primary{background:#a41132;color:white;box-shadow:0 4px #5d0821}
+.marquee .code{padding-top:.4rem;border:0}
+.marquee button,.marquee input{background:#471929;color:#fff2df}
+.museum{grid-template-columns:1fr 1.35fr}
+.museum .ticket{text-align:center;background:linear-gradient(#101932ed,#162b4ddd);border:1px solid #ffda9199}
+.museum .ticket h2{font:italic 700 clamp(4rem,8vw,8rem)/1 Georgia,serif;color:var(--gold);margin:0}
+.museum .ticket .primary{border-radius:4em;justify-content:center}
+.exhibit{display:flex;align-items:center;justify-content:center;padding:6% 0 13%}
+.exhibit img{display:block;width:41%;border:4px double #ffde9e;border-radius:5%;box-shadow:0 16px 35px #000b}
+.exhibit img:first-child{transform:translate(25%,13%) rotate(-14deg)}
+.exhibit img:last-child{transform:translate(-25%,13%) rotate(14deg)}
+.exhibit img:nth-child(2){z-index:1;animation:floatFrame 4s ease-in-out infinite alternate}
+@keyframes floatFrame{to{transform:translateY(-12px) rotate(2deg)}}
+.opening{gap:1.25rem}
+.opening .links{max-width:425px}
+.opening .links .minor{background:#0d101af0}
+.opening .poster{width:min(450px,72vw,52vh)}
+.opening .exhibit{max-width:min(440px,64vw,48vh);padding:0 0 5vh}
+.opening p{font-size:clamp(1rem,1.45vw,1.55rem)}
+[data-game=secret-hitler] .opening .signal{height:1.2rem}
+[data-game=secret-hitler] .roll{background:#151717f2;border-top:5px solid var(--second);align-items:start;text-align:left}
+[data-game=secret-hitler] .roster>div{border-left:4px solid var(--second)}
+[data-game=quiplash] .roll{background:#461121eb;outline:3px dotted #ffd178;outline-offset:-10px}
+[data-game=dixit] .roll{background:#0b1934ed;box-shadow:0 0 0 3px #081634,0 0 0 4px #ffda91;border-color:var(--gold)}
+@media(min-width:801px){
+  [data-game=secret-hitler] div.lobby{grid-template-columns:1.1fr 1fr}
+  [data-game=secret-hitler] .lobby>section:first-child{order:2}
+  [data-game=dixit] .lobby .invite{flex-direction:column;text-align:center;gap:1vh}
+  [data-game=dixit] .lobby .poster{display:none}
+  [data-game=dixit] .lobby .invite img{width:min(22vw,38vh)}
+  [data-game=dixit] .lobby .invite{background:#0b1536c9;border:1px solid #ffda9166;margin:0}
+  [data-game=dixit] .lobby .invite strong{font-family:Georgia,serif}
+}
+@media(max-width:800px){
+  .dispatch,.museum{grid-template-columns:100%;gap:1rem}
+  .museum .exhibit{grid-row:1;width:min(72%,240px);justify-self:center}
+  .museum .ticket,.dispatch .ticket{gap:.8em;padding:1rem}
+  .case{padding:1rem}
+  .case .poster{margin:.7rem 0}
+  .marquee .ticket{padding:1rem}
+  .marquee .facts{letter-spacing:0}
+}
+[data-game=secret-hitler] .scanner{width:min(480px,86vw);border:1px solid #eec7a970;padding:2rem;background:#121417e8}
+.scanner .signal{margin-top:1.3em}
+.pass{gap:1rem}
+.pass h2{font-size:1.65rem}
+.pass form{padding:1.2rem;gap:1rem}
+[data-game=secret-hitler] .pass form{background:#181919f7;border-top:5px solid var(--second)}
+[data-game=secret-hitler] .pass label{text-transform:uppercase;letter-spacing:.1em;color:var(--gold)}
+[data-game=quiplash] .pass form{background:#ffdfaa;color:#461326;border-radius:1rem;border:2px dashed #7f2439;outline:4px solid #ffdfaa}
+[data-game=quiplash] .pass input{background:#44192b}
+[data-game=quiplash] .pass .primary{background:#aa1035;color:white}
+[data-game=dixit] .pass .exhibit{max-width:210px;padding:1.5rem 0 1.8rem}
+[data-game=dixit] .pass h2{font:italic 700 2.15rem Georgia,serif;color:var(--gold)}
+[data-game=dixit] .pass form{border:1px solid #ffda91a1;border-radius:1.2rem;background:#0a1b3cdb}
