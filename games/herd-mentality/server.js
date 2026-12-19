@@ -9,7 +9,7 @@ const { app, io } = require('../../lib/host');
 const joinCodes = require('../../lib/join');
 const questions = require('./questions.json');
 const Engine = require('./engine');
-const { getMergeSets, validateMergeSets } = require('./review-suggestions');
+const { getMergeSets, reviewAnswers, validateMergeSets } = require('./review-suggestions');
 
 Engine.validateQuestions(questions);
 
@@ -182,7 +182,7 @@ async function requestAutomaticGrouping(room, { getMergeSetsImpl = getMergeSets 
   const submissions = room.submissions;
   const result = await getMergeSetsImpl({
     question: room.currentQuestion?.text || '',
-    answers: Array.from(room.submissions, ([id, text]) => ({ id, text })),
+    answers: reviewAnswers(room.groups),
   });
   if (rooms.get(room.code) !== room || room.phase !== Engine.PHASES.REVIEW || room.submissions !== submissions) return;
   const mergeSets = validateMergeSets(result.mergeSets, room.groups);
@@ -270,7 +270,7 @@ function beginRound(room) {
 function beginReview(room) {
   clearClock(room);
   Engine.beginReview(room);
-  if (room.groups.length <= 1) {
+  if (!Engine.needsSemanticReview(room.groups)) {
     revealRound(room);
     return false;
   }

@@ -1,7 +1,7 @@
 import {
   React, AnimatePresence, motion, useEffect, useRef, useState,
   Brand, CowToken, EarTag, Phase, ScoreRail,
-  playerById, resultHeadline, roomFromUrl, useClock, useHerdAudio, useReducedMotion, useRoomSocket,
+  answerLabels, playerById, resultHeadline, roomFromUrl, useClock, useHerdAudio, useReducedMotion, useRoomSocket,
 } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
 
@@ -47,7 +47,7 @@ function TVApp() {
   if (!state) return <main className="tv tv--loading"><div className="papergrain" /><Brand /><div className="loadingdots"><i /><i /><i /></div><p>{notice}</p></main>;
 
   return <main className={`tv tv--${state.phase}`}>
-    <div className="pasturelines" aria-hidden="true"><i /><i /><i /><i /></div>
+    <div className="pasturelines" aria-hidden="true" />
     <header className="tvbar">
       <Brand compact />
       <div className="tvbar__round"><small>{state.phase === 'lobby' ? 'Room' : 'Round'}</small><b>{state.phase === 'lobby' ? state.code : state.roundNo}</b></div>
@@ -60,7 +60,7 @@ function TVApp() {
       }} aria-pressed={sound}>{sound ? 'Sound on' : 'Sound off'}</button>
       <game-menu actions={actions} />
     </header>
-    {state.phase !== 'lobby' && <ScoreRail state={state} compact />}
+    {!['lobby', 'game_over'].includes(state.phase) && <ScoreRail state={state} compact />}
     <AnimatePresence mode="wait">
       {state.phase === 'lobby' && <Lobby key="lobby" state={state} join={join} notice={notice} />}
       {state.phase === 'question_open' && <QuestionOpening key={`open-${state.roundNo}`} state={state} />}
@@ -75,7 +75,7 @@ function TVApp() {
 function phaseLabel(phase) {
   return ({
     lobby: 'Gather the herd', question_open: 'New question', answering: 'Answers open',
-    review: 'Wrangler review', reveal: 'The reveal', game_over: 'Final result',
+    review: 'Matching answers', reveal: 'The reveal', game_over: 'Final result',
   })[phase] || phase;
 }
 
@@ -83,9 +83,9 @@ function Lobby({ state, join, notice }) {
   const missing = Math.max(0, state.minPlayers - state.players.length);
   return <Phase phaseKey="tv-lobby" className="tvlobby">
     <div className="tvlobby__pitch">
-      <span className="kicker">The answer is always right - as long as you agree</span>
-      <h1>Find your<br /><em>people.</em></h1>
-      <p>Answer in secret. Match the most popular answer to build your herd. Stand alone and the Pink Cow is yours.</p>
+      <span className="kicker">4–12 players · One phone each</span>
+      <h1>Join the<br /><em>herd!</em></h1>
+      <p>Pick the most popular answer to earn a cow. First to {state.targetScore} wins, unless they’re holding the Pink Cow.</p>
       <div className="joinblock">
         <div className="qrframe">{join?.qr ? <img src={join.qr} alt={`Join room ${state.code}`} /> : <span />}</div>
         <div><small>Scan to join</small><b>{state.code}</b><p>{join?.url || notice}</p></div>
@@ -97,9 +97,9 @@ function Lobby({ state, join, notice }) {
         <AnimatePresence mode="popLayout">
           {state.players.map((player) => <EarTag key={player.id} player={player} />)}
         </AnimatePresence>
-        {!state.players.length && <div className="emptytag">The first player becomes the Question Wrangler.</div>}
+        {!state.players.length && <div className="emptytag"><CowToken />The first player to join is the host.</div>}
       </div>
-      <div className={`readystamp ${missing ? '' : 'is-ready'}`}>{missing ? `Waiting for ${missing} more` : `Ready when ${state.hostName} is`}</div>
+      <div className={`readystamp ${missing ? '' : 'is-ready'}`}>{missing ? `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'}` : `${state.hostName} can start the game`}</div>
     </div>
   </Phase>;
 }
@@ -107,45 +107,35 @@ function Lobby({ state, join, notice }) {
 function QuestionOpening({ state }) {
   return <Phase phaseKey={`tv-question-open-${state.roundNo}`} className="tvquestion tvquestion--opening">
     <div className="questioncard">
-      <span>Round {state.roundNo}</span>
-      <motion.b aria-hidden="true" initial={{ rotate: -8, scale: .4 }} animate={{ rotate: 0, scale: 1 }} exit={{ opacity: 0, scale: .8 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>?</motion.b>
+      <span className="kicker">Round {state.roundNo}</span>
       <h1>{state.currentQuestion.text}</h1>
     </div>
-    <p>Phones down until the gate opens.</p>
+    <p>Get ready to answer on your phone</p>
   </Phase>;
 }
 
-function HerdRail({ state }) {
-  return <div className="herdrail">
-    <div className="herdrail__track"><span style={{ transform: `scaleX(${state.submissionsIn / Math.max(1, state.players.length)})` }} /></div>
-    <motion.div className="herdrail__tags" layout>
-      {state.players.map((player) => <EarTag key={player.id} player={player} compact answered={state.answeredPlayerIds.includes(player.id)} />)}
-    </motion.div>
-    <strong>{state.submissionsIn} / {state.players.length} in the pen</strong>
-  </div>;
-}
-
 function Answering({ state }) {
-  const clock = useClock(state);
-  const seconds = Math.ceil(clock / 1000);
+  const seconds = Math.ceil(useClock(state) / 1000);
   return <Phase phaseKey={`tv-answering-${state.roundNo}`} className="tvquestion">
-    <div className="questioncard questioncard--live">
-      <span>Answer on your phone <b className={seconds <= 10 ? 'is-urgent' : ''}>{seconds}s</b></span>
+    <div className="questioncard">
+      <span className="kicker">Answer on your phone</span>
       <h1>{state.currentQuestion.text}</h1>
+      <div className={`answerclock ${seconds <= 10 ? 'is-urgent' : ''}`} role="timer">{seconds}s</div>
     </div>
-    <HerdRail state={state} />
-    <p className="moohint">Taking too long? The official response is a gentle "mooooo."</p>
+    <div className="herdrail">
+      <strong>{state.submissionsIn} of {state.players.length} answers in</strong>
+      <div className="herdrail__track" aria-hidden="true">
+        {state.players.map((p, i) => <i key={i} className={i < state.submissionsIn ? 'is-in' : ''} />)}
+      </div>
+    </div>
   </Phase>;
 }
 
 function Review({ state }) {
   return <Phase phaseKey={`tv-review-${state.roundNo}`} className="tvreview">
-    <div className="reviewseal"><CowToken pulse /><span>Herd helper at work</span></div>
-    <span className="kicker">Automatic answer check</span>
-    <h1>Matching the herd.</h1>
-    <p>Spelling, synonyms, and phrasing are being sorted before the reveal.</p>
-    <div className="closedgates" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-    <b>No Wrangler decision needed</b>
+    <CowToken pulse />
+    <h1>Matching answers…</h1>
+    <div className="loadingdots"><i /><i /><i /></div>
   </Phase>;
 }
 
@@ -156,21 +146,21 @@ function Reveal({ state }) {
   const groups = state.groups.slice().sort((a, b) => b.answers.length - a.answers.length);
   const oddPlayer = playerById(state, state.roundResult?.oddPlayerId);
   return <Phase phaseKey={`tv-reveal-${state.roundNo}`} className="tvreveal">
-    <div className="tvreveal__headline"><div><span className="kicker">{headline.eyebrow}</span><h1>{headline.title}</h1></div><small>{state.winnerIds.length ? 'Final result' : 'Next round'} {Math.ceil(clock / 1000)}s</small></div>
-    <motion.div className={`revealherds revealherds--${Math.min(groups.length, 6)}`} initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: reduceMotion ? 0 : .09, delayChildren: .12 } } }}>
+    <div className="tvreveal__headline"><div><span className="kicker">{headline}</span><h1>{state.currentQuestion.text}</h1></div><small>{state.winnerIds.length ? 'Final result' : 'Next round'} {Math.ceil(clock / 1000)}s</small></div>
+    <motion.div className={`revealherds revealherds--${groups.length}`} initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: reduceMotion ? 0 : .055, delayChildren: .12 } } }}>
       {groups.map((group) => {
         const majority = state.roundResult.majorityGroupId === group.id;
         const odd = group.answers.some((answer) => answer.playerId === state.roundResult.oddPlayerId);
         return <motion.article layout key={group.id} className={`revealherd ${majority ? 'is-majority' : ''} ${odd ? 'is-odd' : ''}`} variants={{ hidden: { opacity: 0, y: 28, scale: .95 }, show: { opacity: 1, y: 0, scale: 1 } }} transition={{ duration: .45, ease: [0.2, .8, .2, 1] }}>
-          <header><span>{majority ? '+1 cow each' : odd ? 'Sole odd one out' : 'Answer group'}</span><b>{group.answers.length}</b></header>
-          <h2>{Array.from(new Set(group.answers.map((answer) => answer.rawAnswer))).map((answer) => <span key={answer}>{answer}</span>)}</h2>
+          <header><span>{majority ? '+1 cow each' : odd ? 'Pink Cow' : 'Votes'}</span><b>{group.answers.length}</b></header>
+          <h2>{answerLabels(group).map((answer) => <span key={answer}>{answer}</span>)}</h2>
           <div>{group.answers.map((answer) => <span key={answer.playerId} style={{ '--player': playerById(state, answer.playerId)?.colour }}>{answer.playerName}</span>)}</div>
-          {odd && <CowToken />}
+
         </motion.article>;
       })}
     </motion.div>
     <div className={`tvverdict ${state.roundResult.tied ? 'is-tied' : oddPlayer ? 'has-pink' : ''}`}>
-      {state.roundResult.tied ? <><b>Even split.</b><span>No cows scored. The Pink Cow stays where it is.</span></> : oddPlayer ? <><CowToken small /><b>{oddPlayer.name} takes the Pink Cow.</b><span>It blocks the win until someone else stands alone.</span></> : <><b>No sole odd answer.</b><span>The Pink Cow does not move.</span></>}
+      {state.roundResult.tied ? <><b>No clear favorite.</b><span>Nobody scores. The Pink Cow stays put.</span></> : oddPlayer ? <><CowToken small /><b>{oddPlayer.name} takes the Pink Cow.</b><span>Pass it on before you can win.</span></> : <><b>The Pink Cow stays put.</b><span>Only a single odd answer moves it.</span></>}
     </div>
   </Phase>;
 }
@@ -178,7 +168,7 @@ function Reveal({ state }) {
 function GameOver({ state }) {
   const winners = state.players.filter((player) => state.winnerIds.includes(player.id));
   return <Phase phaseKey="tv-game-over" className="tvgameover">
-    <motion.div className="winnerburst" initial={{ scale: .5, rotate: -10 }} animate={{ scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: .94 }} transition={{ type: 'spring', stiffness: 180, damping: 16 }}><span>The herd has spoken</span><CowToken /></motion.div>
+    <motion.div className="winnerburst" initial={{ scale: .5, rotate: -10 }} animate={{ scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: .94 }} transition={{ type: 'spring', stiffness: 180, damping: 16 }}><span>Herd champion</span></motion.div>
     <span className="kicker">{state.historyLength} rounds - final score</span>
     <h1>{winners.map((player) => player.name).join(' & ')}<br /><em>{winners.length === 1 ? 'wins!' : 'win!'}</em></h1>
     <ScoreRail state={state} />

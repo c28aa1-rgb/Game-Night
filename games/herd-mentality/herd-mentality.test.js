@@ -26,7 +26,11 @@ test('question deck has 120 unique short prompts and cycles without repeats', ()
   assert.equal(Engine.validateQuestions(questions), true);
   assert.equal(questions.length, 120);
   assert.equal(new Set(questions.map(q => q.text)).size, questions.length);
-  assert.ok(questions.every(q => q.text.length <= 80));
+  for (const { id, text } of questions) {
+    assert.match(text, /^[^.!?]+[.?]$/, `${id} should be one direct prompt`);
+    assert.ok(text.split(/\s+/).length <= 10, `${id} needs a shorter prompt`);
+    assert.ok(text.length <= 50, `${id} should fit comfortably on a phone`);
+  }
   const room = roomWithPlayers();
   const selected = new Set();
   for (let index = 0; index < questions.length; index += 1) {
@@ -63,14 +67,15 @@ test('local grouping keeps distinct clean words separate without host review met
   assert.equal(room.groups.length, 4);
 });
 
-test('local grouping automatically handles safe presentation variants only', () => {
+test('local grouping keeps the original spellings of a corrected typo', () => {
   const room = roomWithPlayers();
   Engine.startMatch(room, questions, () => 0);
   Engine.openAnswering(room);
   ['Apple', 'apples', 'The apple', 'appple'].forEach((answer, index) => Engine.submitAnswer(room, `p${index + 1}`, answer));
   Engine.beginReview(room);
-  assert.equal(room.groups.length, 2);
-  assert.equal(room.groups.find((group) => group.canonical === 'apple').answers.length, 3);
+  assert.equal(room.groups.length, 1);
+  assert.equal(room.groups[0].canonical, 'apple');
+  assert.deepEqual(room.groups[0].answers.map(a => a.rawAnswer), ['Apple', 'apples', 'The apple', 'appple']);
 });
 
 test('match requires 4 players and supports a full 12-player room', () => {
@@ -128,12 +133,12 @@ test('revealed groups can be merged and split after automatic scoring', () => {
   const room = roomWithPlayers();
   Engine.startMatch(room, questions, () => 0);
   Engine.openAnswering(room);
-  ['Couch', 'Sofa', 'Sofas', 'Chair'].forEach((answer, index) => Engine.submitAnswer(room, `p${index + 1}`, answer));
+  ['Couch', 'Settee', 'Settees', 'Chair'].forEach((answer, index) => Engine.submitAnswer(room, `p${index + 1}`, answer));
   Engine.beginReview(room);
   assert.equal(room.groups.length, 3);
   const couch = room.groups.find((group) => group.canonical === 'couch');
-  const sofa = room.groups.find((group) => group.canonical === 'sofa');
-  Engine.mergeGroups(room, [couch.id, sofa.id]);
+  const settee = room.groups.find((group) => group.canonical === 'settee');
+  Engine.mergeGroups(room, [couch.id, settee.id]);
   assert.equal(room.groups.length, 2);
   assert.equal(room.groups.find((group) => group.id === couch.id).answers.length, 3);
   Engine.scoreRound(room);
@@ -210,4 +215,51 @@ test('review can close with missing players for host recovery', () => {
   const result = Engine.scoreRound(room);
   assert.deepEqual(result.answeredPlayerIds, ['p1', 'p2', 'p3']);
   assert.deepEqual(result.awardedPlayerIds, ['p1', 'p2']);
+});
+
+function partition(questionId, answers) {
+  const currentQuestion = questions.find(q => q.id === questionId);
+  assert.ok(currentQuestion);
+  const submissions = new Map(answers.map((text, i) => [i, text]));
+  return Engine.buildGroups({ currentQuestion, submissions }).map(group => group.answers.map(a => a.playerId));
+}
+
+test('context distinguishes pizza toppings, specific flavors and seasons', () => {
+  assert.deepEqual(partition('q005', ['Pepperoni', 'Pepperoni pizza', 'Cheese', 'Cheese and pepperoni']), [[0,1],[2],[3]]);
+  assert.deepEqual(partition('q009', ['Pizza', 'Pepperoni pizza', 'Pepperoni']), [[0],[1],[2]]);
+  assert.deepEqual(partition('q008', ['Cookies & cream', 'cookies and cream ice cream', 'cookie dough', 'vanilla']), [[0,1],[2],[3]]);
+  assert.deepEqual(partition('q087', ['autumn', 'Fall', 'winter', 'summer']), [[0,1],[2],[3]]);
+});
+
+test('a typo needs one clear target, independent of submission order', () => {
+  assert.deepEqual(partition('q009', ['piza', 'pizza', 'pasta', 'past']), [[0,1],[2],[3]]);
+  assert.deepEqual(partition('q009', ['dessert', 'desert', 'desssert', 'desserts']), [[0,2,3],[1]]);
+  assert.deepEqual(partition('q009', ['stoe', 'stone', 'store', 'stove']), [[0],[1],[2],[3]]);
+  assert.deepEqual(partition('q009', ['store', 'stone', 'stoe', 'stove']), [[0],[1],[2],[3]]);
+  assert.deepEqual(partition('q011', ['cat', 'car', 'cats', 'kitten']), [[0,2],[1],[3]]);
+});
+
+test('numeric rounds accept written numbers without collapsing different values', () => {
+  assert.deepEqual(partition('q094', ['Seven', '7', '07', 'number 7', '8', 'seven or eight']), [[0,1,2,3],[4],[5]]);
+  assert.deepEqual(partition('q038', ['two pillows', '2', '1.5', '15', '-2']), [[0,1],[2],[3],[4]]);
+  assert.deepEqual(partition('q039', ['6 pm', '6pm', '6am', '7pm']), [[0,1],[2],[3]]);
+});
+
+test('preserves distinct emoji, non-English letters and plural exceptions', () => {
+  assert.deepEqual(partition('q103', ['😂 face', '😭 face', '😂 face', '❤️']), [[0,2],[1],[3]]);
+  assert.deepEqual(partition('q048', ['東京 1', '京都 1', 'Tokyo', '東京 1']), [[0,3],[1],[2]]);
+  assert.deepEqual(partition('q021', ['glass', 'glasses', 'cookies', 'cookie']), [[0],[1],[2,3]]);
+});
+
+test('local review skips numeric and unanimous rounds and defers mixed answers', () => {
+  function needsReview(answers) {
+    return Engine.needsSemanticReview(Engine.buildGroups({
+      currentQuestion: questions.find(q => q.id === 'q094'),
+      submissions: new Map(answers.entries()),
+    }));
+  }
+  assert.equal(needsReview(['two', '2', 'three', '4']), false);
+  assert.equal(needsReview(['Couches', 'Couch', 'sofa', 'The sofa']), false);
+  assert.equal(needsReview(['tomatoes', 'tomato', 'Tomato', 'a tomato']), false);
+  assert.equal(needsReview(['two', '2', 'a pair', '4']), true);
 });

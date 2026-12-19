@@ -71,20 +71,26 @@ test('validated AI grouping is applied automatically before reveal and scoring',
   room.scores = { p1: 0, p2: 0, p3: 0, p4: 0 };
   room.phase = Engine.PHASES.ANSWERING;
   room.roundNo = 1;
-  room.currentQuestion = { id: 'q-test', text: 'Name a fruit.' };
-  ['Apple', 'appple', 'Pear', 'Orange'].forEach((answer, index) => Engine.submitAnswer(room, `p${index + 1}`, answer));
+  room.currentQuestion = { id: 'q-test', text: 'Name a fizzy drink.' };
+  ['Soda', 'Pop', 'Water', 'Soda'].forEach((answer, index) => Engine.submitAnswer(room, `p${index + 1}`, answer));
   Engine.beginReview(room);
   room.reviewPending = true;
 
   await Server.requestAutomaticGrouping(room, {
-    getMergeSetsImpl: async () => ({ status: 'ok', mergeSets: [
-      { answerIds: ['p1', 'p2'], reason: 'Spelling variant.' },
-    ] }),
+    getMergeSetsImpl: async ({ answers }) => {
+      assert.deepEqual(answers, [
+        { id: 'herd-1', text: 'Soda' }, { id: 'herd-2', text: 'Pop' }, { id: 'herd-3', text: 'Water' },
+      ]);
+      return { status: 'ok', mergeSets: [
+        { answerIds: ['herd-1', 'herd-2'], reason: 'Regional synonym.' },
+      ] };
+    },
   });
 
   assert.equal(room.phase, Engine.PHASES.REVEAL);
-  assert.equal(room.groups.length, 3);
-  assert.deepEqual(room.roundResult.awardedPlayerIds, ['p1', 'p2']);
+  assert.equal(room.groups.length, 2);
+  assert.deepEqual(room.roundResult.awardedPlayerIds.slice().sort(), ['p1', 'p2', 'p4']);
+  assert.equal(room.pinkCowHolderId, 'p3');
   assert.equal(room.reviewPending, false);
   assert.equal(room.moment.aiStatus, 'ok');
   assert.equal(room.moment.mergeCount, 1);
@@ -107,8 +113,8 @@ test('AI failure falls back to conservative local groups and still reveals', asy
   });
 
   assert.equal(room.phase, Engine.PHASES.REVEAL);
-  assert.equal(room.groups.length, 4);
-  assert.equal(room.roundResult.tied, true);
+  assert.equal(room.groups.length, 3);
+  assert.deepEqual(room.roundResult.awardedPlayerIds, ['p1', 'p2']);
   assert.equal(room.moment.aiStatus, 'timeout');
   assert.equal(room.moment.mergeCount, 0);
   Server.dropRoom(room.code);

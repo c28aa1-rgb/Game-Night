@@ -1,5 +1,7 @@
 'use strict';
 
+const { normalizeAnswer, buildGroups, needsSemanticReview } = require('./answer-matching');
+
 const PHASES = Object.freeze({
   LOBBY: 'lobby',
   QUESTION_OPEN: 'question_open',
@@ -119,26 +121,6 @@ function openAnswering(room) {
   return room;
 }
 
-function normalizeAnswer(value) {
-  let answer = String(value || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('en-US')
-    .replace(/[’']/g, '')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^(?:a|an|the)\s+/, '');
-
-  // Only singularize an uncomplicated one-word answer. Broader stemming would
-  // silently merge genuinely different ideas and belongs in host review.
-  if (/^[a-z]{4,}$/.test(answer) && !/(?:ss|us|is)$/.test(answer)) {
-    if (/ies$/.test(answer) && answer.length > 4) answer = `${answer.slice(0, -3)}y`;
-    else if (/s$/.test(answer)) answer = answer.slice(0, -1);
-  }
-  return answer;
-}
-
 function submitAnswer(room, playerId, rawAnswer) {
   if (room.phase !== PHASES.ANSWERING) throw new Error('Answers are closed.');
   if (!room.players.some((player) => player.id === playerId)) throw new Error('Unknown player.');
@@ -146,20 +128,6 @@ function submitAnswer(room, playerId, rawAnswer) {
   if (!answer) throw new Error('Write an answer first.');
   room.submissions.set(playerId, answer);
   return room.submissions.size;
-}
-
-function buildGroups(room) {
-  const byCanonical = new Map();
-  for (const [playerId, rawAnswer] of room.submissions) {
-    const canonical = normalizeAnswer(rawAnswer) || rawAnswer.toLocaleLowerCase('en-US');
-    if (!byCanonical.has(canonical)) byCanonical.set(canonical, []);
-    byCanonical.get(canonical).push({ playerId, rawAnswer });
-  }
-  return Array.from(byCanonical, ([canonical, answers], index) => ({
-    id: `herd-${index + 1}`,
-    canonical,
-    answers,
-  }));
 }
 
 function findReviewIssues(room, isKnownWord = () => false) {
@@ -316,6 +284,7 @@ module.exports = {
   normalizeAnswer,
   submitAnswer,
   buildGroups,
+  needsSemanticReview,
   findReviewIssues,
   needsHostReview,
   beginReview,

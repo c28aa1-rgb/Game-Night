@@ -3,7 +3,7 @@
 require('dotenv').config();
 const Engine = require('../games/herd-mentality/engine');
 const evalCases = require('../games/herd-mentality/answer-grouping-evals.json');
-const { getMergeSets, validateMergeSets } = require('../games/herd-mentality/review-suggestions');
+const { getMergeSets, reviewAnswers, validateMergeSets } = require('../games/herd-mentality/review-suggestions');
 
 function normalizePartition(groups) {
   return groups
@@ -11,11 +11,7 @@ function normalizePartition(groups) {
     .sort((a, b) => a[0] - b[0]);
 }
 
-function actualPartition(answers, mergeSets) {
-  const room = Engine.createGameState('EVAL');
-  room.phase = Engine.PHASES.REVIEW;
-  room.submissions = new Map(answers.map((answer, index) => [`a${index}`, answer]));
-  room.groups = Engine.buildGroups(room);
+function actualPartition(room, mergeSets) {
   const validated = validateMergeSets(mergeSets, room.groups);
   for (const mergeSet of validated) Engine.mergeGroups(room, mergeSet.groupIds);
   return normalizePartition(room.groups.map((group) => group.answers.map((answer) => Number(answer.playerId.slice(1)))));
@@ -34,21 +30,33 @@ function pairsFromPartition(partition) {
 }
 
 async function main() {
-  if (!process.env.OPENAI_API_KEY) {
+  const local = process.argv.includes('--local');
+  if (!local && !process.env.OPENAI_API_KEY) {
     throw new Error('OPENAI_API_KEY is required to run live Herd AI evaluations.');
   }
 
+  const cases = evalCases.slice();
+  if (local || process.argv.includes('--deck')) {
+    const deck = require('../games/herd-mentality/questions.json');
+    for (const entry of require('../games/herd-mentality/deployed-answer-grouping-evals.json')) {
+      cases.push({ ...entry, category: 'current-deck', question: deck.find(q => q.id === entry.questionId).text });
+    }
+  }
   const failures = [];
   const categoryResults = new Map();
   let truePositivePairs = 0;
   let proposedPairs = 0;
   let expectedPairs = 0;
-  for (const entry of evalCases) {
-    const result = await getMergeSets({
-      question: entry.question,
-      answers: entry.answers.map((text, index) => ({ id: `a${index}`, text })),
-    });
-    const actual = actualPartition(entry.answers, result.mergeSets);
+  for (const entry of cases) {
+    const room = Engine.createGameState('EVAL');
+    room.phase = Engine.PHASES.ANSWERING;
+    room.currentQuestion = { text: entry.question };
+    room.submissions = new Map(entry.answers.map((answer, index) => [`a${index}`, answer]));
+    Engine.beginReview(room);
+    const result = local || !Engine.needsSemanticReview(room.groups)
+      ? { status: 'local', mergeSets: [] }
+      : await getMergeSets({ question: entry.question, answers: reviewAnswers(room.groups) });
+    const actual = actualPartition(room, result.mergeSets);
     const expected = normalizePartition(entry.expectedGroups);
     const passed = JSON.stringify(actual) === JSON.stringify(expected);
     const actualPairs = pairsFromPartition(actual);
@@ -60,7 +68,7 @@ async function main() {
     category.passed += Number(passed);
     category.total += 1;
     categoryResults.set(entry.category, category);
-    console.log(`${passed ? 'PASS' : 'FAIL'} ${entry.id} (${result.status})`);
+    if (!local) console.log(`${passed ? 'PASS' : 'FAIL'} ${entry.id} (${result.status})`);
     if (!passed) failures.push({
       id: entry.id,
       category: entry.category,
@@ -76,8 +84,14 @@ async function main() {
 
   const precision = proposedPairs ? truePositivePairs / proposedPairs : 1;
   const recall = expectedPairs ? truePositivePairs / expectedPairs : 1;
-  console.log(`\n${evalCases.length - failures.length}/${evalCases.length} exact cases passed.`);
+  console.log(`\n${cases.length - failures.length}/${cases.length} exact cases passed.`);
   console.log(`Pair precision: ${(precision * 100).toFixed(1)}% | Pair recall: ${(recall * 100).toFixed(1)}%`);
+  console.log(`Matched ${truePositivePairs}/${expectedPairs} labeled pairs, ${proposedPairs - truePositivePairs} false merges.`);
+  // Conservative local scoring deliberately defers ambiguous pairs to the AI.
+  if (local) {
+    if (proposedPairs !== truePositivePairs) process.exitCode = 1;
+    return;
+  }
   console.log('By category:');
   for (const [category, result] of [...categoryResults].sort(([a], [b]) => a.localeCompare(b))) {
     console.log(`  ${category}: ${result.passed}/${result.total}`);

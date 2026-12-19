@@ -116,9 +116,7 @@ export function Brand({ compact = false }) {
 }
 
 export function CowToken({ small = false, pulse = false }) {
-  return <span className={`cowtoken ${small ? 'cowtoken--small' : ''} ${pulse ? 'cowtoken--pulse' : ''}`} aria-label="Pink Cow">
-    <i aria-hidden="true" /><b>MOO</b>
-  </span>;
+  return <span className={`cowtoken ${small ? 'cowtoken--small' : ''} ${pulse ? 'cowtoken--pulse' : ''}`} role="img" aria-label="Pink Cow" />;
 }
 
 export function EarTag({ player, answered = false, compact = false, score = false }) {
@@ -131,7 +129,7 @@ export function EarTag({ player, answered = false, compact = false, score = fals
     exit={{ opacity: 0, y: -8, scale: .96 }}
     transition={{ duration: .28, ease: [0.2, 0.8, 0.2, 1] }}
   >
-    <span className="eartag__punch" aria-hidden="true" />
+    {answered ? <span className="eartag__check" aria-label="Answer locked">✓</span> : <span className="eartag__punch" aria-hidden="true" />}
     <b>{player.name}</b>
     {player.isHost && <small>Wrangler</small>}
     {(score || player.hasPinkCow) && <span className="eartag__tail">
@@ -147,7 +145,7 @@ export function ScoreRail({ state, compact = false }) {
     <div className="scorerail__label"><span>First to</span><b>{state.targetScore}</b></div>
     <motion.div className="scorerail__players" layout>
       <AnimatePresence mode="popLayout">
-        {sorted.map((player) => <EarTag key={player.id} player={player} compact score />)}
+        {sorted.map((player) => <EarTag key={player.id} player={player} compact score answered={state.phase === 'answering' && player.hasSubmitted} />)}
       </AnimatePresence>
     </motion.div>
   </div>;
@@ -178,14 +176,23 @@ export function playerById(state, id) {
   return state?.players?.find((player) => player.id === id) || null;
 }
 
+// Collapse capitalization and leading articles for the summary only.
+// The host can still inspect every original answer when correcting scores.
+export function answerLabels(group) {
+  const labels = new Map();
+  for (const { rawAnswer } of group.answers) {
+    const key = rawAnswer.toLowerCase().replace(/^(a|an|the)\s+/, '').replace(/[.!?]+$/, '');
+    const previous = labels.get(key);
+    if (!previous || rawAnswer.length < previous.length) labels.set(key, rawAnswer);
+  }
+  return [...labels.values()];
+}
+
 export function resultHeadline(state) {
   const result = state.roundResult;
-  if (!result) return { eyebrow: 'Round complete', title: 'Answers are in.' };
-  if (result.tied) return { eyebrow: 'Split pasture', title: 'No herd this round.' };
-  if (result.awardedPlayerIds.length === state.players.length) {
-    return { eyebrow: 'Perfect herd', title: 'Everyone agreed.' };
-  }
-  return { eyebrow: 'Majority found', title: 'That is the herd.' };
+  if (result.tied) return 'No clear favorite';
+  if (result.awardedPlayerIds.length === state.players.length) return 'Everyone agreed!';
+  return 'The herd has spoken';
 }
 
 export { React, AnimatePresence, motion, useReducedMotion, useEffect, useRef, useState };
