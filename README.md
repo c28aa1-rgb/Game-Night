@@ -135,6 +135,31 @@ than a bare 404 in somebody's hand.
 Player names are remembered site-wide under the `arcade.name` localStorage key,
 so you type your name once per evening rather than once per game.
 
+## House rules games
+
+The in-progress entries at `/quiplash`, `/secret-hitler` and `/dixit` have original
+art, prompts and house rules. Each has a TV at `/tv` under its own route and
+a phone controller at `/play`. The first phone hosts. Open How to play from
+the start screen or during a round for the scoring and win conditions.
+
+- Quiplash supports 3–12 comics. A timed head-to-head set leads into a
+  movie-title encore based on a popular line.
+- Secret Hitler supports 5–10 agents. Elect an operator, route a private signal
+  and debate a witness report. Three lit districts or three outages decide it.
+- Dixit supports 3–8 players. Each gallery includes one extra painting,
+  the mirage. Find the storyteller’s painting and spot the mirage.
+
+The game folders contain server rules in `engine.js` and round views in
+`game.jsx`. Shared room code and React components live under `games/party/`.
+The TV and each phone receive separate views. A disconnected host gets 12
+seconds to return before another phone takes over. Kicking during a match
+returns the room to the lobby to avoid reassigning secret roles or hands.
+
+Run `npm run build:party` after changing the JSX or registry data. Include the
+generated HTML and `hub/public/party/game.js` with the source. Edit shared
+styles directly in `hub/public/party/game.css`. Run `npm run test:party` and
+`npm run test:pages` before publishing.
+
 ## Herd Mentality answer grouping
 
 Herd Mentality first groups formatting variants, common synonyms and

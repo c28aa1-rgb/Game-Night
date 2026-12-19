@@ -27,7 +27,9 @@
     "test:hitster": "node --test games/hitster/server.test.js games/hitster/src/voxel/*.test.js",
     "smoke:hitster": "node scripts/smoke-hitster.cjs",
     "smoke:hosts": "node scripts/smoke-host-controls.cjs",
-    "smoke:herd": "node scripts/smoke-herd-game.js"
+    "smoke:herd": "node scripts/smoke-herd-game.js",
+    "build:party": "node scripts/build-party.js",
+    "test:party": "node --test games/party/*.test.js"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

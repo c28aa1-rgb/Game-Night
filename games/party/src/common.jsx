@@ -1,0 +1,100 @@
+import { motion, useReducedMotion } from 'motion/react';
+import { useRef, useState, useEffect } from 'react';
+
+export const { game, page, base = '/' } = document.documentElement.dataset;
+export const info = document.getElementById('root').dataset;
+export const tv = page === 'tv';
+export const nameOf = (s, id) => s.players.find(p => p.id === id)?.name;
+export const own = s => s.host === s.me;
+
+const rules = {
+  'quiplash': [
+    'You get two prompts. Write a short punchline for each before the timer runs out.',
+    'Watch two lines face off. Everyone except the writers votes. Each vote earns 100 points and a solo win earns another 100.',
+    'In the encore, everyone names a movie based on a crowd favorite. Votes are worth 200. Highest total wins.',
+  ],
+  'secret-hitler': [
+    'The Bureau wants three lit districts. Hidden agents of the Blackout want three outages. Agents know their teammates.',
+    'The director picks an operator. Everyone votes. More than half must approve. Two rejected teams in a row cause an outage.',
+    'Only the operator knows the safe channel. They send advice. The director can follow it or switch. The wrong channel causes an outage.',
+    'One other player privately learns if the director switched. Debate who lied. The director rotates and the last operator sits out the next nomination.',
+  ],
+  'dixit': [
+    'Take turns as storyteller. Pick a painting and give it a clue. Earn 3 stars if some but not all guessers find it.',
+    'Everyone else plays a lookalike. A random painting called the mirage slips into the gallery too.',
+    'Find the story for 2 stars and the mirage for 1. Get 1 more for every guess your lookalike attracts. Most stars after everyone tells a story wins.',
+  ],
+};
+
+export function Rules() {
+  const dialog = useRef();
+  return <>
+    <button className="minor" onClick={() => dialog.current.showModal()}>How to play</button>
+    <dialog ref={dialog} aria-label="How to play">
+      <div className="eyebrow">{info.title} · House rules</div>
+      <h2>How to play</h2>
+      <ol>{rules[game].map(line => <li key={line}>{line}</li>)}</ol>
+      <button className="primary" onClick={() => dialog.current.close()}>Got it</button>
+    </dialog>
+  </>;
+}
+
+export function Poster() {
+  return <img className="poster" src={base + 'hub/art/' + game + '.webp'} alt={info.title} />;
+}
+
+export function Timer({ remaining }) {
+  const [seconds, set] = useState(Math.ceil(remaining / 1000));
+  useEffect(() => {
+    const end = Date.now() + remaining;
+    const tick = () => set(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 200);
+    return () => clearInterval(timer);
+  }, [remaining]);
+  return <strong className="timer">{seconds}s</strong>;
+}
+
+export function Progress({ s, outOf, label, offset = 0 }) {
+  const filled = s.ready.length - offset;
+  return <div className="progress"><b>{filled} / {outOf} {label}</b>
+    <div>{Array.from({ length: outOf }, (_, i) => <i key={i} className={i < filled ? 'filled' : ''} />)}</div>
+  </div>;
+}
+
+export function Entrance({ children, type = 'deal', i = 0, className = '' }) {
+  const reduce = useReducedMotion();
+  const poses = {
+    deal: { opacity: 0, y: 30, rotate: -5, rotateY: 45 },
+    slam: { opacity: 0, scale: 1.55, rotate: -12 },
+    pop: { opacity: 0, y: 10, scale: .75, rotate: i % 2 ? 6 : -6 },
+  };
+  return <motion.div className={className} initial={reduce ? false : poses[type]}
+    animate={{ opacity: 1, y: 0, rotate: 0, rotateY: 0, scale: 1 }}
+    transition={{ duration: type === 'slam' ? .32 : .45, delay: Math.min(i * .055, .45), ease: [.18,.92,.3,1.1] }}>
+    {children}
+  </motion.div>;
+}
+
+export function Advance({ s, act, label, warning }) {
+  const [armed, set] = useState(false);
+  if (!own(s)) return null;
+  return <div className="advance">
+    {armed && <p>{warning}</p>}
+    <button className={warning ? 'minor' : 'primary'} onClick={() => {
+      if (warning && !armed) return set(true);
+      act({ action: 'advance' });
+    }}>{armed ? 'Confirm' : label}</button>
+    {armed && <button className="minor" onClick={() => set(false)}>Cancel</button>}
+  </div>;
+}
+
+export function Scores({ s }) {
+  return <div className="scorelist">
+    {[...s.players].sort((a,b) => s.scores[b.id] - s.scores[a.id]).map(({ id, name }, i) =>
+      <Entrance i={i} type="pop" key={id} className={s.winners?.includes(id) ? 'top' : ''}>
+        <span>{name}{s.me === id && ' · You'}</span>
+        {!!s.points?.[id] && <small>+{s.points[id]}</small>}<b>{s.scores[id]}</b>
+      </Entrance>)}
+  </div>;
+}

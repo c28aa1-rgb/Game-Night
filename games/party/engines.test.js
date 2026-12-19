@@ -1,0 +1,153 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const comedy = require('../quiplash/engine');
+const bureau = require('../secret-hitler/engine');
+const atlas = require('../dixit/engine');
+const { renderHub } = require('../../lib/hub');
+
+function setup(engine, count) {
+  const g = { ids: Array.from({ length: count }, (_, i) => 'player' + i), turn: 0, round: 1 };
+  engine.start(g);
+  return g;
+}
+
+test('only the new games have an In progress badge', () => {
+  const cards = renderHub('http://localhost').split('<a class="card"').slice(1);
+  assert.deepEqual(cards.filter(html => html.includes('class="badge"')).map(html => html.match(/alt="([^"]+)"/)[1]),
+    ['Quiplash', 'Secret Hitler', 'Dixit']);
+});
+
+test('comedy writing is private, each prompt goes to two writers and one vote per judge', () => {
+  for (let n = comedy.min; n <= comedy.max; n++) {
+    const g = setup(comedy, n);
+    assert.equal(comedy.view(g, null).tasks, undefined);
+    const prompts = g.ids.flatMap(id => comedy.view(g, id).tasks);
+    assert.equal(new Set(prompts).size, n);
+    for (const p of prompts) assert.equal(prompts.filter(v => v === p).length, 2);
+    for (const id of g.ids) {
+      assert.equal(comedy.submit(g, id, { lines: ['Joke', 'Punchline'] }), undefined);
+      assert.ok(comedy.submit(g, id, { lines: ['Again', 'Again'] }));
+    }
+    while (g.round === 1) {
+      assert.equal(g.phase, 'vote');
+      const options = comedy.view(g, null).options;
+      assert.ok(options.every(o => !o.author && !o.mine));
+      assert.ok(comedy.submit(g, g.options[0].author, { pick: 1 }));
+      for (const id of g.eligible) {
+        assert.equal(comedy.submit(g, id, { pick: 0 }), undefined);
+        assert.ok(comedy.submit(g, id, { pick: 1 }));
+      }
+      assert.equal(g.phase, 'reveal');
+      assert.equal(g.options[0].points, (n-1)*100);
+      comedy.advance(g);
+    }
+    assert.ok(g.callback);
+    for (const id of g.ids) comedy.submit(g, id, { lines: ['Film'] });
+    g.options.forEach((option, i) => assert.ok(comedy.submit(g, option.author, { pick: i })));
+    for (const id of g.ids) comedy.submit(g, id, { pick: g.options[0].author === id ? 1 : 0 });
+    assert.equal(g.options[0].points, (n-1)*200+100);
+    comedy.advance(g);
+    assert.equal(g.phase, 'end');
+    assert.ok(g.winners.length);
+  }
+});
+
+test('a comedy room with no submissions can still finish by timer', () => {
+  const g = setup(comedy, 3);
+  for (let i=0; i<10 && g.phase !== 'end'; i++) {
+    assert.ok(g.deadline);
+    comedy.advance(g);
+  }
+  assert.equal(g.phase, 'end');
+  assert.equal(g.winners.length, 3);
+});
+
+test('Bureau hides affiliations, private advice and intercepts, then reveals the team', () => {
+  for (let n = bureau.min; n <= bureau.max; n++) {
+    const g = setup(bureau,n);
+    assert.equal(bureau.view(g,null).spies, undefined);
+    for (const id of g.ids) {
+      assert.equal(bureau.view(g,id).spy, g.spies.includes(id));
+      if (!g.spies.includes(id)) assert.equal(bureau.view(g,id).spies, undefined);
+      bureau.submit(g,id,{});
+    }
+    for (let round = 1; round <= 5; round++) {
+      const nominee = g.ids.find(id => id !== g.director && id !== g.log.at(-1)?.operator);
+      assert.ok(bureau.submit(g, nominee, { nominee: g.director }));
+      assert.equal(bureau.submit(g,g.director,{ nominee }),undefined);
+      for (const id of g.ids) {
+        assert.equal(bureau.view(g,null).ballots,undefined);
+        bureau.submit(g,id,{yes:true});
+        assert.ok(bureau.submit(g,id,{yes:false}));
+      }
+      assert.equal(bureau.view(g,null).safe,undefined);
+      assert.equal(bureau.view(g,g.director).safe,undefined);
+      assert.equal(bureau.view(g,nominee).safe,g.safe);
+      assert.ok(bureau.submit(g,g.director,{channel:g.safe}));
+      bureau.submit(g,nominee,{channel:g.safe});
+      assert.equal(bureau.view(g,null).advice,undefined);
+      assert.equal(bureau.view(g,g.director).advice,g.safe);
+      bureau.submit(g,g.director,{channel:round%2 ? g.safe : g.safe === 'South' ? 'North' : 'South'});
+      assert.equal(g.phase,'report');
+      assert.equal(bureau.view(g,null).reports,undefined);
+      const listeners = g.ids.filter(id => bureau.view(g,id).reports.some(r => r.round === round));
+      assert.equal(listeners.length,1);
+      assert.ok(![g.director,nominee].includes(listeners[0]));
+      bureau.advance(g);
+    }
+    assert.equal(g.phase,'end');
+    assert.deepEqual(bureau.view(g,null).spies, g.spies);
+    assert.equal(g.winners.length,n-g.spies.length);
+  }
+});
+
+test('two rejected elections trigger an outage and three outages end the match', () => {
+  const g = setup(bureau, 6);
+  bureau.advance(g);
+  for(let i=1;i<=6;i++) {
+    const nominee = g.ids.find(id => id !== g.director && id !== g.log.at(-1)?.operator);
+    bureau.submit(g,g.director,{ nominee });
+    g.ids.forEach((id,index) => bureau.submit(g,id,{ yes:index<3 }));
+    assert.equal(g.result,i%2 ? 'rejected' : 'deadlock');
+    bureau.advance(g);
+  }
+  assert.equal(g.phase,'end');
+  assert.deepEqual([...g.winners].sort(), [...g.spies].sort());
+});
+
+test('gallery keeps private hands, no card reuse, validates both guesses and tallies every story', () => {
+  for (let n = atlas.min; n <= atlas.max; n++) {
+    const g = setup(atlas,n);
+    const used = new Set();
+    for (const teller of g.ids) {
+      const real = g.hands[teller][0];
+      const others = g.ids.filter(id => id !== teller);
+      const lure = g.hands[others[0]][0];
+      assert.equal(g.teller,teller);
+      assert.ok(atlas.submit(g,others[0],{card:lure,clue:'Hi'}));
+      assert.ok(atlas.submit(g,teller,{card:lure,clue:'Hi'}));
+      assert.equal(atlas.submit(g,teller,{card:real,clue:'A long way home'}),undefined);
+      for (const id of others) atlas.submit(g,id,{card:g.hands[id][0]});
+      const screen = atlas.view(g,null);
+      assert.equal(screen.choices,undefined);
+      assert.equal(screen.mirage,undefined);
+      assert.equal(screen.hand,undefined);
+      assert.equal(screen.gallery.length,n+1);
+      for (const card of screen.gallery) {
+        assert.ok(Number.isInteger(card) && !used.has(card));
+        used.add(card);
+      }
+      for (const id of others) {
+        assert.ok(atlas.submit(g,id,{guess:real,mirage:real}));
+        assert.ok(atlas.submit(g,id,{guess:g.choices[id],mirage:g.mirage}));
+        assert.equal(atlas.submit(g,id,{guess:id === others[0] ? real : lure,mirage:g.mirage}),undefined);
+      }
+      assert.equal(g.points[teller],3);
+      assert.equal(g.points[others[0]],3+n-2);
+      assert.equal(g.points[others[1]],1);
+      atlas.advance(g);
+    }
+    assert.equal(g.phase,'end');
+    assert.ok(g.winners.length);
+  }
+});

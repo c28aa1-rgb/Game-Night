@@ -1,0 +1,218 @@
+'use strict';
+
+const { randomUUID, randomInt } = require('node:crypto');
+const express = require('express');
+const path = require('node:path');
+const QRCode = require('qrcode');
+const { app, io } = require('../../lib/host');
+const codes = require('../../lib/join');
+const controls = require('../../lib/room-controls');
+const { shuffle, text } = require('./turn');
+
+module.exports = function install(id, rules) {
+  const base = '/' + id;
+  const folder = path.join(__dirname, '..', id, 'public');
+  const namespace = io.of(base);
+  const rooms = new Map();
+  for (const page of ['start', 'tv', 'play']) {
+    app.get(base + (page === 'start' ? '' : '/' + page), (req, res) => {
+      if (page === 'start' && req.query.room) return res.redirect(base + '/play?room=' + encodeURIComponent(req.query.room));
+      res.sendFile(path.join(folder, page + '.html'));
+    });
+  }
+  app.get(base + '/api/qr/:code', async (req, res, next) => {
+    if (!rooms.has(req.params.code)) return res.sendStatus(404);
+    try {
+      const png = await QRCode.toBuffer(codes.joinUrl(req, req.params.code), { width: 360, margin: 3 });
+      res.type('png').send(png);
+    } catch (error) { next(error); }
+  });
+  app.use(base, express.static(folder));
+
+  function create(tv) {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let code;
+    do {
+      code = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('');
+    } while (!codes.claim(code, id, base + '/play'));
+    const room = { code, key: randomUUID(), tv, players: [], hostId: null, game: null };
+    rooms.set(code, room);
+    return room;
+  }
+
+  function close(room) {
+    clearTimeout(room.clock);
+    clearTimeout(room.handoff);
+    rooms.delete(room.code);
+    codes.release(room.code);
+    for (const player of room.players) {
+      const socket = namespace.sockets.get(player.socketId);
+      socket?.emit('room_closed');
+      socket?.leave('room:' + room.code);
+    }
+  }
+
+  function broadcast(room) {
+    room.updated = Date.now();
+    const game = room.game;
+    const common = {
+      code: room.code, host: room.hostId, min: rules.min, max: rules.max,
+      players: room.players.map(({ id, name, connected }) => ({ id, name, connected })),
+      phase: game?.phase || 'lobby', turn: game?.turn || 0, match: game?.match,
+      remaining: game?.deadline ? Math.max(0, game.deadline - Date.now()) : null,
+      round: game?.round, scores: game?.scores, winners: game?.winners,
+    };
+    // Build a separate projection for each recipient. Never send the game object.
+    function send(socketId, me) {
+      const peer = namespace.sockets.get(socketId);
+      if (peer) peer.emit('state', { ...common, me, ...(game && rules.view(game, me)) });
+    }
+    send(room.tv, null);
+    for (const player of room.players) if (player.connected) send(player.socketId, player.id);
+    controls.publish(namespace, room, game ? 'Removing a player ends this match and returns everyone to the lobby.' : '');
+    clearTimeout(room.clock);
+    if (game?.deadline) {
+      room.clock = setTimeout(() => {
+        rules.advance(game);
+        broadcast(room);
+      }, Math.max(0, game.deadline - Date.now()));
+    }
+  }
+
+  function hostCheck(room) {
+    if (room.players.some(p => p.id === room.hostId && p.connected)) {
+      clearTimeout(room.handoff);
+      room.handoff = null;
+    } else if (!room.handoff) {
+      room.handoff = setTimeout(() => {
+        room.handoff = null;
+        const next = room.players.find(p => p.connected);
+        if (next) {
+          room.hostId = next.id;
+          broadcast(room);
+        } else room.hostId = null;
+      }, 12000);
+    }
+  }
+
+  // A removed seat cannot safely be reassigned a hidden hand or a faction.
+  function remove(room, player) {
+    room.players = room.players.filter(p => p !== player);
+    room.game = null;
+    broadcast(room);
+  }
+
+  setInterval(() => {
+    for (const room of rooms.values()) {
+      if (!room.tv && !room.players.some(p => p.connected) && Date.now() - room.updated > 30 * 60000) close(room);
+    }
+  }, 60000).unref();
+
+  namespace.on('connection', socket => {
+    let room;
+    const seat = () => room?.players.find(p => p.socketId === socket.id);
+    const current = () => rooms.get(room?.code) === room ? room : null;
+    const bindDevice = controls.bind(socket, current, broadcast, remove);
+    const on = (event, handler) => socket.on(event, (data, reply) => {
+      const result = handler(data && typeof data === 'object' ? data : {});
+      if (typeof reply === 'function') reply(typeof result === 'string' ? { error: result } : result || { ok: true });
+    });
+
+    on('screen', ({ code, key }) => {
+      if (room) return 'Screen already connected.';
+      if (code) {
+        const previous = rooms.get(code);
+        if (!previous || previous.key !== key) return 'This TV session has ended.';
+        namespace.sockets.get(previous.tv)?.emit('seat_taken');
+        room = previous;
+        room.tv = socket.id;
+      } else room = create(socket.id);
+      broadcast(room);
+      return { key: room.key, code: room.code };
+    });
+
+    on('fresh', () => {
+      if (current()?.tv !== socket.id) return 'Only the TV can open a new lobby.';
+      close(room);
+      room = create(socket.id);
+      broadcast(room);
+      return { key: room.key, code: room.code };
+    });
+
+    on('lobby', () => {
+      if (!current() || (room.tv !== socket.id && seat()?.id !== room.hostId)) return 'Only the TV or host can reset.';
+      room.game = null;
+      broadcast(room);
+    });
+
+    function join(data, returning) {
+      const target = rooms.get(text(data.code, 8).toUpperCase());
+      if (!target) return 'Check the room code on the TV.';
+      if (room && (seat() || room.tv === socket.id)) return 'Already connected.';
+      if (typeof socket.handshake.auth.device !== 'string' || socket.handshake.auth.device.length < 16) return 'Reconnect this device.';
+      let player;
+      if (returning) {
+        player = target.players.find(p => p.id === data.playerId);
+        if (!player || !bindDevice(player)) return 'This seat is unavailable.';
+        const old = namespace.sockets.get(player.socketId);
+        old?.leave('room:' + target.code);
+        old?.emit('seat_taken');
+      } else {
+        const name = text(data.name, 18);
+        if (target.game) return 'Wait for the next lobby.';
+        if (!name) return 'Enter your name.';
+        if (target.players.length >= rules.max) return 'This room is full.';
+        if (target.players.some(p => p.name.toLowerCase() === name.toLowerCase())) return 'That name is taken.';
+        player = { name, id: randomUUID() };
+        bindDevice(player);
+        target.players.push(player);
+      }
+      room = target;
+      player.socketId = socket.id;
+      player.connected = true;
+      room.hostId ||= player.id;
+      socket.join('room:' + room.code);
+      hostCheck(room);
+      broadcast(room);
+      return { code: room.code, playerId: player.id };
+    }
+    on('join_game', data => join(data, false));
+    on('rejoin', data => join(data, true));
+    on('start', () => {
+      if (!current() || seat()?.id !== room.hostId || room.game) return 'Only the host can start in the lobby.';
+      if (room.players.length < rules.min) return 'More players needed.';
+      if (room.players.some(p => !p.connected)) return 'Remove offline seats or wait for them to reconnect.';
+      const ids = shuffle(room.players.map(p => p.id));
+      room.game = { match: randomUUID(), ids, turn: 0, round: 1 };
+      room.deck ??= rules.createDeck?.();
+      rules.start(room.game, room.deck);
+      broadcast(room);
+    });
+
+    on('act', data => {
+      const player = seat();
+      if (!current() || !player || !room.game) return 'Join a game first.';
+      const g = room.game;
+      if (data.match !== g.match || data.turn !== g.turn || g.phase === 'end') return 'This turn has ended.';
+      if (data.action === 'advance') {
+        if (room.hostId !== player.id) return 'Only the host can advance.';
+        rules.advance(g);
+      } else {
+        const error = rules.submit(g, player.id, data);
+        if (error) return error;
+      }
+      broadcast(room);
+    });
+    socket.on('disconnect', () => {
+      if (!current()) return;
+      const player = seat();
+      if (room.tv === socket.id) room.tv = null;
+      else if (player) {
+        player.socketId = null;
+        player.connected = false;
+        hostCheck(room);
+      } else return;
+      broadcast(room);
+    });
+  });
+};
