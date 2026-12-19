@@ -118,3 +118,34 @@ test('Render redirects only page routes and retains room and Spotify parameters'
   const other = await get('/api/sets', { headers: { Origin: 'https://other.example' } });
   assert.equal(other.headers.get('access-control-allow-origin'), null);
 });
+
+test('Samsung kit opens all TV editions and keeps phone links on the standard site', t => {
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'tizen-'));
+  t.after(() => fs.rmSync(output, { recursive: true, force: true }));
+  build(output);
+  const read = file => fs.readFileSync(path.join(output, file), 'utf8');
+  const files = require('fflate').unzipSync(fs.readFileSync(path.join(output, 'samsung/GameNightTV.zip')));
+  const app = file => Buffer.from(files['GameNightTV/' + file]).toString();
+  const catalog = JSON.parse(app('catalog.js').slice('var catalog = '.length, -2));
+  assert.equal(catalog.origin, site.origin);
+  assert.equal(catalog.backend, backend);
+  assert.equal(catalog.games.length, games.length);
+  assert.ok(files['Install.cmd'] && files['Setup.txt']);
+  assert.match(app('config.xml'), /required_version="6.5"/);
+  assert.ok(!Object.keys(files).some(name => /\.p12|\.pem|\.env|node_modules|signature/i.test(name)));
+  for (const item of catalog.games) {
+    const game = games.find(g => g.id === item.id);
+    const relative = game.id + (game.type === 'node' ? '/tv/' : '/');
+    assert.equal(item.url, site.href + 'samsung/' + relative);
+    assert.ok(files['GameNightTV/' + item.art]);
+    const page = read('samsung/' + relative + 'index.html');
+    assert.ok(page.includes(site.pathname + 'samsung/remote.js'));
+    assert.ok(page.includes('data-base="' + site.pathname + '"'));
+    assert.ok(!read(relative + 'index.html').includes('samsung/remote.js'));
+  }
+  assert.ok(read('index.html').includes("roomServer + '/healthz'"));
+  for (const prefix of ['', 'samsung/']) {
+    // A relative QR suffix used to gain a second backend origin during the Pages rewrite.
+    assert.ok(!read(prefix + 'hub/party/game.js').includes(backend + '/api/qr/'));
+  }
+});

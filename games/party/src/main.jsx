@@ -1,3 +1,4 @@
+import { Landing, Opening, PhonePass, theme } from './entry';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState, useRef } from 'react';
 import { MotionConfig, motion } from 'motion/react';
@@ -16,29 +17,14 @@ const root = document.getElementById('root');
 const lastName = 'party.player';
 const toPlay = room => url + 'play/?room=' + encodeURIComponent(room);
 
-function Landing() {
-  return <main className="landing">
-    <div className="hero">
-      <a className="back" href={base}>← Game Night</a>
-      <Entrance><h1 className="sr">{info.title}</h1><Poster /></Entrance>
-      <div className="facts">{info.range} <span>✦</span> {info.length}</div>
-    </div>
-    <Entrance className="ticket" i={3}>
-      <div className="eyebrow">House rules</div><h2>{info.tagline}</h2>
-      <a className="primary" href={url + 'tv/'}>Host on TV <span>→</span></a>
-      <form className="code" onSubmit={e => { e.preventDefault(); location.assign(toPlay(e.target.room.value.toUpperCase())); }}>
-        <input name="room" aria-label="Room code" placeholder="Room code" required maxLength="4" pattern="[A-Za-z]{4}" autoComplete="off" />
-        <button>Join</button>
-      </form>
-      <div className="links"><Rules /><button className="minor" data-tv-guide>TV setup</button></div>
-    </Entrance>
-  </main>;
+if (page === 'start' && api) {
+  fetch(api + '/healthz', { mode: 'no-cors', credentials: 'omit', cache: 'no-store', keepalive: true }).catch(() => {});
 }
 
 function Join({ send }) {
-  return <main className="join">
+  return <main className="join pass">
     <a className="back" href={base}>← Game Night</a>
-    <Poster />
+    <PhonePass />
     <form onSubmit={async e => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(e.target));
@@ -65,13 +51,13 @@ function Lobby({ s, send }) {
     {tv && <section>
       <Poster />
       <div className="invite">
-        <img alt="Scan to join this room" src={api + '/' + game + '/api/qr/' + s.code} />
+        <img alt="Scan to join this room" src={[api, game, 'api', 'qr', s.code].join('/')} />
         <div><div className="eyebrow">Scan to join</div><strong>{s.code}</strong><span>One phone each</span></div>
       </div>
     </section>}
     <section className="roll">
       <div className="eyebrow">{info.range} · {info.length}</div>
-      <h1>{tv ? 'Who’s in?' : 'You’re in!'}</h1>
+      <h1>{tv ? theme.room : theme.seat}</h1>
       {!tv && <p>{info.tagline}</p>}
       <div className="roster">
         {s.players.map((p, i) => <Entrance type="pop" key={p.id}>
@@ -112,7 +98,7 @@ function Room() {
   const [error, warn] = useState('');
   const [online, connect] = useState(false);
   const [ended, end] = useState(false);
-  const [socket] = useState(() => window.io('/' + game, { autoConnect: false }));
+  const [socket] = useState(() => window.io('/' + game, { autoConnect: false, transports: ['websocket', 'polling'], tryAllTransports: true }));
   const menu = useRef();
   async function send(event, data = {}) {
     warn('');
@@ -120,7 +106,10 @@ function Room() {
       if (!socket.connected) throw new Error();
       const reply = await socket.timeout(8000).emitWithAck(event, data);
       if (reply.error) warn(reply.error);
-      if (tv && reply.key) sessionStorage.setItem(tvKey, JSON.stringify(reply));
+      if (tv && reply.key) {
+        try { sessionStorage.setItem(tvKey, JSON.stringify(reply)); }
+        catch { /* The room can run without reload recovery. */ }
+      }
       return reply;
     } catch {
       warn('Connection interrupted. Try again.');
@@ -133,13 +122,27 @@ function Room() {
     socket.on('room_closed', stop);
     socket.on('disconnect', () => connect(false));
     socket.on('state', state => { set(state); warn(''); });
-    socket.on('connect_error', () => warn('Waiting for the game server…'));
+    // Socket.IO stops retrying rejected namespaces. A screen opened while
+    // the backend is updating must also recover when the new server arrives.
+    let retry;
+    socket.on('connect_error', err => {
+      clearTimeout(retry);
+      if (err.message === 'Invalid namespace') {
+        warn('The server doesn’t have ' + info.title + ' yet. Retrying in 5 seconds…');
+      } else {
+        warn('The game server isn’t responding yet. Retrying…');
+      }
+      if (!socket.active) retry = setTimeout(() => socket.connect(), 5000);
+    });
     socket.on('connect', async () => {
+      clearTimeout(retry);
       connect(true);
       warn('');
       if (tv) {
-        const resume = sessionStorage.getItem(tvKey);
-        const result = await send('screen', resume ? JSON.parse(resume) : {});
+        let resume;
+        try { resume = JSON.parse(sessionStorage.getItem(tvKey)); }
+        catch { /* Storage may be unavailable in an embedded TV browser. */ }
+        const result = await send('screen', resume || {});
         if (result?.error && resume) {
           sessionStorage.removeItem(tvKey);
           await send('screen');
@@ -154,7 +157,7 @@ function Room() {
       }
     });
     socket.connect();
-    return () => { if (unbind) unbind(); socket.disconnect(); };
+    return () => { clearTimeout(retry); if (unbind) unbind(); socket.disconnect(); };
   }, []);
   useEffect(() => {
     if (menu.current) menu.current.actions = { lobby: () => send('lobby'), fresh: () => send('fresh') };
@@ -163,7 +166,7 @@ function Room() {
   const act = data => send('act', { ...data, match: s.match, turn: s.turn });
   return <>
     {ended ? <main className="join"><h1>Session ended</h1><a href={url} className="primary">Back to {info.title}</a></main> :
-      !s ? (tv ? <main className="join"><Poster /><p>Opening the room…</p><button className="minor" onClick={() => location.reload()}>Retry</button></main> : <Join send={send} />) :
+      !s ? (tv ? <Opening message={error} /> : <Join send={send} />) :
       <>
         <header>
           <strong>{info.title}</strong><span className="room">{s.code}</span>
@@ -178,9 +181,9 @@ function Room() {
           </motion.div>
         </main>
       </>}
-    {!ended && (error || !online) && <div role="alert">{error || 'Connecting…'}</div>}
+    {!ended && (!tv || s) && (error || !online) && <div role="alert">{error || 'Connecting…'}</div>}
   </>;
 }
 
 if (page === 'start' && code) location.replace(toPlay(code));
-else createRoot(root).render(<MotionConfig reducedMotion="user">{page === 'start' ? <Landing /> : <Room />}</MotionConfig>);
+else createRoot(root).render(<MotionConfig reducedMotion="user">{page === 'start' ? <Landing url={url} toPlay={toPlay} /> : <Room />}</MotionConfig>);

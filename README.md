@@ -458,3 +458,15 @@ may need to reconnect Spotify once after the domain change.
 For a separate staging deployment, set `GAME_PAGES_URL` (including the project
 path) and `GAME_BACKEND_URL` (an origin) for both the server and the static
 build. Keep these settings public and never add API secrets to the site build.
+
+### Samsung TV app
+
+[Download the TV kit](https://c28aa1-rgb.github.io/Game-Night/samsung/GameNightTV.zip)
+and follow the [two-TV setup guide](tizen/Setup.txt). The signed widget is
+built on the owner's computer with their own Samsung TV certificate.
+
+Run `npm run build:tizen` to create the unsigned installation kit in
+`_tizen/`. The Pages build also publishes the kit and the remote-aware
+screens under `samsung/`. A new launcher or cover requires reinstalling
+the app. Game screens update via Pages, and room logic deploys to Render.
+After adding a game, verify that Render's `/api/games` lists it.

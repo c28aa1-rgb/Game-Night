@@ -1,0 +1,100 @@
+GAME NIGHT FOR SAMSUNG TV    |    Tizen 6.5 and newer
+
+The website is still available at https://c28aa1-rgb.github.io/Game-Night/
+This kit is for installing the launcher on your own TVs. It needs internet
+access for games. Sign it on your own computer using your Samsung account.
+There is no store submission or USB install. Keep your signing files private.
+
+1. Prepare one computer (Windows is easiest with the included installer)
+
+Install Tizen Studio with the CLI tools. Open its Package Manager and
+install the Samsung TV Extension and Samsung Certificate Extension under
+Extension SDK. Use the same computer for both TVs. Connect the computer
+and TVs to the same home network. Avoid guest networks and VPNs.
+
+https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html
+
+2. Enable Developer Mode on each TV
+
+On Windows run ipconfig in Command Prompt. Write down the IPv4 address of
+the active Wi-Fi or Ethernet adapter. On Mac use System Settings > Network >
+your connection > Details > TCP/IP.
+
+On the TV go to Home > Apps. On newer models try the Apps settings gear or
+the Apps screen under the Apps tab. With the Apps screen active, enter 12345
+using the number buttons or the Smart Remote's 123 number pad. In Developer
+Mode, turn the switch on and enter the COMPUTER's IPv4 address as the host.
+Confirm and cold restart the TV by holding Power until the logo reappears.
+Open Apps again and check for Developer Mode. Menu names vary by firmware.
+
+Find the TV's own IPv4 address under Settings > All Settings > Connection
+(or General) > Network > Network Status > IP Settings. Record it for step 3.
+Repeat on the second TV using the SAME computer IP and the second TV's IP.
+
+https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html
+
+3. Connect and authorize both TVs
+
+Open Tizen Studio > Tools > Device Manager > Remote Device Manager. Add
+each TV with a different name, its TV IP and port 26101. Connect and accept
+any prompts on the TVs. Both should appear as connected devices.
+
+Open Tools > Certificate Manager. Add a SAMSUNG profile, choose TV, name
+the profile GameNightTV exactly, and create an author certificate. Sign in
+to Samsung in its wizard. Create a distributor certificate with Public
+privileges and add BOTH TVs' device IDs (DUIDs) from the connected devices
+before finishing. When the wizard only sees one, connect the other TV and
+add its DUID too. Save a private backup of your author certificate and
+password for updates. Set GameNightTV as the active profile.
+
+In Device Manager right-click each connected TV and choose Permit to
+install applications if that option is shown.
+
+https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/creating-certificates.html
+
+4. Sign and install
+
+Extract the entire ZIP into a local folder first. Leave the GameNightTV
+folder beside Install.cmd. On Windows double-click Install.cmd and enter
+the TV IP. Repeat with the second TV IP. The installer uses Samsung's local
+CLI to sign the app with the GameNightTV profile and install it on the
+selected TV. It never asks for your Samsung password. If you installed the SDK in a different folder, use the manual commands below.
+
+Manual Windows option (Command Prompt in the extracted folder)
+Change the SDK path and TV IP as needed. Run one line at a time.
+Stop if a command fails. Use the actual .wgt filename printed by package.
+
+set "PATH=C:\tizen-studio\tools;C:\tizen-studio\tools\ide\bin;%PATH%"
+sdb devices
+mkdir signed
+tizen package -t wgt -s GameNightTV -o signed -- GameNightTV
+tizen install -n GameNight.wgt -s 192.168.1.50:26101 -- signed
+
+Mac option (Terminal in the extracted folder)
+Adjust the SDK path and use the TV serial from sdb devices. Use the actual
+.wgt filename printed by package. Repeat just install for the other serial.
+
+export PATH="$HOME/tizen-studio/tools:$HOME/tizen-studio/tools/ide/bin:$PATH"
+sdb devices
+mkdir -p signed
+tizen package -t wgt -s GameNightTV -o signed -- GameNightTV
+tizen install -n GameNight.wgt -s 192.168.1.50:26101 -- signed
+
+5. Play
+
+Open Game Night in Apps. Arrows move, OK selects, Back closes a menu or
+asks before leaving a game. On the library screen Back offers Exit.
+For a first test open Mafia. Scan the QR on a phone and check that the
+player appears on the TV. Press an arrow on the remote to unlock audio.
+The first room can take a moment while the game server wakes up.
+
+Music and video depend on the TV browser. Spotify Premium sign-in or
+protected playback in Hitster may be blocked. Karaoke video availability
+varies. Use the regular website on a laptop with HDMI if needed.
+
+If the installer cannot connect, check the PC IP in Developer Mode, cold
+restart the TV, reconnect in Device Manager and check the TV IP. For a
+certificate error check both DUIDs, the profile and the permit step.
+If your TV is older than model year 2022, check its actual Tizen version.
+Developer installations may need reinstalling after a reset or update.
+The launcher artwork is bundled. Online screens update from GitHub Pages.

@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const games = require('../games/registry');
+const tizen = require('./build-tizen');
 const { renderHub } = require('../lib/hub');
 const { backend, site, landingPages } = require('../lib/pages');
 
@@ -14,28 +15,32 @@ const clients = new Set(['hub', 'socket.io', ...games.map(game => game.id)]);
 
 // Translate only known, site-root URLs. Keep external URLs, Spotify endpoint
 // fragments (/me/...), relative module imports and Socket.IO namespaces intact.
-function publicPath(value) {
+function publicPath(value, prefix = base) {
   if (/^\/(?:api\/|[a-z-]+\/api\/|karaoke-api\b|j\/)/.test(value)) return backend + value;
+  // TV-specific code and styles use a separate directory. Share ordinary
+  // media, the socket client and phone links with the original website.
   const [, first, second] = value.split('/');
+  const tvAsset = /\.(js|css)$/.test(value) && first !== 'socket.io';
+  const target = tvAsset || second === 'tv' ? prefix : base;
   if (second !== undefined && clients.has(first)) {
     const directory = /^(tv|play|resolve)$/.test(second);
-    return base + value.slice(1) + (directory ? '/' : '');
+    return target + value.slice(1) + (directory ? '/' : '');
   }
-  if (assets.has(first)) return base + value.slice(1);
+  if (assets.has(first)) return target + value.slice(1);
   return value;
 }
 
-function rewrite(text, file) {
+function rewrite(text, file, prefix = base) {
   // The root is a common string in dependencies, so only replace it in links.
   text = text.replace(/(href\s*[=:]\s*(?:\w+\?[^:]+:)?|location\.(?:assign|replace)\()(["'`])\/(\2)/g,
-    (_, before, quote) => before + quote + base + quote);
+    (_, before, quote) => before + quote + prefix + quote);
   // Registry cards and the Wavelength wordmark point to the game itself.
   for (const game of games) {
     text = text.replaceAll('href="' + game.basePath + '"', 'href="' + base + game.id + '/"')
       .replaceAll('href:"' + game.basePath + '"', 'href:"' + base + game.id + '/"');
   }
   text = text.replace(/(["'`]|url\()(\/[a-zA-Z0-9._-]+(?:\/[\w.-]*)*)/g,
-    (_, before, value) => before + publicPath(value));
+    (_, before, value) => before + publicPath(value, prefix));
   if (file.endsWith('.html')) {
     text = text.replace('<html ', '<html data-base="' + base + '" data-backend="' + backend + '" ');
   }
@@ -66,6 +71,7 @@ function build(output) {
         target = (page === 'callback' ? '' : game.id + '/') + route + 'index.html';
       }
       const body = fs.readFileSync(source);
+      tizen.screenFile(write, target, body, rewrite);
       write(target, /\.(html|js|css)$/.test(relative) ? rewrite(body.toString(), relative) : body);
     }
   }
@@ -87,6 +93,7 @@ function build(output) {
   };
 })(window.io);
 `);
+  tizen.publish(write);
 }
 
 if (require.main === module) {

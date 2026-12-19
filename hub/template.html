@@ -4,6 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Game Night</title>
+<script>
+  // Start waking the room server before the player picks a game.
+  const roomServer = document.documentElement.dataset.backend;
+  if (roomServer) fetch(roomServer + '/healthz', {
+    mode: 'no-cors', credentials: 'omit', cache: 'no-store', keepalive: true
+  }).catch(() => {});
+</script>
 <meta name="description" content="Pick a screen. Gather a room. Party games, music, and friendly competition for your next game night." />
 <link rel="canonical" href="<!--SITE_ORIGIN-->/" />
 <meta property="og:type" content="website" />
