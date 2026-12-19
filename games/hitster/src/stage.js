@@ -71,7 +71,7 @@ function clearLookup() {
   lines = [];
   pulse = null;
   phrase = null;
-  liveStage.hidden = true;
+  liveStage.hidden = !live || !['playing', 'steal_placing'].includes(phase);
   liveStage.replaceChildren();
   verse?.replaceChildren();
 }
@@ -118,7 +118,7 @@ export function setPhase(next) {
   if (phase === next) return;
   phase = document.body.dataset.phase = next;
   liveStage.replaceChildren();
-  liveStage.hidden = true;
+  liveStage.hidden = !live || !['playing', 'steal_placing'].includes(phase);
   verse = phrase = null;
   if (['lobby','game_over','turn_intro'].includes(phase)) {
     reset();
@@ -154,8 +154,8 @@ function renderWords(line, index, time) {
   if (!node) return;
   const enabled = guessing ? live : lyrics;
   const word = line?.words[index];
-  const hideLive = !enabled || !lines.length;
-  if (guessing && liveStage.hidden !== hideLive) liveStage.hidden = hideLive;
+  // Reserve the lyric column before LRCLIB responds, even on instrumental tracks.
+  if (guessing && liveStage.hidden === live) liveStage.hidden = !live;
   if (!enabled || !word || time >= word.endTime + .35) {
     if (phrase) node.replaceChildren();
     phrase = null;
@@ -217,7 +217,7 @@ function frame(now) {
   const beat = pulse ? Math.exp(-5 * (cycles - Math.floor(cycles))) : 0;
   const target = still || !playing ? 0 : mic.read() ?? Math.max(beat, onset * (pulse ? .55 : 1));
   energy = still ? 0 : smoothPulse(energy, target, elapsed);
-  const t = still ? 0 : phase === 'auth' ? now / 2500 : playbackTime;
+  const t = still ? 0 : ['auth', 'game_over'].includes(phase) ? now / 2500 : playbackTime;
   lights(t, energy, phase);
   if (phase === 'playing' || phase === 'steal_placing') {
     if (t === barTime && energy === barEnergy) return;

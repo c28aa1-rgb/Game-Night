@@ -22,9 +22,11 @@ function answerRound(room, answers) {
   return Engine.scoreRound(room);
 }
 
-test('question deck is valid, original-sized, and cycles without repeats', () => {
+test('question deck has 120 unique short prompts and cycles without repeats', () => {
   assert.equal(Engine.validateQuestions(questions), true);
-  assert.equal(questions.length, 96);
+  assert.equal(questions.length, 120);
+  assert.equal(new Set(questions.map(q => q.text)).size, questions.length);
+  assert.ok(questions.every(q => q.text.length <= 80));
   const room = roomWithPlayers();
   const selected = new Set();
   for (let index = 0; index < questions.length; index += 1) {
@@ -34,6 +36,12 @@ test('question deck is valid, original-sized, and cycles without repeats', () =>
   }
   assert.equal(selected.size, questions.length);
   assert.doesNotThrow(() => Engine.chooseQuestion(room, questions, () => 0));
+});
+
+test('adjacent rounds vary topics when the deck allows it', () => {
+  const room = roomWithPlayers();
+  room.currentQuestion = Engine.chooseQuestion(room, questions, () => 0);
+  assert.notEqual(Engine.chooseQuestion(room, questions, () => 0).tags[0], room.currentQuestion.tags[0]);
 });
 
 test('safe normalization handles presentation variants without semantic guessing', () => {

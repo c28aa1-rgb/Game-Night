@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" fill="#ffca48">
+  <defs>
+    <linearGradient id="foil" x1=".1" x2=".9" y1="0" y2="1">
+      <stop stop-color="#ffc234"/><stop offset=".25" stop-color="#ffed97"/><stop offset=".46" stop-color="#f9920d"/>
+      <stop offset=".61" stop-color="#fff4ad"/><stop offset=".84" stop-color="#f8b22f"/><stop offset="1" stop-color="#d65b0e"/>
+    </linearGradient>
+    <radialGradient id="groove" gradientUnits="userSpaceOnUse" cx="260" cy="160" r="6" spreadMethod="repeat">
+      <stop stop-color="#9a3800" stop-opacity=".45"/><stop offset=".2" stop-color="#ffdf75" stop-opacity=".08"/>
+      <stop offset=".7" stop-color="#ffffbf" stop-opacity=".44"/><stop offset="1" stop-color="#bf6800" stop-opacity=".3"/>
+    </radialGradient>
+    <path id="spark" d="M0 -21 Q3 -3 17 0 Q3 3 0 21 Q-3 3 -17 0 Q-3 -3 0 -21" fill="#fff6b7"/>
+    <g id="wing">
+      <path d="M194 124 8 81 Q25 123 72 128L176 143" fill="url(#foil)"/>
+      <path d="M171 149 42 130 Q65 165 105 165L179 168" fill="#ffa81e"/>
+      <path d="M172 175 79 170Q110 206 177 194" fill="#ff6e20"/>
+      <path d="M170 201 119 206Q143 227 188 216" fill="#ff4121"/>
+      <use href="#spark" x="106" y="55"/><use href="#spark" transform="translate(153 74) scale(.55)"/>
+      <use href="#spark" transform="translate(66 221) scale(.8)"/>
+      <path d="m106 252 51 -22 -9 10zM159 30l28 31 -4 -13zM77 70l-33 -22 13 16z" fill="#f96625"/>
+    </g>
+  </defs>
+  <use href="#wing"/><use href="#wing" transform="translate(520) scale(-1 1)"/>
+  <circle cx="260" cy="164" r="123" fill="#511708" stroke="#ff8a19" stroke-width="3"/>
+  <circle cx="260" cy="160" r="117" fill="url(#foil)" stroke="#fff0a9" stroke-width="3"/>
+  <circle cx="260" cy="160" r="114" fill="url(#groove)"/>
+  <path d="m260 160 -112 -28Q154 97 186 71L260 160 372 188Q366 223 334 249Z" fill="#fff9cd" opacity=".46"/>
+  <circle cx="260" cy="160" r="58" fill="#451009" stroke="#ffea89" stroke-width="5"/>
+  <circle cx="260" cy="160" r="49" fill="#cf3513" stroke="#ff7525" stroke-width="3"/>
+  <path d="m260 121 11 24 27 3 -20 19 5 27 -23 -13 -23 13 5 -27 -20 -19 27 -3z" fill="url(#foil)"/>
+  <circle cx="260" cy="160" r="6" fill="#401200"/>
+  <path d="M219 66 202 13 237 33 260 3 283 33 318 13 301 66Q260 54 219 66Z" fill="url(#foil)" stroke="#4b1409" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M220 70Q260 58 300 70" fill="none" stroke="#ffd34d" stroke-width="7"/>
+  <path d="m260 23 9 13 -9 12 -9 -12z" fill="#df330b"/>
+  <use href="#spark" transform="translate(160 110) scale(1.25)"/>
+  <use href="#spark" transform="translate(359 217) scale(1.45)"/>
+  <use href="#spark" transform="translate(327 241) scale(.6)"/>
+</svg>

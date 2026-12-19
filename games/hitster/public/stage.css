@@ -82,7 +82,7 @@
 .lyrics-offset span:last-child { text-align: right; }
 .mic-note { font-size: .8rem; color: var(--muted); margin: 0 .55rem .5rem; }
 .nowplaying { padding-top: 2vh; }
-.nowplaying .record { width: min(18vh, 16vw); height: auto; aspect-ratio: 1; }
+.nowplaying .record { width: min(18vh, 16vw); height: min(18vh, 16vw); }
 .nowplaying__text { max-width: 48vw; }
 .nowplaying__title.is-hidden-track { color: var(--text); letter-spacing: -.04em; }
 .nowplaying__sub { margin-bottom: .65rem; }
@@ -297,4 +297,86 @@
   .nowplaying:has(.live-lyrics:not([hidden])) { flex-wrap: wrap; }
   .nowplaying:has(.live-lyrics:not([hidden])) .stealclock { width: 30%; }
   .live-lyrics { order: 3; flex-basis: 100%; height: 18vh; font-size: min(6.8vw, 6vh); }
+}
+
+.tv[data-phase="game_over"] .stage { visibility: hidden; }
+.tv[data-phase="game_over"] > game-menu { display: block; z-index: 36; }
+.overlay--win {
+  background: radial-gradient(ellipse at 29% 40%, #bc400635, transparent 54%);
+  backdrop-filter: none;
+  padding: 4vh 4vw 9vh;
+}
+.overlay--win .overlay__inner { width: min(90vw, 1580px); max-width: none; max-height: none; }
+.win {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 5vw;
+  align-items: center;
+  width: 100%;
+}
+.win__hero { display: grid; justify-items: center; min-width: 0; }
+.win__ribbon {
+  margin: -5vh 0 0;
+  padding: .56em 2.1em;
+  color: #fff5c6;
+  font: 850 min(1.44vw, 2.6vh)/1 HitsterInter, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  background: linear-gradient(#ff5424, #bd210c);
+  border-block: 2px solid #ffae32;
+  transform: rotate(-4deg);
+  clip-path: polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);
+}
+.win .winner-name {
+  font: 900 min(13vh, 9vw, calc(49vw / var(--letters) * 1.25))/1.04 HitsterInter, sans-serif;
+  margin: 4vh 0 2.5vh;
+  color: #fff3cf;
+  text-shadow: 0 .04em #ffbd32, 0 .085em #f04412, 0 .14em .2em #4c0c04;
+  transform: skew(-7deg);
+  letter-spacing: -.06em;
+  text-wrap: balance;
+}
+.win__score { font: 700 min(2.25vw, 3.6vh) var(--font-display); color: var(--accent); margin: 0; }
+.win__score span { font-size: .7em; color: var(--accent-2); margin: 0 .45em; }
+.win__chart {
+  padding: 3vh 2vw;
+  background: #190f0ce8;
+  border: 1px solid #ffb65c52;
+  border-radius: 1.4em;
+  box-shadow: 0 16px 48px #11040066;
+}
+.win__chart h2 { margin: 0 0 1.8vh; font: 700 min(2.5vw,4.1vh)/1 var(--font-display); }
+.win__chart ol { list-style: none; padding: 0; margin: 0; }
+.win__chart li {
+  display: grid;
+  grid-template-columns: 2.4em 1fr auto;
+  align-items: center;
+  padding: 1.29vh .75em;
+  font: 650 min(1.46vw, 2.65vh)/1.2 HitsterInter, sans-serif;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.win__chart li span { overflow-wrap: anywhere; letter-spacing: -.025em; }
+.win__chart b { font: .8em var(--font-mono); color: var(--muted); }
+.win__chart strong { color: var(--accent); }
+.win__chart .leader { background: linear-gradient(100deg,#ffda63,#ff991e); border-radius: .45em; border-color: transparent; }
+.win__chart .leader, .leader b, .leader strong { color: #31120a; }
+.win__chart p { color: var(--muted); font-size: min(1.35vw,2.2vh); margin: 2vh 0 0; }
+.win--enter .gold-record { animation: award .85s var(--spring) both; }
+.win--enter .winner-name { animation: fade .45s ease-out .26s both; }
+.win--enter .win__chart { animation: fade .6s ease-out .52s both; }
+@keyframes award {
+  from { opacity: 0; transform: scale(.6) rotate(-22deg); }
+  to { opacity: 1; transform: none; }
+}
+@media (orientation: portrait) {
+  .win { grid-template-columns: 1fr; gap: 2vh; }
+  .win .gold-record { width: min(54vw, 33vh); }
+  .win__ribbon { margin-top: -2.8vh; font-size: min(3vw, 1.55vh); }
+  .win .winner-name { font-size: min(8vh, calc(100vw / var(--letters))); margin: 2vh 0 1.5vh; }
+  .win__score { font-size: min(5vw, 2.5vh); }
+  .win__chart { padding: 1.5vh 4vw; }
+  .win__chart li { font-size: min(3.7vw, 1.95vh); padding-block: .67vh; }
+  .win__chart h2 { font-size: 2.4vh; margin-bottom: 1vh; }
+  .win__chart p { font-size: 1.6vh; margin-top: 1vh; }
 }

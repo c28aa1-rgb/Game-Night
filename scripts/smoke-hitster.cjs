@@ -24,14 +24,38 @@ async function run(browser) {
   await tv.route('https://sdk.scdn.co/**', r => r.fulfill(script(
     'window.Spotify={Player:class {' +
     ' addListener(name, fn){this[name]=fn} connect(){this.ready({device_id:"fake"})}' +
-    ' async setVolume(){} async activateElement(){} async pause(){} async seek(){}' +
-    ' async getCurrentState(){return expectedTrackUri && !window.lost ? {' +
-    ' position:window.pos || 1250,duration:60000,paused:false,track_window:{current_track:{' +
-    ' uri:expectedTrackUri,name:"Secret",artists:[{name:"Singer"}],album:{name:"Test"}}}}:null}' +
+    ' async setVolume(){} async activateElement(){} async pause(){}' +
+    ' async seek(ms){window.seekLog.push([window.uri,ms]);window.started=performance.now()}' +
+    ' async getCurrentState(){return window.uri && !window.lost ? {' +
+    ' position:window.pos ?? Math.min(1250,performance.now()-window.started),duration:60000,paused:false,track_window:{current_track:{' +
+    ' uri:window.uri,name:"Secret",artists:[{name:"Singer"}],album:{name:"Test"}}}}:null}' +
     '}};window.onSpotifyWebPlaybackSDKReady();'
   )));
   const headers = {'access-control-allow-origin':'*','access-control-allow-methods':'GET,PUT,POST','access-control-allow-headers':'*'};
-  await tv.route('https://api.spotify.com/**', r => r.fulfill({headers,json:{id:'test'}}));
+  // First command fails, then an old recording lingers and the new one
+  // appears at a cached offset. Only seek once the SDK has switched URIs.
+  let plays = 0;
+  await tv.addInitScript(() => { window.seekLog = []; });
+  await tv.route('https://api.spotify.com/**', async r => {
+    const req = r.request();
+    if (req.method() === 'PUT' && req.url().includes('/me/player/play?')) {
+      const data = req.postDataJSON();
+      if (data.uris?.length === 1) {
+        assert.equal(data.position_ms, 0);
+        if (++plays === 1) return r.fulfill({headers, status:503, json:{}});
+        await tv.evaluate(uri => {
+          window.uri = 'outgoing';
+          window.started = performance.now() - 30000;
+          window.pos = null;
+          setTimeout(() => {
+            window.uri = uri;
+            window.started = performance.now() - (window.seekLog.length ? 0 : 25000);
+          }, 180);
+        }, data.uris[0]);
+      }
+    }
+    return r.fulfill({headers,json:{id:'test'}});
+  });
   await tv.route('https://lrclib.net/**', r => r.fulfill({headers,json:{
     syncedLyrics:'[00:00]<00:00>First <00:01>Secret <00:03>Last<00:05>\n[00:06]'
   }}));
@@ -59,13 +83,22 @@ async function run(browser) {
   const phase = value => tv.waitForFunction(v => state.phase === v, value);
   const placer = async () => phones[names.indexOf(await tv.evaluate(() => state.players.find(p=>p.id===state.placerId).name))];
   await phase('playing');
+  const dimensions = () => tv.evaluate(() => ['#disc', '.progress', '#wave'].map(selector => {
+    const el = document.querySelector(selector);
+    return [el.offsetWidth, el.offsetHeight, el.offsetLeft, el.offsetTop];
+  }));
+  const startingSize = await dimensions();
   await tv.waitForFunction(() => state.stealClockStarted);
+  assert.equal(plays, 2);
+  assert.deepEqual(await tv.evaluate(() => window.seekLog), [[await tv.evaluate(() => expectedTrackUri), 0]]);
+  assert.ok(await tv.evaluate(() => state.stealOpensInMs > 7900 && state.stealOpensInMs <= 8000));
   await tv.waitForTimeout(600);
   await tv.waitForSelector('#live-lyrics .singing:text("•••")');
   await tv.waitForSelector('#live-lyrics .sung:text("First")');
   const firstWord = tv.locator('#live-lyrics .caption span').first();
   const initialBox = await firstWord.boundingBox();
   assert.equal(await tv.locator('#live-lyrics').innerText().then(text => text.includes('Secret')), false);
+  assert.deepEqual(await dimensions(), startingSize);
   await shot(tv,'full');
   assert.ok(await tv.locator('.pplayer').evaluateAll(items => items.every(item => {
     const box = item.getBoundingClientRect();
@@ -170,6 +203,21 @@ async function run(browser) {
   await third.getByRole('button', {name:artist, exact:true}).click();
   await phase('steal_placing');
   assert.equal(await placer(), third);
+  assert.ok(await tv.evaluate(() => state.stealOpensInMs > 7900 && state.stealOpensInMs <= 8000));
+  assert.equal(await tv.textContent('#steal-clock-value'), '8');
+  assert.match(await current.textContent('#steal-btn'), /Steal in 8/);
+  const blocked = await current.evaluate(() => socket.emitWithAck('attempt_steal', {}));
+  assert.match(blocked.error, /until stealing opens/);
+  await startSteal(current);
+  await current.getByRole('button', {name:card.title, exact:true}).click();
+  await current.waitForSelector('#quiz-step:text("2 of 2")');
+  const answers = await current.locator('#quiz-choices button').allTextContents();
+  const correct = answers.find(a => card.artist === a) || answers.find(a => card.artist.startsWith(a + ' '));
+  await current.getByRole('button', {name:correct, exact:true}).click();
+  await phase('steal_placing');
+  assert.equal(await placer(), current);
+  assert.equal(await third.isDisabled('#steal-btn'), true);
+  assert.equal(plays, 4, 'steals keep the same track playing');
   console.log('Separate four-second timeouts and successful steal passed');
   assert.deepEqual(errors,[]);
   console.log('Host skip passed, all ten phones advanced');

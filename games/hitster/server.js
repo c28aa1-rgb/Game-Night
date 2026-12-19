@@ -17,7 +17,7 @@ const QRCode = require('qrcode');
 
 /**
  * `Number(x) || fallback` silently discards an explicit 0 — 0 is falsy, so
- * STEAL_LOCK_MS=0 in .env would quietly become 15000 instead of "no lockout".
+ * STEAL_LOCK_MS=0 in .env would quietly become the default instead of "no lockout".
  * This only falls back when the variable is genuinely unset or unparseable.
  */
 function envInt(name, fallback) {
@@ -35,8 +35,9 @@ const MAX_PLAYERS = 10;
 const REVEAL_MS = envInt('REVEAL_MS', 8000);
 /** "Alex is up" breathing room between the reveal and the next song. */
 const INTRO_MS = envInt('INTRO_MS', 3000);
-/** Dead time at the start of a song where nobody may steal. */
-const STEAL_LOCK_MS = envInt('STEAL_LOCK_MS', 10000);
+/** Protected placement time at the start of a song and after each takeover. */
+const STEAL_LOCK_MS = envInt('STEAL_LOCK_MS', 8000);
+const FINAL_PLACEMENT_MS = envInt('FINAL_PLACEMENT_MS', 10000);
 /** Each of the two questions gets its own deadline. */
 const STEAL_QUESTION_MS = envInt('STEAL_QUESTION_MS', 4000);
 /**
@@ -336,6 +337,8 @@ function createRoom() {
     stealOutcome: null,
     /** When the steal window opens, and when the current answer is due. */
     stealOpensAt: 0,
+    placementDeadline: 0,
+    placementTimer: null,
     /** True once the TV confirms the requested Spotify track is audibly playing. */
     playbackStarted: false,
     stealDeadline: 0,
@@ -387,6 +390,7 @@ function publicState(room) {
     // server's, and each client just counts down locally from receipt.
     stealOpensInMs: Math.max(0, room.stealOpensAt - Date.now()),
     stealClockStarted: room.playbackStarted,
+    placementInMs: room.placementDeadline ? Math.max(0, room.placementDeadline - Date.now()) : null,
     stealDeadlineInMs: Math.max(0, room.stealDeadline - Date.now()),
     spotifyReady: room.spotifyReady,
     hostId: room.hostId,
@@ -435,17 +439,41 @@ function removePlayer(room, player) {
     return nextTurn(room);
   }
   if (room.currentPlayerIndex < 0) room.currentPlayerIndex = 0;
+  // A stolen card can now be challenged again. If the previous holder
+  // leaves mid-quiz, a miss must return to a player who is still seated.
+  if (room.placerId === player.id && room.stealClaim) {
+    room.placerId = currentPlayer(room)?.id;
+    room.stealClaim.returnPhase = PHASES.PLAYING;
+  }
   if (room.stealClaim?.playerId === player.id || (room.placerId === player.id && room.phase === PHASES.STEAL_PLACING)) {
     clearTimers(room);
-    room.placerId = currentPlayer(room)?.id;
+    const lostPlacer = room.placerId === player.id;
+    if (lostPlacer) room.placerId = currentPlayer(room)?.id;
+    room.phase = lostPlacer ? PHASES.PLAYING : room.stealClaim.returnPhase;
     room.stealClaim = room.stealOutcome = null;
     room.stealDeadline = 0;
-    room.phase = PHASES.PLAYING;
   }
   broadcast(room);
 }
 
+function canPlace(room) {
+  return room.phase === PHASES.PLAYING || room.phase === PHASES.STEAL_PLACING;
+}
+
+// Once nobody else can challenge, give the placer one final, bounded turn.
+// Roster changes can exhaust the challengers too. Rejoins never reset this clock.
+function checkFinalPlacement(room) {
+  if (!canPlace(room) || room.placementDeadline || !room.stealBlocked.size) return;
+  if (room.players.some(p => p.connected && p.id !== room.placerId && !room.stealBlocked.has(p.id))) return;
+  room.placementDeadline = Date.now() + FINAL_PLACEMENT_MS;
+  room.placementTimer = setTimeout(() => {
+    const placer = findPlayer(room, room.placerId);
+    if (canPlace(room) && placer && room.currentCard) resolvePlacement(room, placer, null);
+  }, FINAL_PLACEMENT_MS);
+}
+
 function broadcast(room) {
+  checkFinalPlacement(room);
   roomControls.publish(io.of('/'), room, room.phase !== PHASES.LOBBY && room.players.length <= 2 ? 'This ends the match and returns you to the lobby.' : '');
   io.to(`room:${room.code}`).emit('game_state', publicState(room));
 }
@@ -710,8 +738,14 @@ function returnUndealt(room, card) {
   room.deck.push(card);
 }
 
-/** Every pending timer for a room, cleared together so none fires late. */
+function clearPlacement(room) {
+  clearTimeout(room.placementTimer);
+  room.placementTimer = null;
+  room.placementDeadline = 0;
+}
+
 function clearTimers(room) {
+  clearPlacement(room);
   clearTimeout(room.revealTimer);
   clearTimeout(room.introTimer);
   clearTimeout(room.stealTimer);
@@ -853,19 +887,20 @@ function resolveSteal(room, correct) {
   room.verdictTimer = setTimeout(() => finishSteal(room, correct), VERDICT_MS);
 }
 
-/** Hand the turn back once the verdict has been seen, and restart the song. */
+/** Keep the song running and start protection when the wheel is usable again. */
 function finishSteal(room, correct) {
   if (room.phase !== PHASES.STEAL_VERDICT) return;
   const claim = room.stealClaim;
   if (!claim) return;
 
+  room.stealBlocked.add(claim.playerId);
   if (correct) {
     // The stealer takes over the turn and now has to place the card themselves.
     room.placerId = claim.playerId;
     room.phase = PHASES.STEAL_PLACING;
+    room.stealOpensAt = Date.now() + STEAL_LOCK_MS;
   } else {
-    room.stealBlocked.add(claim.playerId);
-    room.phase = PHASES.PLAYING;
+    room.phase = claim.returnPhase;
   }
 
   room.stealClaim = null;
@@ -886,7 +921,9 @@ function isCorrectPlacement(timeline, year, gapIndex) {
 
 function resolvePlacement(room, player, gapIndex) {
   const card = room.currentCard;
-  const correct = isCorrectPlacement(player.timeline, card.year, gapIndex);
+  clearPlacement(room);
+  const timedOut = gapIndex === null;
+  const correct = !timedOut && isCorrectPlacement(player.timeline, card.year, gapIndex);
 
   if (correct) {
     player.timeline.splice(gapIndex, 0, { ...card });
@@ -909,6 +946,7 @@ function resolvePlacement(room, player, gapIndex) {
     placerId: player.id,
     placerName: player.name,
     wasSteal,
+    timedOut,
   };
   room.currentCard = null;
   room.stealClaim = null;
@@ -919,17 +957,7 @@ function resolvePlacement(room, player, gapIndex) {
 
   broadcast(room);
 
-  /*
-   * The track deliberately keeps playing through the reveal and the "who's up
-   * next" countdown. Cutting it when a card lands would leave the room
-   * silent for REVEAL_MS + INTRO_MS on every turn.
-   * beginPlayback's song_started replaces the track when the next turn starts,
-   * so nothing has to be stopped for the handover to be clean.
-   *
-   * The end of the game is the exception: there is no next song to replace it,
-   * so the winning card is where the music genuinely does stop.
-   */
-  if (room.winner) toTv(room, 'stop_music', {});
+  // Even the winning song plays through the reveal. Fade at game_over.
 
   // Nobody should have to tap to keep the game moving. The manual button is
   // still there to cut the wait short; whichever fires first wins, and
@@ -946,6 +974,7 @@ function nextTurn(room) {
   if (room.winner) {
     room.phase = PHASES.GAME_OVER;
     broadcast(room);
+    toTv(room, 'stop_music', {});
     return;
   }
 
@@ -1168,7 +1197,7 @@ io.on('connection', (socket) => {
     // song_started is a one-shot fired when the turn began. A TV that joins or
     // reloads after that point never saw it, and would sit silent for the rest
     // of the turn — so hand the current track to this socket directly.
-    const midTurn = target.phase === PHASES.PLAYING || target.phase === PHASES.STEAL_PLACING;
+    const midTurn = canPlace(target) || target.stealClaim;
     if (midTurn && target.currentCard) {
       io.to(socket.id).emit('song_started', { spotifyUri: target.currentCard.id });
     }
@@ -1185,9 +1214,10 @@ io.on('connection', (socket) => {
    * Hitster has no skip. The control only exists to rescue a turn when a track
    * refuses to play, so it stays hidden until the TV reports exactly that.
    */
-  socket.on('playback_failed', () => {
+  socket.on('playback_failed', (payload = {}) => {
     const target = room();
     if (!target || !target.tvSockets.has(socket.id)) return;
+    if ((!canPlace(target) && !target.stealClaim) || !target.currentCard || (payload.spotifyUri && payload.spotifyUri !== target.currentCard.id)) return;
     target.playbackFailed = true;
     broadcast(target);
     io.to(`room:${target.code}`).emit('playback_failed', {});
@@ -1249,10 +1279,13 @@ io.on('connection', (socket) => {
   socket.on('playback_started', (payload = {}) => {
     const target = room();
     if (!target || !target.tvSockets.has(socket.id)) return;
-    if (target.phase !== PHASES.PLAYING || !target.currentCard) return;
-    if (payload.spotifyUri !== target.currentCard.id || target.playbackStarted) return;
-    target.playbackStarted = true;
-    target.stealOpensAt = Date.now() + STEAL_LOCK_MS;
+    if ((!canPlace(target) && !target.stealClaim) || !target.currentCard || payload.spotifyUri !== target.currentCard.id) return;
+    if (target.playbackStarted && !target.playbackFailed) return;
+    target.playbackFailed = false;
+    if (!target.playbackStarted) {
+      target.playbackStarted = true;
+      target.stealOpensAt = Date.now() + STEAL_LOCK_MS;
+    }
     broadcast(target);
   });
 
@@ -1291,7 +1324,7 @@ io.on('connection', (socket) => {
     if (!target) return ack?.({ error: 'That game has ended.' });
     const player = findPlayerBySocket(target, socket.id);
     if (!player || player.id !== target.hostId) return ack?.({ error: 'Only the host can skip.' });
-    if (target.phase !== PHASES.PLAYING && target.phase !== PHASES.STEAL_CHOOSING) {
+    if (!canPlace(target) || !target.playbackFailed) {
       return ack?.({ error: 'Nothing is playing to skip.' });
     }
 
@@ -1348,11 +1381,16 @@ io.on('connection', (socket) => {
     if (!target) return ack?.({ error: 'That game has ended.' });
     const player = findPlayerBySocket(target, socket.id);
     if (!player) return ack?.({ error: 'You are not in this game.' });
-    if (target.phase !== PHASES.PLAYING && target.phase !== PHASES.STEAL_PLACING) {
+    if (!canPlace(target)) {
       return ack?.({ error: 'Too late — that turn is over.' });
     }
+    if (!target.playbackStarted) return ack?.({ error: 'Wait for the music to start.' });
     if (player.id !== target.placerId) return ack?.({ error: 'It is not your turn.' });
 
+    if (target.placementDeadline && Date.now() >= target.placementDeadline) {
+      resolvePlacement(target, player, null);
+      return ack?.({ error: 'Time is up.' });
+    }
     const gapIndex = Number(payload.gapIndex);
     if (!Number.isInteger(gapIndex) || gapIndex < 0 || gapIndex > player.timeline.length) {
       return ack?.({ error: 'That slot does not exist.' });
@@ -1365,7 +1403,7 @@ io.on('connection', (socket) => {
   socket.on('attempt_steal', (payload, ack) => {
     const target = room();
     if (!target) return ack?.({ error: 'That game has ended.' });
-    if (target.phase !== PHASES.PLAYING) return ack?.({ error: 'The steal window is closed.' });
+    if (!canPlace(target) || target.placementDeadline) return ack?.({ error: 'The steal window is closed.' });
 
     const player = findPlayerBySocket(target, socket.id);
     if (!player) return ack?.({ error: 'You are not in this game.' });
@@ -1399,6 +1437,7 @@ io.on('connection', (socket) => {
       songPool.flatMap((s) => splitArtists(s.artist)));
 
     target.stealClaim = {
+      returnPhase: target.phase,
       playerId: player.id,
       playerName: player.name,
       titleOptions: titles.options,
@@ -1516,7 +1555,7 @@ setInterval(() => {
       dropRoom(code);
     }
   }
-}, 10 * 60 * 1000);
+}, 10 * 60 * 1000).unref();
 
 // The site owns the listen call now (see ../../server.js); this is the same
 // startup report, printed once the port is actually open.

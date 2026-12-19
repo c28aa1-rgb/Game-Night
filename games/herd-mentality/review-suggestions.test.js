@@ -147,3 +147,33 @@ test('every labeled evaluation partition is compatible with local grouping and v
     assert.deepEqual(actual, expected, entry.id);
   }
 });
+
+test('retired model falls back once within the same review deadline', async () => {
+  const calls = [];
+  const result = await getMergeSets({ question: 'What fruit?', answers: [] }, {
+    model: 'retired', fallbackModel: 'current', apiKey: 'test',
+    fetchImpl: async (_url, { signal, body }) => {
+      const { model, store } = JSON.parse(body);
+      assert.equal(store, false);
+      calls.push({ signal, model });
+      if (model === 'retired') return { ok: false, status: 404 };
+      return { ok: true, json: async () => ({ output_text: '{"mergeSets":[]}' }) };
+    },
+  });
+  assert.equal(result.status, 'ok');
+  assert.deepEqual(calls.map(c => c.model), ['retired', 'current']);
+  assert.equal(calls[0].signal, calls[1].signal);
+});
+
+test('model failures fall back to local grouping without retrying account errors', async () => {
+  for (const [status, expected] of [[401,1], [429,1], [503,2]]) {
+    let calls = 0;
+    const result = await getMergeSets({ question: 'What fruit?', answers: [] }, {
+      model: 'primary', fallbackModel: 'backup', apiKey: 'test',
+      fetchImpl: async () => { calls++; return { ok: false, status }; },
+    });
+    assert.equal(calls, expected);
+    assert.deepEqual(result, { status: 'api_error', mergeSets: [] });
+  }
+  assert.deepEqual(validateMergeSets([{ answerIds: 42 }], groups), []);
+});

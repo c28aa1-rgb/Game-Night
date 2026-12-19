@@ -74,7 +74,10 @@
     <!-- 4 · Your turn ------------------------------------------------------ -->
     <section class="screen screen--place" id="screen-place" hidden>
       <header class="place__head">
-        <p class="eyebrow" id="place-eyebrow">Your turn</p>
+        <p class="eyebrow" id="place-eyebrow">
+          <span id="place-label">Your turn</span>
+          <span id="place-time" role="timer" hidden></span>
+        </p>
         <h2 class="display place__title">Where does it go?</h2>
       </header>
 
@@ -135,6 +138,7 @@
 
     <!-- 7 · Game over ------------------------------------------------------ -->
     <section class="screen" id="screen-over" hidden>
+      <div class="gold-record" aria-hidden="true"></div>
       <p class="eyebrow">Game over</p>
       <h2 class="display screen__title" id="over-title">—</h2>
       <p class="note" id="over-note"></p>

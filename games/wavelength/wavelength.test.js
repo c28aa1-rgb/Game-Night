@@ -50,3 +50,20 @@ test('returning to the lobby clears the match but preserves team seats', () => {
   assert.deepEqual(room.scores, [0, 0]);
   assert.equal(room.teams[0].clue, clue);
 });
+
+test('the 64 prompt pairs fit the dial and cycle without repeats', () => {
+  const { PROMPTS, drawPrompt } = wavelength._test;
+  const room = newRoom();
+  const seen = new Set();
+  assert.equal(PROMPTS.length, 64);
+  for (let i = 0; i < PROMPTS.length; i++) {
+    drawPrompt(room);
+    const [low, high] = room.prompt;
+    assert.notEqual(low, high);
+    assert.ok([low, high].every(side => side.trim() && side.length <= 24));
+    seen.add([low, high].sort().join('|'));
+  }
+  assert.equal(seen.size, PROMPTS.length);
+  drawPrompt(room);
+  assert.equal(room.usedPrompts.size, 1);
+});

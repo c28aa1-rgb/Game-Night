@@ -138,12 +138,15 @@ so you type your name once per evening rather than once per game.
 ## Herd Mentality answer grouping
 
 Herd Mentality groups exact spelling, punctuation, article, and plural variants
-locally. When more than one group remains, the server asks GPT-5 nano for a
+locally. When more than one group remains, the server asks GPT-5.4 nano for a
 strict list of duplicate-answer merges, validates the returned IDs, applies the
 merges, and reveals automatically. The request uses low reasoning and a
-7-second ceiling so review cannot stall the game. The API key never reaches a
-browser. If the model is unavailable or times out, the conservative local
-groups reveal instead.
+shared 7-second deadline. If the primary model is retired or returns a server
+error, the server tries GPT-5.4 mini. Change `HERD_MODEL` and
+`HERD_FALLBACK_MODEL` in Render to switch models without editing code. Both
+must support the Responses API, structured outputs and low reasoning effort.
+Use the same ID for both to disable the second attempt. Without a key or
+a usable response, the game scores the local groups. The API key stays on the server.
 
 The host can merge or split groups after the reveal; either correction restores
 the pre-round score and recalculates cows, the Pink Cow, and any winner. A
@@ -361,6 +364,12 @@ Open `/hitster/tv?demo=1` to try the guessing screen and eight-second reveal
 with an original instrumental and sample words. The demo uses no Spotify
 account or room. In a game, `REVEAL_MS` defaults to 8000. The host or the
 player who placed the card can skip ahead.
+
+Stealing unlocks eight seconds after verified playback and eight seconds after
+each successful takeover (`STEAL_LOCK_MS`). Each player has one attempt per song.
+When no other connected player can challenge after a steal attempt, the placer
+has ten seconds (`FINAL_PLACEMENT_MS`). A timeout counts as a miss.
+The winning song plays through the reveal and fades as the standings appear.
 
 The player who steals has four seconds to pick a title. Tapping an answer
 immediately starts a fresh four seconds for the artist. The server enforces

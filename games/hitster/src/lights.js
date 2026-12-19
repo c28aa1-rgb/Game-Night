@@ -5,7 +5,7 @@ export function createLights(canvas) {
   let width, height, lastTime, lastLevel, lastPhase;
   const palette = ['#ffd04b', '#ff9b18', '#ff5a10', '#ff3512', '#c71b0d'];
   const stars = Array.from({length: 130}, (_, i) => ({
-    x: (i * .61803399) % 1, y: (i * i * .46911) % 1, radius: .35 + (i % 7) * .12,
+    x: (i * .61803399) % 1, y: (i * i * .46911) % 1, radius: .45 + (i % 7) * .17,
   }));
   return (t, level, phase) => {
     if (!ctx) return;
@@ -20,14 +20,14 @@ export function createLights(canvas) {
     lastLevel = level;
     lastPhase = phase;
     const onStage = phase === 'playing' || phase === 'steal_placing';
-    const intensity = onStage ? .78 : phase === 'lobby' ? .5 : .68;
+    const intensity = onStage || phase === 'game_over' ? .94 : phase === 'lobby' ? .64 : .79;
     const kick = (onStage ? 1 : .64) * level;
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#fff1e0';
     for (const star of stars) {
       ctx.globalAlpha = intensity * (.28 + .17 * Math.cos(t * .6 + star.y * 30));
       ctx.beginPath();
-      ctx.arc(star.x*w, star.y*h, star.radius, 0, Math.PI*2);
+      ctx.arc(star.x*w + 8*Math.sin(t*.22 + star.y*12), star.y*h + 6*Math.cos(t*.28 + star.x*11), star.radius, 0, Math.PI*2);
       ctx.fill();
     }
     for (let side = 0; side < 2; side++) {
@@ -37,25 +37,38 @@ export function createLights(canvas) {
         ctx.rotate(Math.PI);
       }
       const drift = t * .63 + side * 2.6;
-      const glow = ctx.createRadialGradient(.09*w, h, 0, .09*w, h, .47*w);
+      const origin = w*(.1 + .055*Math.sin(drift*.6));
+      const glow = ctx.createRadialGradient(origin, h, 0, origin, h, .51*w);
       glow.addColorStop(0, side ? '#c02e06' : '#d74805');
       glow.addColorStop(1, 'transparent');
       ctx.fillStyle = glow;
-      ctx.globalAlpha = intensity * .51;
+      ctx.globalAlpha = intensity * .58;
       ctx.fillRect(0,0,w,h);
+      // Small amber flecks float out from the grooves at the edge of the stage.
+      ctx.fillStyle = '#ffd573';
+      for (let i = 0; i < 38; i++) {
+        const life = (i*.618 + t*(.045 + (i%4)*.012)) % 1;
+        const x = (.015 + .43*((i*.347)%1) + .016*Math.sin(drift+i)) * w;
+        const y = h*(1.02 - life*(.53-x/w) - kick*.038);
+        const r = 1 + (i%5)*.48;
+        ctx.globalAlpha = intensity * Math.sin(life*Math.PI) * .68;
+        ctx.beginPath();
+        ctx.ellipse(x,y,r,r*1.6,.5,0,Math.PI*2);
+        ctx.fill();
+      }
       // The beat bends the grooves without changing their brightness.
       // Normal compositing keeps overlapping strokes from flaring white.
       for (let i = 0; i < 36; i++) {
         const k = i / 35;
         const ripple = Math.sin(drift * 2 + k * 5);
-        const rise = .075 * Math.sin(drift + 2*k) + kick * (.095 - .06*k);
+        const rise = .09 * Math.sin(drift + 2*k) + kick * (.135 - .08*k);
         ctx.beginPath();
-        ctx.moveTo(0,h * (.68 + .38*k - rise));
-        ctx.bezierCurveTo(.21*w,h*(1.14-.5*k + rise),.34*w,h*(.72+.54*k - rise),.56*w,h*(.98+.095*k + .03*ripple));
+        ctx.moveTo(0,h * (.63 + .41*k - rise));
+        ctx.bezierCurveTo(.21*w,h*(1.14-.5*k + rise),.34*w,h*(.72+.54*k - rise),.56*w,h*(.955+.105*k + .052*ripple));
         ctx.bezierCurveTo(.68*w,h*(1.09-.13*k - .095*kick),.79*w,h*(.94+.23*k),w,h*1.12);
         ctx.strokeStyle = palette[Math.floor(4.99*k)];
-        ctx.lineWidth = Math.max(1, w / 1200);
-        ctx.globalAlpha = intensity * (.17 + .24*(1-k));
+        ctx.lineWidth = Math.max(1.15, w / 1000) * (i % 9 === 0 ? 1.8 : 1);
+        ctx.globalAlpha = intensity * (.23 + .27*(1-k));
         ctx.stroke();
       }
       ctx.restore();

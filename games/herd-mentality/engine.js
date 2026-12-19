@@ -77,6 +77,10 @@ function chooseQuestion(room, questions, random = Math.random) {
     room.usedQuestionIds.clear();
     available = enabled;
   }
+  // Avoid following one topic with another from the same category when possible.
+  const lastTopic = room.currentQuestion?.tags?.[0];
+  const fresh = lastTopic ? available.filter(q => q.tags?.[0] !== lastTopic) : [];
+  if (fresh.length) available = fresh;
   const question = available[Math.floor(random() * available.length)];
   room.usedQuestionIds.add(question.id);
   return { id: question.id, text: question.text, tags: question.tags || [] };

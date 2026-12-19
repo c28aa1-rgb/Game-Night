@@ -40,8 +40,8 @@ export const GAME_TUTORIALS = {
       },
       {
         title: 'Other players can steal',
-        body: 'When the TV says Steals open, another player can tap Steal and answer a quick title-and-artist quiz. A correct answer lets that player place the song instead.',
-        facts: ['A wrong answer or timeout removes one random timeline card, if you have one.', 'After a failed steal, you cannot try again on that song.'],
+        body: 'Steals open after 8 seconds. Get the title and artist right to take over. You have 4 seconds per answer and 8 seconds to place before someone can steal it back.',
+        facts: ['One try per player per song. A miss costs a random card if you have one.', 'When nobody can steal anymore, place within 10 seconds or lose the song.'],
         scene: { layout: 'pair', action: 'hitster-steal', phases: [
           { label: 'The TV opens stealing' },
           { label: 'Another player taps Steal' },

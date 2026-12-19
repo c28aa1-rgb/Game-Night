@@ -79,7 +79,7 @@
       el('round-label').textContent = 'Demo · Round 6';
       el('jump').textContent = revealing ? 'Guess again' : 'Reveal';
     }
-    stealOpensAt = Date.now() + (5-position)*1000;
+    stealOpensAt = Date.now() + (8-position)*1000;
     updateStealClock();
     el('disc').classList.toggle('record--paused', paused);
     el('wave').classList.toggle('is-idle', paused);

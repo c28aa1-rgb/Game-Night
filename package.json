@@ -24,7 +24,7 @@
     "test:herd-mentality": "node --test games/herd-mentality/*.test.js",
     "eval:herd-ai": "node scripts/eval-herd-ai.js",
     "eval:herd-deployed": "node scripts/eval-herd-deployed.js",
-    "test:hitster": "node --test games/hitster/src/voxel/*.test.js",
+    "test:hitster": "node --test games/hitster/server.test.js games/hitster/src/voxel/*.test.js",
     "smoke:hitster": "node scripts/smoke-hitster.cjs",
     "smoke:hosts": "node scripts/smoke-host-controls.cjs",
     "smoke:herd": "node scripts/smoke-herd-game.js"
