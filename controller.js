@@ -192,6 +192,7 @@ socket.on('game_state', (next) => {
     quizDeadline = Date.now() + state.stealDeadlineInMs;
   }
 
+  placementDeadline = state.placementInMs == null ? 0 : Date.now() + state.placementInMs;
   stealOpensAt = state.stealOpensInMs > 0 ? Date.now() + state.stealOpensInMs : 0;
 
   render();
@@ -214,9 +215,8 @@ const SCREENS = ['screen-join', 'screen-lobby', 'screen-waiting', 'screen-place'
 
 function show(id) {
   for (const screen of SCREENS) el(screen).hidden = screen !== id;
-  // The steal countdown only makes sense on the waiting screen; left running it
-  // would keep ticking against a button nobody can see.
-  if (id !== 'screen-waiting') clearInterval(stealCountdown);
+  // Each screen owns its countdown.
+  clearInterval(stealCountdown);
 }
 
 function render() {
@@ -280,7 +280,7 @@ function renderWaiting() {
   reelSignature = null;
 
   const placer = state.players.find((p) => p.id === state.placerId);
-  const playing = state.phase === 'playing';
+  const playing = state.phase === 'playing' || state.phase === 'steal_placing';
   const intro = state.phase === 'turn_intro';
   const verdict = state.phase === 'steal_verdict' ? state.stealOutcome : null;
   const stealerName = state.stealClaim?.playerName;
@@ -304,7 +304,7 @@ function renderWaiting() {
     el('waiting-note').textContent = intro
       ? 'The next song is about to start.'
       : playing
-        ? 'A song is playing on the TV. No year, no title, no clues.'
+        ? state.phase === 'steal_placing' ? 'They stole the song. Watch the clock.' : 'A song is playing on the TV. No year, no title, no clues.'
         : (stealerName ? `${stealerName} is picking their answer.` : 'The table is sorting something out.');
   }
 
@@ -324,6 +324,7 @@ function renderWaiting() {
  * than just sitting greyed out, so the wait reads as part of the game.
  */
 let stealOpensAt = 0;
+let placementDeadline = 0;
 let stealCountdown = null;
 
 function renderStealButton(playing) {
@@ -333,6 +334,14 @@ function renderStealButton(playing) {
 
   clearInterval(stealCountdown);
 
+  if (placementDeadline) {
+    button.disabled = true;
+    note.textContent = 'No steals left. The song goes back in the crate if time runs out.';
+    const tick = () => { button.textContent = 'Time to place · ' + secondsLeft(placementDeadline) + 's'; };
+    tick();
+    stealCountdown = setInterval(tick, 200);
+    return;
+  }
   if (!playing || blocked || state.stealClaim) {
     button.disabled = true;
     button.textContent = 'Steal';
@@ -353,7 +362,9 @@ function renderStealButton(playing) {
     if (remaining > 0) {
       button.disabled = true;
       button.textContent = `Steal in ${Math.ceil(remaining / 1000)}`;
-      note.textContent = 'Listen first — stealing opens partway through the song.';
+      note.textContent = state.phase === 'steal_placing'
+        ? 'Get ready to steal it back.'
+        : 'Listen first. Stealing opens when the countdown ends.';
       return;
     }
     clearInterval(stealCountdown);
@@ -362,8 +373,8 @@ function renderStealButton(playing) {
     note.textContent = `${state.stealQuestionMs / 1000}s for the title, then ${state.stealQuestionMs / 1000}s for the artist.`;
   };
 
-  tick();
   stealCountdown = setInterval(tick, 200);
+  tick();
 }
 
 // ---------------------------------------------------------------------------
@@ -373,11 +384,26 @@ function renderStealButton(playing) {
 /** Year row height in px. Must match .wrow in the stylesheet. */
 const ROW_H = 62;
 
+function secondsLeft(deadline) {
+  return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+}
+
 function renderPlace() {
   show('screen-place');
-  el('place-eyebrow').textContent = state.phase === 'steal_placing' ? 'You stole it' : 'Your turn';
-  el('place-btn').disabled = false;
-  el('skip-btn-2').hidden = !me.isHost || state.phase !== 'playing' || !state.playbackFailed;
+  const tick = () => {
+    const stolen = state.phase === 'steal_placing';
+    const left = secondsLeft(placementDeadline || stealOpensAt);
+    el('place-label').textContent = placementDeadline ? 'Time to place'
+      : !stolen ? 'Your turn' : left ? 'Stolen · Steals in' : 'Stolen · Steals open';
+    const timer = el('place-time');
+    timer.hidden = !placementDeadline && !(stolen && left);
+    timer.textContent = timer.hidden ? '' : left + 's';
+  };
+  tick();
+  if (placementDeadline || state.phase === 'steal_placing') stealCountdown = setInterval(tick, 200);
+  el('place-btn').disabled = !state.stealClockStarted;
+  el('place-btn').textContent = state.stealClockStarted ? 'Place it here' : state.playbackFailed ? 'Playback failed' : 'Waiting for music…';
+  el('skip-btn-2').hidden = !me.isHost || !state.playbackFailed;
 
   const timeline = me.timeline;
   // cardsLeft ticks down once per turn, so a wrong guess — which leaves the
@@ -630,7 +656,7 @@ function renderReveal() {
 
   const mine = reveal.placerId === me.id;
   const tone = reveal.correct ? 'good' : 'bad';
-  const headline = reveal.correct
+  const headline = reveal.timedOut ? 'Time’s up' : reveal.correct
     ? (mine ? 'You got it' : `${reveal.placerName} got it`)
     : (mine ? 'Not quite' : `${reveal.placerName} missed`);
 
@@ -686,7 +712,8 @@ function renderOver() {
   for (const p of [...state.players].sort((a, b) => b.score - a.score)) {
     const item = document.createElement('li');
     item.className = `roster__item${p.id === me.id ? ' roster__item--you' : ''}`;
-    item.innerHTML = `<span>${escapeHtml(p.name)}</span><span class="roster__score">${p.score}</span>`;
+    if (p.score === winner?.score) item.classList.add('leader');
+    item.innerHTML = `<span>${escapeHtml(p.name)}${p.id === me.id ? ' (you)' : ''}</span><span class="roster__score">${p.score}</span>`;
     list.appendChild(item);
   }
 

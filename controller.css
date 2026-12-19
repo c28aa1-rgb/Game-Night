@@ -369,7 +369,18 @@
   overflow: hidden;
 }
 
-.place__head { flex: 0 0 auto; }
+.place__head { position: relative; flex: 0 0 auto; }
+.place__head:has(#place-time:not([hidden])) { padding-right: 4.2rem; }
+#place-time {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  font: 800 1.65rem/1 var(--font-mono);
+  letter-spacing: -0.05em;
+  text-transform: none;
+  color: var(--accent);
+}
 
 .place__title {
   margin: 0.15rem 0 0;
@@ -690,3 +701,12 @@
   text-align: center;
   animation: screen-in 220ms var(--ease) both;
 }
+
+#screen-over { text-align: center; align-items: center; }
+#screen-over .gold-record { width: min(52vw, 25vh); margin-bottom: .5rem; }
+#over-title { color: #fff3d9; text-shadow: 0 .05em #ff991b, 0 .1em #c32e12; transform: skew(-6deg); }
+#over-list { width: 100%; margin-top: 1rem; gap: .35rem; }
+#over-list li { padding: .6rem 1rem; }
+#over-list .leader { color: #311209; background: linear-gradient(110deg,#ffdf73,#ff971f); }
+#over-list .leader .roster__score { color: inherit; }
+#screen-over .dock { width: 100%; }

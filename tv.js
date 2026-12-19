@@ -17,6 +17,7 @@ let shownRevealKey = null;
 let shownPhase = null;
 /** Local countdown state, refreshed from each broadcast's relative timings. */
 let stealOpensAt = 0;
+let placementDeadline = 0;
 let answerDeadline = 0;
 let clockTimer = null;
 
@@ -50,6 +51,7 @@ let musicDucked = false;
 let trackFade = 1;
 let fadeTimer = null;
 let fadePromise = null;
+let finishFade = null;
 let gameTrackLoaded = false;
 
 // ---------------------------------------------------------------------------
@@ -70,10 +72,11 @@ let sdkLoaded = false;
  * phone — so without an explicit tap here, playback fails silently forever.
  */
 let audioReady = false;
-// Keep the recovery watchdog from reinstating Spotify's old position while a
-// newly dealt record is being claimed and explicitly restarted at 0:00.
+// One startup job owns the SDK until the requested recording advances from zero.
 let startingTrack = false;
-let playbackGeneration = 0;
+let trackRequest = null;
+let missingSince = 0;
+let recoveryUsed = false;
 
 window.onSpotifyWebPlaybackSDKReady = () => {
   // Retries can leave more than one copy of the SDK in flight, and a second
@@ -248,9 +251,8 @@ async function tryUnlockAudio() {
   SFX.unlock();
   audioReady = true;
   el('audio').hidden = true;
-  if (pendingUri) {
+  if (pendingUri && deviceId) {
     playTrack(pendingUri);
-    pendingUri = null;
   } else if (lobbyWanted) {
     startLobbyPlayback();
   }
@@ -281,13 +283,21 @@ function watchForGesture() {
  * if it is on screen, the alternative is silence with no explanation.
  */
 function showAudioGate() {
-  // Sound-check UI removed. Browser unlock still happens from normal page
-  // gestures via watchForGesture().
-  return;
+  el('audio').hidden = false;
+  el('audio-btn').focus();
 }
 
 function wireAudioGate() {
-  // Kept as a compatibility hook for initPlayer; no sound-check prompt.
+  el('audio-btn').onclick = async () => {
+    if (!await tryUnlockAudio()) el('audio-error').textContent = 'Sound is still blocked. Allow audio for this site and tap again.';
+  };
+  player.addListener('autoplay_failed', () => {
+    audioReady = false;
+    if (!expectedTrackUri) return;
+    pendingUri = expectedTrackUri;
+    cancelStart();
+    showAudioGate();
+  });
 }
 
 function initPlayer() {
@@ -313,10 +323,7 @@ function initPlayer() {
     // this origin before will often just allow it, and then there is nothing
     // for anyone to dismiss.
     await tryUnlockAudio();
-    if (pendingUri && audioReady) {
-      playTrack(pendingUri);
-      pendingUri = null;
-    }
+    if (pendingUri && audioReady) playTrack(pendingUri);
     // A room state can arrive before the browser accepts audio. Re-evaluate the
     // lobby here so the first qualifying gesture starts its playlist too.
     syncLobbyPlayback(state?.phase === 'lobby');
@@ -366,9 +373,9 @@ async function spotifyFetch(path, options = {}) {
 }
 
 /** Make this browser tab the active Spotify device without starting anything. */
-function transferPlaybackHere() {
+function transferPlaybackHere(signal) {
   return spotifyFetch('/me/player', {
-    method: 'PUT',
+    method: 'PUT', signal,
     body: JSON.stringify({ device_ids: [deviceId], play: false }),
   }).catch(() => {});
 }
@@ -381,64 +388,118 @@ function transferPlaybackHere() {
  * at 0:00 while Spotify reports the track as playing somewhere else.
  * Claiming the device before every play keeps this page authoritative.
  */
-async function claimDevice() {
-  await transferPlaybackHere();
+async function claimDevice(signal) {
+  await transferPlaybackHere(signal);
   // Spotify needs a beat to move the session across.
   await new Promise((resolve) => setTimeout(resolve, 400));
 }
 
-/**
- * The SDK's own resume() takes no arguments, so starting a specific track goes
- * through the Web API against this device. That is what the
- * user-modify-playback-state scope is for.
- */
-async function playTrack(uri) {
-  // A real game card always wins over the lobby playlist, including when a
-  // slow playlist request finishes a moment after the host pressed Start.
+function cancelStart() {
+  trackRequest?.abort();
+  trackRequest = null;
+  startingTrack = false;
+}
+
+function clearTrack() {
+  cancelStart();
+  expectedTrackUri = reportedPlaybackUri = pendingUri = null;
+  el('audio').hidden = true;
+  missingSince = 0;
+}
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// The Web API acknowledges the command before the SDK has necessarily switched
+// recordings. Never seek the outgoing record or accept a stale position.
+async function startAtZero(uri, signal) {
+  await claimDevice(signal);
+  signal.throwIfAborted();
+  const response = await spotifyFetch('/me/player/play?device_id=' + deviceId, {
+    method: 'PUT', signal, body: JSON.stringify({ uris: [uri], position_ms: 0 }),
+  });
+  if (!response.ok) throw new Error('Spotify rejected playback');
+  let rewound = false;
+  let resumed = false;
+  let firstPosition = null;
+  while (!signal.aborted) {
+    const sample = await player.getCurrentState().catch(() => null);
+    signal.throwIfAborted();
+    if (sample?.track_window?.current_track?.uri === uri) {
+      if (!rewound && firstPosition === null && sample.position > 0) {
+        // Some devices resume an old queue position despite position_ms: 0.
+        await player.seek(0);
+        rewound = true;
+      } else if (sample.paused && !resumed) {
+        await player.resume();
+        resumed = true;
+      } else if (!sample.paused && firstPosition === null && sample.position <= 300) {
+        // Allow for the time between an acknowledged seek and this SDK sample.
+        firstPosition = sample.position;
+        resetTrackFade();
+      } else if (!sample.paused && firstPosition !== null && sample.position > firstPosition) {
+        return;
+      }
+    }
+    await delay(60);
+  }
+  signal.throwIfAborted();
+}
+
+async function playTrack(uri, recovery = false) {
   stopLobbyPlayback();
+  clearTrack();
   HitsterStage.reset();
   expectedTrackUri = uri;
-  reportedPlaybackUri = null;
-  // Hold the track until the device exists and the tab is allowed to make
-  // sound. One more quiet attempt first — by now the page has usually been
-  // clicked at least once, which is all the browser was waiting for. Only if
-  // that fails does anyone get asked, and then whatever is held here is
-  // replayed the moment they tap.
-  if (!audioReady) await tryUnlockAudio();
+  if (!recovery) recoveryUsed = false;
+  el('np-elapsed').textContent = '0:00';
+  el('progress-fill').style.width = '0%';
+  el('wave').classList.add('is-idle');
   if (!deviceId || !audioReady) {
     pendingUri = uri;
-    if (deviceId && !audioReady) showAudioGate();
+    if (!deviceId) socket.emit('playback_failed', { spotifyUri: uri });
+    else showAudioGate();
     return;
   }
+
+  const job = trackRequest = new AbortController();
   startingTrack = true;
-  playbackGeneration += 1;
-  try {
-    // Let the outgoing game track breathe away rather than hard-cutting the
-    // room as the next card begins. The first track has nothing to fade.
-    if (gameTrackLoaded) {
-      await fadeOutTrack();
-      await player?.pause().catch(() => {});
-      gameTrackLoaded = false;
-    }
-    resetTrackFade();
-    await claimDevice();
-    const res = await spotifyFetch(`/me/player/play?device_id=${deviceId}`, {
-      method: 'PUT',
-      body: JSON.stringify({ uris: [uri], position_ms: 0 }),
-    });
-    if (!res.ok && res.status !== 204) {
-      const body = await res.json().catch(() => ({}));
-      toast(body.error?.message || 'Spotify would not start that track.');
-      socket.emit('playback_failed');
-      return;
-    }
-    // The Web API request starts the right URI; seeking once more clears the
-    // rare cached SDK progress that can make a new song begin mid-track.
-    await player?.seek(0).catch(() => {});
-    gameTrackLoaded = true;
-  } finally {
-    startingTrack = false;
+  if (gameTrackLoaded) {
+    await fadeOutTrack();
+    if (job.signal.aborted) return;
+    gameTrackLoaded = false;
   }
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const request = new AbortController();
+    const cancel = () => request.abort();
+    job.signal.addEventListener('abort', cancel);
+    const timer = setTimeout(cancel, 6000);
+    try {
+      setTrackFade(0);
+      await Promise.race([
+        startAtZero(uri, request.signal),
+        new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason))),
+      ]);
+      if (job.signal.aborted) return;
+      startingTrack = false;
+      gameTrackLoaded = true;
+      reportedPlaybackUri = uri;
+      socket.emit('playback_started', { spotifyUri: uri });
+      return;
+    } catch {
+      if (job.signal.aborted) return;
+      if (!attempt) {
+        await delay(350);
+        if (job.signal.aborted) return;
+      }
+    } finally {
+      clearTimeout(timer);
+      job.signal.removeEventListener('abort', cancel);
+    }
+  }
+  startingTrack = false;
+  setTrackFade(0);
+  socket.emit('playback_failed', { spotifyUri: uri });
 }
 
 /**
@@ -541,6 +602,7 @@ async function startLobbyPlayback() {
       const body = await response.json().catch(() => ({}));
       throw new Error(body.error?.message || `Spotify returned ${response.status}.`);
     }
+    if (!lobbyWanted) return;
     lobbyMusicStatus(playlistId ? 'Spotify warm-up playlist · shuffled' : 'Spotify warm-up · shuffled crate');
     lobbyPlaybackStarted = true;
   } catch {
@@ -595,7 +657,7 @@ function wireVolume() {
 
 function applyMusicVolume() {
   const level = (musicDucked ? musicVolume * 0.38 : musicVolume) * trackFade;
-  player?.setVolume(Math.max(0, Math.min(100, level)) / 100);
+  player?.setVolume(Math.max(0, Math.min(100, level)) / 100).catch(() => {});
 }
 
 function setTrackFade(value) {
@@ -606,24 +668,26 @@ function setTrackFade(value) {
 function resetTrackFade() {
   clearTimeout(fadeTimer);
   fadeTimer = null;
-  fadePromise = null;
+  finishFade?.();
+  finishFade = fadePromise = null;
   setTrackFade(1);
 }
 
 /** Taper the current music bed over one second before it is paused or replaced. */
 function fadeOutTrack() {
-  if (!player || trackFade <= 0) return Promise.resolve();
   if (fadePromise) return fadePromise;
+  if (!player || trackFade <= 0) return Promise.resolve();
 
   const from = trackFade;
   const startedAt = performance.now();
   fadePromise = new Promise((resolve) => {
+    finishFade = resolve;
     const step = () => {
       const progress = Math.min(1, (performance.now() - startedAt) / 1000);
       setTrackFade(from * (1 - progress));
       if (progress >= 1) {
         fadeTimer = null;
-        fadePromise = null;
+        finishFade = fadePromise = null;
         resolve();
         return;
       }
@@ -636,6 +700,7 @@ function fadeOutTrack() {
 
 async function fadeAndPauseMusic() {
   await fadeOutTrack();
+  if (expectedTrackUri || lobbyWanted) return;
   await player?.pause().catch(() => {});
   gameTrackLoaded = false;
 }
@@ -761,31 +826,32 @@ function startProgressLoop() {
   let latestSample = 0;
 
   progressTimer = setInterval(async () => {
-    if (!player) return;
+    if (!player || startingTrack || pendingUri) return;
+    const job = trackRequest;
     const requested = performance.now();
     const playback = await player.getCurrentState().catch(() => null);
-    if (requested < latestSample) return;
+    if (requested < latestSample || job !== trackRequest) return;
     latestSample = requested;
-    HitsterStage.sample(playback, expectedTrackUri);
-    const disc = el('disc');
-    const wave = el('wave');
-    if (!playback) {
-      disc.classList.remove('is-playing', 'record--paused');
-      wave.classList.add('is-idle');
-      // Null state means this player is not the active device. If a turn is
-      // supposed to be running, playback has drifted to another device and the
-      // screen would otherwise sit frozen — take it back.
-      if (state && (state.phase === 'playing' || state.phase === 'steal_placing')) recoverPlayback();
+    const active = expectedTrackUri && ['playing', 'steal_placing', 'steal_choosing', 'steal_verdict'].includes(state?.phase);
+    if (active && !reportedPlaybackUri) return;
+    const matching = playback && (!expectedTrackUri || playback.track_window?.current_track?.uri === expectedTrackUri);
+    HitsterStage.sample(matching ? playback : null, expectedTrackUri);
+    const running = matching && !playback.paused;
+    el('disc').classList.toggle('is-playing', !!running);
+    el('disc').classList.toggle('record--paused', !running);
+    el('wave').classList.toggle('is-idle', !running);
+    if (active && !running && !recoveryUsed && audioReady && deviceId) {
+      // A transient SDK dropout is common. Only retry a sustained loss,
+      // once per card, and never replay an unrelated Spotify session.
+      missingSince ||= requested;
+      if (requested - missingSince > 1800) {
+        recoveryUsed = true;
+        playTrack(expectedTrackUri, true);
+      }
       return;
     }
-    disc.classList.toggle('is-playing', !playback.paused);
-    disc.classList.toggle('record--paused', playback.paused);
-    wave.classList.toggle('is-idle', playback.paused);
-    const liveUri = playback.track_window?.current_track?.uri;
-    if (!playback.paused && liveUri === expectedTrackUri && reportedPlaybackUri !== liveUri) {
-      reportedPlaybackUri = liveUri;
-      socket.emit('playback_started', { spotifyUri: liveUri });
-    }
+    missingSince = 0;
+    if (!matching || (!expectedTrackUri && !lobbyWanted)) return;
     const pct = playback.duration ? (playback.position / playback.duration) * 100 : 0;
     // Spotify does not expose its stream to Web Audio, but the player does
     // report duration and position. Ten small volume steps in this final
@@ -806,33 +872,6 @@ function wireGameMenu() {
     panel.hidden = !panel.hidden;
     trigger.setAttribute('aria-expanded', String(!panel.hidden));
   });
-}
-
-/**
- * Pull playback back onto this device after it has drifted. Rate-limited
- * because the progress loop runs ten times a second and Spotify's transfer is not
- * instant — without the guard this would stampede the API.
- */
-let recoveringUntil = 0;
-
-async function recoverPlayback() {
-  if (!deviceId || !audioReady || startingTrack || Date.now() < recoveringUntil) return;
-  const generation = playbackGeneration;
-  recoveringUntil = Date.now() + 6000;
-
-  const res = await spotifyFetch('/me/player').catch(() => null);
-  // 204 means nothing is playing anywhere; there is nothing to recover.
-  if (!res || res.status === 204) return;
-
-  const playback = await res.json().catch(() => null);
-  if (!playback?.is_playing || playback.device?.id === deviceId || startingTrack || generation !== playbackGeneration) return;
-
-  await claimDevice();
-  if (startingTrack || generation !== playbackGeneration) return;
-  await spotifyFetch(`/me/player/play?device_id=${deviceId}`, {
-    method: 'PUT',
-    body: JSON.stringify({ uris: [playback.item.uri], position_ms: playback.progress_ms || 0 }),
-  }).catch(() => {});
 }
 
 function formatTime(ms) {
@@ -857,12 +896,18 @@ function startClockLoop() {
 
 function updateStealClock() {
   const clock = el('steal-clock');
-  if (!state || state.phase !== 'playing') {
+  if (!state || !['playing', 'steal_placing'].includes(state.phase)) {
     clock.hidden = true;
     return;
   }
 
   clock.hidden = false;
+  if (placementDeadline) {
+    clock.classList.remove('stealclock--open');
+    el('steal-clock-label').textContent = 'Time to place';
+    el('steal-clock-value').textContent = String(Math.max(0, Math.ceil((placementDeadline - Date.now()) / 1000)));
+    return;
+  }
   if (!state.stealClockStarted) {
     clock.classList.remove('stealclock--open');
     el('steal-clock-label').textContent = 'Steals start with';
@@ -935,7 +980,10 @@ socket.on('song_started', ({ spotifyUri }) => playTrack(spotifyUri));
 // an in-flight song is never cut off during a steal question.
 socket.on('pause_music', () => setMusicDucked(true));
 socket.on('resume_music', () => setMusicDucked(false));
-socket.on('stop_music', () => { void fadeAndPauseMusic(); });
+socket.on('stop_music', () => {
+  clearTrack();
+  if (!lobbyWanted) void fadeAndPauseMusic();
+});
 
 socket.on('steal_attempt', () => SFX.stealClaimed());
 
@@ -958,8 +1006,10 @@ socket.on('room_closed', ({ code }) => {
 
 socket.on('game_state', (next) => {
   state = next;
+  if (['turn_intro', 'lobby', 'game_over'].includes(next.phase)) clearTrack();
 
   // Countdowns arrive relative to the broadcast, so anchor them locally.
+  placementDeadline = next.placementInMs == null ? 0 : Date.now() + next.placementInMs;
   stealOpensAt = next.stealOpensInMs > 0 ? Date.now() + next.stealOpensInMs : 0;
   answerDeadline = next.phase === 'steal_choosing' ? Date.now() + next.stealDeadlineInMs : 0;
 
@@ -995,7 +1045,7 @@ function render() {
   el('game').hidden = inLobby;
   syncLobbyPlayback(inLobby);
 
-  setMusicDucked(['turn_intro', 'revealing', 'steal_choosing', 'steal_verdict'].includes(state.phase));
+  setMusicDucked(!state.winner && ['turn_intro', 'revealing', 'steal_choosing', 'steal_verdict'].includes(state.phase));
 
   renderSets();
   // The panel stays usable mid-game, but says so about what it can change.
@@ -1009,6 +1059,7 @@ function render() {
   }
 
   renderHeader();
+  updateStealClock();
   renderNowPlaying();
   renderGroove();
   renderPlayerBar();
@@ -1393,7 +1444,7 @@ function showRevealOverlay(reveal) {
   const overlay = el('overlay');
   overlay.hidden = false;
 
-  const headline = reveal.correct ? 'Correct' : 'Not quite';
+  const headline = reveal.timedOut ? 'Time’s up' : reveal.correct ? 'Correct' : 'Not quite';
   const sub = reveal.correct
     ? `${escapeHtml(reveal.placerName)} keeps the card.${reveal.wasSteal ? ' Stolen clean.' : ''}`
     : `${escapeHtml(reveal.placerName)} missed. Back in the crate.`;
@@ -1429,42 +1480,38 @@ let fanfarePlayed = false;
 function showWinnerOverlay() {
   const overlay = el('overlay');
   overlay.hidden = false;
-
-  // Everything below re-runs on every state broadcast; the celebration must
-  // only fire on the first one, or a late reconnect restarts the confetti.
+  overlay.classList.add('overlay--win');
   const first = !fanfarePlayed;
   if (first) {
     fanfarePlayed = true;
     SFX.victory();
-    // Long enough to still be falling while the room works out what happened.
-    Confetti.celebrate(7000);
-    // A second wave, so it doesn't just peter out.
-    setTimeout(() => Confetti.celebrate(4000), 4200);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) Confetti.celebrate(5500);
   }
 
   const winner = state.winner;
-  // Only the ran-out-of-songs ending can be a draw; crossing the target is
-  // always one person on their own.
-  const drawn = winner?.tiedWith?.length > 1 ? winner.tiedWith : null;
-
-  el('overlay').classList.add('overlay--win');
+  const drawn = winner?.tiedWith?.length > 1;
+  const name = drawn ? 'It’s a draw' : winner?.name || 'Out of songs';
+  const standings = [...state.players].sort((a, b) => b.score - a.score);
+  const rows = standings.map(p => {
+    const rank = standings.findIndex(other => other.score === p.score) + 1;
+    return `<li class="${rank === 1 ? 'leader' : ''}"><b>${String(rank).padStart(2, '0')}</b>
+      <span>${escapeHtml(p.name)}</span><strong>${p.score}</strong></li>`;
+  }).join('');
   el('overlay-inner').innerHTML = `
     <div class="win${first ? ' win--enter' : ''}">
-      <p class="eyebrow">Game over</p>
-      <p class="win__trophy" aria-hidden="true">${drawn ? '🤝' : (winner ? '🏆' : '🎵')}</p>
-      <p class="winner-name">${escapeHtml(drawn ? nameList(drawn) : (winner ? winner.name : 'Nobody'))}</p>
-      <p class="win__verb">${drawn ? 'draw' : 'wins'}</p>
-      <h2 class="overlay__headline win__score">${winner
-        ? `${winner.score} card${winner.score === 1 ? '' : 's'}${drawn ? ' each' : ''}`
-        : 'The crate is empty'}</h2>
-      <p class="overlay__sub">The host can return everyone to this lobby from their phone.</p>
+      <section class="win__hero">
+        <div class="gold-record" aria-hidden="true"></div>
+        <p class="win__ribbon">${drawn ? 'Joint champions' : winner ? 'Hitster champion' : 'Final round'}</p>
+        <h1 class="winner-name" style="--letters:${Math.max(7, name.length)}">${escapeHtml(name)}</h1>
+        <p class="win__score">${winner ? winner.score + (winner.score === 1 ? ' card' : ' cards') + (drawn ? ' each' : '') : 'Empty crate'}
+          <span>✦</span> ${state.round} round${state.round === 1 ? '' : 's'}</p>
+      </section>
+      <section class="win__chart">
+        <h2>Final standings</h2>
+        <ol>${rows}</ol>
+        <p>Use the Game menu to play again.</p>
+      </section>
     </div>`;
-}
-
-/** "Ann & Bo", "Ann, Bo & Charlie" — rather than a string of ampersands. */
-function nameList(names) {
-  if (names.length <= 2) return names.join(' & ');
-  return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
 }
 
 // ---------------------------------------------------------------------------

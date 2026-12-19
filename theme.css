@@ -291,3 +291,11 @@ body::before {
 
   .wave i { transform: scaleY(0.5); }
 }
+
+/* Shared gold record award on TV and phones. */
+.gold-record {
+  width: min(44vw, 63vh);
+  aspect-ratio: 52 / 30;
+  background: url('/Game-Night/gold-record.svg') center / contain no-repeat;
+  filter: drop-shadow(0 8px 0 #4c1408) drop-shadow(0 0 32px #ff95064a);
+}
