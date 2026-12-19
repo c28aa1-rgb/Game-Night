@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 74">
+ <defs><g id="light"><circle r="11" opacity=".12" fill="#ffd66c"/><path d="M-3-10h6v7h-6z" fill="#0c1729"/><circle r="4.5" fill="#ffda80"/><circle r="2" fill="#fff9df"/></g></defs>
+ <path d="M0 0 Q180 86 360 0" fill="none" stroke="#091321" stroke-width="3"/>
+ <use href="#light" x="23" y="19"/><use href="#light" x="67" y="35"/><use href="#light" x="112" y="46"/><use href="#light" x="157" y="51"/>
+ <use href="#light" x="203" y="51"/><use href="#light" x="248" y="46"/><use href="#light" x="293" y="35"/><use href="#light" x="337" y="19"/>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 148">
+  <defs>
+    <g id="ear" stroke="#10182b" stroke-width="5" stroke-linejoin="round">
+      <path fill="#fff2c9" d="M58 39Q30 33 40 5Q45 21 65 19Z"/>
+      <path fill="#ff6e9c" d="M47 43Q28 23 4 39Q10 72 43 60Z"/>
+      <path fill="#c8306e" stroke="none" d="M37 52Q24 38 13 43Q23 59 37 52"/>
+    </g>
+    <g id="eye">
+      <ellipse rx="6.8" ry="10" fill="#10182b"/>
+      <circle cx="-1.8" cy="-3.6" r="2.3" fill="#fff"/>
+    </g>
+  </defs>
+  <use href="#ear"/><use href="#ear" transform="translate(180) scale(-1 1)"/>
+  <g stroke="#10182b" stroke-width="5" stroke-linejoin="round">
+    <path fill="#ffca4c" d="m147 55 10 5 4 17-21 5-4-17Z"/>
+    <circle cx="148" cy="65" r="2.5" fill="#10182b" stroke="none"/>
+    <path fill="#ff8bb3" d="M34 83C35 45 42 18 90 18s57 31 57 65c0 38-27 52-57 52S33 120 34 83Z"/>
+    <path fill="#e94281" stroke="none" d="M132 38Q104 31 100 57q-2 25 23 25 12 0 21-8-1-21-12-36M39 64Q63 58 61 32 44 40 39 64"/>
+    <path fill="#ff90b4" d="M66 32Q59 13 83 8l-1 8Q96-1 112 9l-9 8q14 0 17 16"/>
+    <path fill="none" stroke="#ffced9" stroke-width="4" stroke-linecap="round" d="M73 24q0-5 4-7m10 8 8-11"/>
+    <use href="#eye" x="65" y="66" stroke="none"/><use href="#eye" x="116" y="66" stroke="none"/>
+    <path fill="none" stroke-width="3" stroke-linecap="round" d="M58 49q5-5 13-3m39-1q8-2 12 4"/>
+    <path fill="#fff0d6" d="M32 109C32 82 60 79 90 86c33-7 58-2 58 23s-28 34-58 34-58-8-58-34Z"/>
+    <g fill="#10182b" stroke="none">
+      <ellipse cx="64" cy="106" rx="5" ry="8" transform="rotate(-23 64 106)"/>
+      <ellipse cx="116" cy="106" rx="5" ry="8" transform="rotate(23 116 106)"/>
+    </g>
+    <path d="M79 119q11 10 22 0" fill="none" stroke-linecap="round" stroke-width="4"/>
+  </g>
+</svg>
