@@ -91,11 +91,10 @@ async function build() {
   const revision = require('node:crypto').createHash('sha256').update(body).digest('hex');
   const release = JSON.stringify({ build, revision });
   fs.writeFileSync(path.join(assets, 'release.json'), release);
-  if (pages) {
-    folder(pages);
-    fs.writeFileSync(path.join(pages, 'current.json'), release);
-    fs.writeFileSync(path.join(pages, 'content.json'), body);
-  }
+  const distribution = pages || output;
+  folder(distribution);
+  fs.writeFileSync(path.join(distribution, 'current.json'), release);
+  fs.writeFileSync(path.join(distribution, 'content.json'), body);
   await brand();
   const files = {};
   for (const name of fs.readdirSync(app, { recursive: true })) {

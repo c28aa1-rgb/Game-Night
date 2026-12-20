@@ -173,7 +173,7 @@ final class Session: ObservableObject {
                 if state.extra?.paused == true { host?.pause() }
                 else if let host, !host.isPlaying && host.currentTime > 0 && host.currentTime < host.duration { host.play() }
             }
-            if state.phase == "lobby" || state.phase == "game_over" { silence() }
+            if state.phase == "lobby" || (state.phase == "game_over" && game != .mafia) { silence() }
         case "song_started":
             if let id = (try? JSONDecoder().decode([String: String].self, from: data))?["track"] { startMusic(id) }
         case "stop_music": silence()

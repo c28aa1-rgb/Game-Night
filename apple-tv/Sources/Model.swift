@@ -34,6 +34,7 @@ enum Game: String, CaseIterable, Identifiable {
     var reset: String {
         if self == .hitster || self == .wavelength { return "return_to_lobby" }
         if self == .herd { return "reset_to_lobby" }
+        if self == .chameleon { return "end_game" }
         return classic ? "reset_game" : "lobby"
     }
     var scope: String { self == .hitster ? "" : "/" + id + "," }
@@ -280,6 +281,7 @@ struct PublicBoard: Decodable {
     let teamScores: [Int]?
     let activeTeam, positions, markerIndex, winningTeam: Int?
     let clueGiverName, clueGiverId, activeGuesserId, winnerId: String?
+    var clueWords: Int { cycle == 1 ? 2 : 1 }
     let guesses: [[Cell]]?
     let reveal: Reveal?
 }

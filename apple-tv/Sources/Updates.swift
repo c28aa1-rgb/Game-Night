@@ -36,6 +36,10 @@ enum Updates {
 
     static func download(_ release: Release) async throws -> URL {
         let body = try await get("content.json?v=" + release.revision, limit: 40_000_000)
+        return try stage(body, release: release)
+    }
+
+    static func stage(_ body: Data, release: Release) throws -> URL {
         let hash = SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined()
         guard hash == release.revision else { throw URLError(.cannotDecodeContentData) }
         let files = try JSONDecoder().decode([String: Data].self, from: body)

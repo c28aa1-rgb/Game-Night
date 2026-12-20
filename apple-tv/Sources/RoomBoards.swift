@@ -54,11 +54,18 @@ struct RoomBoards: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(LinearGradient(colors: [.pink, .purple, .blue], startPoint: .leading, endPoint: .trailing))
                     if let target = board.reveal?.targetIndex {
-                        ForEach([15, 9, 3], id: \.self) { diameter in
-                            Rectangle().fill(diameter == 15 ? Color.orange : diameter == 9 ? Color.gold : Color.green)
-                                .frame(width: width * CGFloat(diameter) / CGFloat(scale))
-                                .offset(x: width * (CGFloat(target) - CGFloat(diameter) / 2) / CGFloat(scale))
-                        }
+                        // The server scores the two ends as adjacent.
+                        ZStack(alignment: .leading) {
+                            ForEach([15, 9, 3], id: \.self) { diameter in
+                                ForEach(-1...1, id: \.self) { wrap in
+                                    let center = CGFloat(target) / CGFloat(scale) + CGFloat(wrap)
+                                    let span = width * CGFloat(diameter) / CGFloat(scale)
+                                    Rectangle().fill(diameter == 15 ? Color.orange : diameter == 9 ? Color.gold : Color.green)
+                                        .frame(width: span)
+                                        .offset(x: width * center - span / 2)
+                                }
+                            }
+                        }.frame(width: width, alignment: .leading).clipShape(Capsule())
                     }
                     ForEach(0..<61, id: \.self) { i in
                         Rectangle().fill(.white.opacity(0.55)).frame(width: 3, height: i % 5 == 0 ? 70 : 32)
@@ -182,7 +189,7 @@ struct RoomBoards: View {
                 case "guess": Text(room.name(board.activeGuesserId) + " is guessing")
                 case "pick_target": Text("Pick a secret color on your phone")
                 case "reveal": Text("Target   " + (board.reveal?.target?.label ?? ""))
-                default: Text(board.cycle == 2 ? "Give a two-word clue" : "Give a one-word clue")
+                default: Text(board.clueWords == 2 ? "Give a two-word clue" : "Give a one-word clue")
                 }
             }
             ColorBoard(room: room, board: board)

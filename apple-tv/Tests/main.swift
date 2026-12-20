@@ -52,6 +52,8 @@ for game in Game.allCases where !game.local {
     var ticket: Ticket?
     var state: Room?
     var song: String?
+    var phases = Set<String>()
+    var clueLengths = Set<Int>()
     for frame in frames[game.id] ?? [] {
         switch Wire.parse(frame, game: game) {
         case .reply(1, let payload):
@@ -60,15 +62,23 @@ for game in Game.allCases where !game.local {
                 ticket = Ticket(code: value["code"] as! String, key: "")
             } else { ticket = try JSONDecoder().decode(Ticket.self, from: payload) }
         case .event("state", let payload), .event("game_state", let payload):
-            state = try Room.decode(payload, game: game)
+            let decoded = try Room.decode(payload, game: game)
+            state = decoded
+            phases.insert(decoded.phase)
+            if game == .hues, decoded.phase == "clue", let extra = decoded.extra { clueLengths.insert(extra.clueWords) }
+            if game == .wavelength && decoded.phase == "guess" { precondition(decoded.extra?.reveal == nil) }
+            if game == .chameleon && decoded.phase == "clue" { precondition(decoded.extra?.targetWord == nil) }
         case .event("song_started", let payload):
             song = try JSONDecoder().decode([String: String].self, from: payload)["track"]
         default: break
         }
     }
-    guard let room = state, ticket?.code == room.code, (game.classic ? room.phase != "lobby" : room.phase == (game == .hitster ? "game_over" : "end")) else { fatalError("No live game") }
+    guard let room = state, ticket?.code == room.code, (game.classic ? room.phase == "lobby" : room.phase == (game == .hitster ? "game_over" : "end")) else { fatalError("No live game") }
+    if game.classic { precondition(phases.contains(game == .mafia ? "voting" : "reveal")) }
+    if game == .hues { precondition(clueLengths == [1, 2]) }
+    if game == .chameleon { precondition(game.reset == "end_game") }
     if game == .hitster { precondition(deck.contains { $0.id == song }) }
-    print(game.title, room.players.count, room.phase)
+    print(game.title, game == .wavelength ? 4 : room.players.count, phases.sorted())
 }
 
 let names = (1...40).map(String.init)

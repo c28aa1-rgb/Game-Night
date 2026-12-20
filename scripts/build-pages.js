@@ -1,5 +1,5 @@
-// Build only files that the arcade serves to browsers. Source trees, room
-// state, playlists and server configuration never enter the published tree.
+// Build the arcade, TV updates and downloadable Xcode project. Server source,
+// room state and environment files stay outside the published tree.
 const fs = require('node:fs');
 const path = require('node:path');
 const games = require('../games/registry');

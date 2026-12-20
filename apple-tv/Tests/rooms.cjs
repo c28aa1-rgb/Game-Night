@@ -6,6 +6,11 @@ const { server, io } = require('../../lib/host');
 const classic = { mafia: 12, 'hues-cues': 10, wavelength: 4, chameleon: 12, 'herd-mentality': 12 };
 const games = { ...classic, hitster: 10, quiplash: 12, dixit: 8, 'secret-hitler': 10 };
 Object.assign(process.env, { INTRO_MS: '20', REVEAL_MS: '50', TARGET_CARDS: '2' });
+process.env.OPENAI_API_KEY = '';
+process.env.HERD_QUESTION_OPEN_MS = '20';
+for (const key of ['INTRO', 'ROLE_DEAL', 'NIGHT_INTRO', 'MAFIA', 'DOCTOR', 'DETECTIVE', 'MORNING', 'DISCUSSION', 'OPEN_FLOOR_MIN', 'NARRATION_GAP']) {
+  process.env['MAFIA_' + key + '_MS'] = '30';
+}
 for (const id of Object.keys(games)) require('../../games/' + id + '/server');
 
 async function check(id, count, origin) {
@@ -30,6 +35,7 @@ async function check(id, count, origin) {
     for (let n = 0; n < count; n++) {
       const phone = client(origin + scope, { auth: { device: 'apple-tv-join-test-' + n }, transports: ['websocket'], forceNew: true });
       phones.push(phone);
+      phone.on('private_state', s => { phone.secret = s; });
       phone.on('state', s => { phone.board = s; });
       phone.on('game_state', s => { phone.board = s; });
       const reply = id === 'wavelength'
@@ -46,7 +52,48 @@ async function check(id, count, origin) {
       if (reply.error) throw new Error(reply.error);
     };
     if (classic[id]) {
-      await wait(80);
+      const send = async (p, name, data = {}) => {
+        const result = await p.timeout(3000).emitWithAck(name, data);
+        if (result.error) throw new Error(id + ' ' + name + ': ' + result.error);
+        await wait(5);
+      };
+      const until = async condition => {
+        for (let i = 0; i < 400; i++) {
+          if (condition()) return;
+          await wait(5);
+        }
+        throw new Error(id + ' stalled in ' + phones[0].board?.phase);
+      };
+      await until(() => phones.every(p => p.board && p.board.phase !== 'lobby'));
+      const host = phones[0];
+      if (id === 'wavelength') {
+        const team = host.board.activeTeam * 2;
+        await send(phones[team], 'clue_given');
+        await send(phones[team + 1], 'move_marker', { delta: 1 });
+        await send(phones[team + 1], 'lock_guess');
+      } else if (id === 'hues-cues') {
+        await until(() => phones.some(p => p.secret?.candidates?.length));
+        const giver = phones.find(p => p.secret.isClueGiver);
+        await send(giver, 'pick_target', giver.secret.candidates[0]);
+        let col = 0;
+        for (let cycle = 1; cycle <= 2; cycle++) {
+          await send(giver, 'open_guessing');
+          for (let i = 1; i < count; i++) {
+            await until(() => host.board.phase === 'guess' && host.board.guesses.flat().length === col);
+            const guesser = phones.find(p => p.secret.playerId === host.board.activeGuesserId);
+            await send(guesser, 'submit_guess', { row: 'D', col: ++col });
+          }
+        }
+      } else if (id === 'chameleon') {
+        for (let i = 0; i < 40 && host.board.phase !== 'reveal'; i++) await send(host, 'force_advance');
+      } else if (id === 'herd-mentality') {
+        await until(() => host.board.phase !== 'question_open');
+        for (const p of phones) await send(p, 'submit_answer', { answer: p === host ? 'Pear' : 'Apple' });
+      }
+      await until(() => host.board.phase === (id === 'mafia' ? 'voting' : 'reveal'));
+      const reset = { chameleon: 'end_game', wavelength: 'return_to_lobby', 'herd-mentality': 'reset_to_lobby' }[id] || 'reset_game';
+      tv.send('42' + prefix + '2["' + reset + '",{}]');
+      await until(() => host.board.phase === 'lobby');
     } else if (!scope) {
       const deck = require('../Assets/Music/deck.json');
       while (!frames.some(f => f.startsWith('42["song_started"'))) await wait(5);
