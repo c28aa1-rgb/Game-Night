@@ -113,7 +113,7 @@ module.exports = [
   {
     id: 'quiplash',
     name: 'Quiplash',
-    tagline: 'Write two punchlines. Win the crowd. Come back for the encore.',
+    tagline: 'Three rounds. Five punchlines. One golden mic.',
     players: '3–12 players · TV + phones',
     age: '10+',
     time: '10–20 min',

@@ -22,6 +22,20 @@ function mixer(ctx, initial) {
     gain.connect(destination);
     return gain;
   };
+  // Keep the band playing across turns, even if a vote takes just a second.
+  const music = bus(ctx.destination);
+  music.gain.value = 0;
+  let band;
+  async function startMusic() {
+    if (!comedy || !options.music || band) return;
+    const data = await clip('late-set');
+    if (!scene || !data || band || !options.music) return;
+    band = ctx.createBufferSource();
+    band.buffer = data;
+    band.loop = true;
+    band.connect(music);
+    band.start();
+  }
   function clip(name) {
     if (!assets.has(name)) {
       assets.set(name, fetch(base + 'hub/party/audio/' + name + '.mp3')
@@ -34,7 +48,12 @@ function mixer(ctx, initial) {
     }
     return assets.get(name);
   }
-  function stop() {
+  function stop(keepBand = false) {
+    if (!keepBand && band) {
+      music.gain.setTargetAtTime(0, ctx.currentTime, .035);
+      band.stop(ctx.currentTime + .18);
+      band = null;
+    }
     if (!scene) return;
     const old = scene;
     scene = null;
@@ -45,38 +64,30 @@ function mixer(ctx, initial) {
   function setLevels() {
     if (!scene) return;
     const now = ctx.currentTime;
-    scene.music.gain.setTargetAtTime(options.music ? (scene.speaking && options.voice ? .12 : .36) : 0, now, .06);
+    music.gain.setTargetAtTime(options.music ? (scene.speaking && options.voice ? .09 : scene.level) : 0, now, .06);
     scene.voice.gain.setTargetAtTime(options.voice ? .88 : 0, now, .02);
     scene.effects.gain.setTargetAtTime(options.effects ? .8 : 0, now, .02);
   }
-  async function play(name, loop = false, delay = 0) {
+  async function play(name, delay = 0) {
     const target = scene;
-    if (!target || (!loop && !options.voice)) return;
-    if (loop) { if (target.hasLoop) return; target.hasLoop = true; }
+    if (!target || !options.voice) return;
     const start = ctx.currentTime;
-    const take = loop ? null : ++target.take;
+    const take = ++target.take;
     const data = await clip(name);
-    if (target !== scene) return;
-    if (!data) {
-      if (loop) target.hasLoop = false;
-      return;
-    }
-    if (!loop && (take !== target.take || ctx.currentTime - start > 2.5 || !options.voice)) return;
+    if (name.startsWith('cards/')) assets.delete(name);
+    if (!data || target !== scene || take !== target.take || ctx.currentTime - start > 5 || !options.voice) return;
     const source = ctx.createBufferSource();
     source.buffer = data;
-    source.loop = loop;
-    source.connect(loop ? scene.music : scene.voice);
-    if (!loop) {
-      if (scene.speaking) scene.speaking.stop();
-      scene.speaking = source;
-      setLevels();
-    }
-    scene.sources.add(source);
+    source.connect(target.voice);
+    target.speaking?.stop();
+    target.speaking = source;
+    setLevels();
+    target.sources.add(source);
     source.onended = () => {
       target.sources.delete(source);
       if (target.speaking === source) { target.speaking = null; setLevels(); }
     };
-    source.start(Math.max(ctx.currentTime, start + delay), loop && target.round === 2 ? 32 : 0);
+    source.start(Math.max(ctx.currentTime, start + delay));
   }
   function update(s) {
     if (!s || ctx.state !== 'running' || document.hidden) return stop();
@@ -87,21 +98,30 @@ function mixer(ctx, initial) {
       scene.count = count;
       return;
     }
-    stop();
+    // A three-player duel needs only one vote. Let the question finish
+    // over the reveal when that vote arrives immediately.
+    if (s.phase === 'reveal' && s.reading && scene?.reading === s.reading &&
+        (scene.speaking || scene.pending)) {
+      scene.key = key;
+      scene.count = count;
+      lastStage = key;
+      lastReveal = verdict(s);
+      if (options.effects) scene.sound(lastReveal);
+      return;
+    }
+    const skippedVote = s.phase === 'reveal' && s.reading && scene?.reading !== s.reading;
+    stop(true);
     previousTime = null;
     const output = bus(ctx.destination);
     const effects = bus(output);
-    scene = { key, count, take: 0, round: s.round, output, effects, voice: bus(output), music: bus(output),
+    scene = { key, count, take: 0, reading: s.reading, output, effects, voice: bus(output), level: ({ write: .36, vote: .23, end: .41 })[s.phase] || .27,
       sound: instruments(ctx, effects, game), sources: new Set() };
-    scene.music.gain.value = 0;
+    startMusic();
     setLevels();
-    // Resume background music after a tab switch without replaying the reveal.
-    if (comedy && s.phase === 'write' && options.music) play('late-set', true);
     if (key === lastStage) return;
     lastStage = key;
     if (s.phase === 'lobby') {
       lastReveal = null;
-      if (comedy && options.music) clip('late-set');
       return;
     }
     const result = comedy && verdict(s);
@@ -111,9 +131,12 @@ function mixer(ctx, initial) {
     if (!comedy) return;
     const line = announcement(s, lastReveal);
     if (result) lastReveal = result;
-    // Skip the intro on a late join, especially the ninety-second call.
-    if (line && options.voice && (s.remaining == null || s.remaining > (line === 'write' ? 85000 : 5500))) {
-      play(takeFor(line), false, result ? 1.15 : .27);
+    if (s.reading && (s.phase === 'vote' || s.phase === 'write' || skippedVote) && s.remaining > 5500) {
+      const target = scene;
+      target.pending = true;
+      play(s.reading, .28).finally(() => { target.pending = false; });
+    } else if (line && options.voice && (s.remaining == null || s.remaining > (s.phase === 'intro' ? 9000 : 5500))) {
+      play(takeFor(line), result ? 1.15 : .27);
     }
   }
   return {
@@ -121,6 +144,7 @@ function mixer(ctx, initial) {
     tick(s, seconds) {
       if (!scene || scene.key !== stageKey(s) || !timed(s) || seconds === previousTime) return;
       previousTime = seconds;
+      if (s.phase === 'write' && seconds === (s.round === 3 ? 30 : 52) && options.voice) play(takeFor('break'));
       if (seconds === 10 && s.phase === 'write' && options.voice) play(takeFor('ten'));
       if (seconds > 0 && seconds <= 5 && options.effects) scene.sound(seconds === 1 ? 'last' : 'tick');
     },
@@ -134,7 +158,7 @@ function mixer(ctx, initial) {
         if (next.voice) play('soundcheck');
       }
       if (changed === 'effects' && next.effects) scene.sound('join');
-      if (changed === 'music' && next.music && s.phase === 'write' && !scene.hasLoop) play('late-set', true);
+      if (changed === 'music' && next.music) startMusic();
     },
   };
 }
@@ -183,7 +207,7 @@ export default function AudioControls({ s, sound }) {
     try { localStorage.setItem(preference, JSON.stringify(next)); } catch { /* Session only. */ }
     sound.current?.configure(next, s, key);
   }
-  const channels = comedy ? { music: 'Writing music', effects: 'Sound effects', voice: 'Announcer' } : { effects: 'Sound effects' };
+  const channels = comedy ? { music: 'Background music', effects: 'Sound effects', voice: 'Announcer' } : { effects: 'Sound effects' };
   const enabled = Object.keys(channels).some(k => prefs[k]);
   return <>
     <button className="minor audio-control" onClick={() => dialog.current.showModal()} aria-haspopup="dialog">

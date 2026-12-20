@@ -5,7 +5,7 @@ import { MotionConfig, motion } from 'motion/react';
 import { page, tv, game, base, info, Poster, Rules, Timer, own, nameOf, Scores, Entrance } from './common';
 import { timed } from './cues.mjs';
 import AudioControls from './audio';
-import Comedy from '../../quiplash/game';
+import Comedy, { CurtainCall } from '../../quiplash/game';
 import Bureau from '../../secret-hitler/game';
 import Atlas from '../../dixit/game';
 
@@ -81,6 +81,7 @@ function Ending({ s, send }) {
   const title = bureau ? s.dark === 3 ? 'Blackout wins' : 'The Bureau wins' :
     names.length > 1 ? 'Shared victory' : names[0] + ' wins!';
   return <div className="ending">
+    {game === 'quiplash' ? <CurtainCall s={s} /> : <>
     <Entrance type="slam"><div className="eyebrow">{bureau ? 'Declassified' : 'Final scores'}</div>
       <h1>{title}</h1></Entrance>
     {bureau ? <>
@@ -90,6 +91,7 @@ function Ending({ s, send }) {
           <span>{name}</span><b>{s.spies.includes(id) ? 'Blackout' : 'Bureau'}</b>
         </Entrance>)}</div>
     </> : <Scores s={s} />}
+    </>}
     {own(s) && <button className="primary" onClick={() => send('lobby')}>Return to lobby</button>}
     {tv && <p>Use Game menu to return to the lobby or start fresh.</p>}
   </div>;

@@ -17,7 +17,8 @@ test('the sweep needs two answers and every eligible vote, including in a three-
   assert.equal(verdict(reveal(3, 3)), 'tie');
   assert.equal(verdict(reveal(0, 0, 3)), 'empty');
   assert.equal(verdict({ ...reveal(3, 0), options: [{ won: true, votes: 0 }] }), 'solo');
-  assert.equal(verdict({ ...reveal(3, 0), round: 2 }), 'win');
+  assert.equal(verdict({ ...reveal(3, 0), round: 2 }), 'sweep');
+  assert.equal(verdict({ ...reveal(3, 0), round: 3 }), 'win');
   assert.equal(verdict({ ...reveal(3, 0), phase: 'vote' }), '');
 });
 
@@ -27,7 +28,7 @@ test('the announcer leaves room for discussion and skips repeated calls', () => 
   assert.equal(announcement(reveal(1, 0), 'sweep'), undefined);
   assert.equal(announcement(reveal(1, 1), 'tie'), undefined);
   assert.equal(announcement({ phase: 'vote', round: 1, index: 2 }), undefined);
-  assert.equal(announcement({ phase: 'vote', round: 2, index: 0 }), 'final-vote');
+  assert.equal(announcement({ phase: 'intro', round: 2 }), 'intro2');
   assert.equal(announcement({ phase: 'end', winners: ['a', 'b'] }), 'shared');
 });
 

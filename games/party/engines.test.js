@@ -20,33 +20,45 @@ test('only the new games have an In progress badge', () => {
 test('comedy writing is private, each prompt goes to two writers and one vote per judge', () => {
   for (let n = comedy.min; n <= comedy.max; n++) {
     const g = setup(comedy, n);
-    assert.equal(comedy.view(g, null).tasks, undefined);
-    const prompts = g.ids.flatMap(id => comedy.view(g, id).tasks);
-    assert.equal(new Set(prompts).size, n);
-    for (const p of prompts) assert.equal(prompts.filter(v => v === p).length, 2);
-    for (const id of g.ids) {
-      assert.equal(comedy.submit(g, id, { lines: ['Joke', 'Punchline'] }), undefined);
-      assert.ok(comedy.submit(g, id, { lines: ['Again', 'Again'] }));
-    }
-    while (g.round === 1) {
-      assert.equal(g.phase, 'vote');
-      const options = comedy.view(g, null).options;
-      assert.ok(options.every(o => !o.author && !o.mine));
-      assert.ok(comedy.submit(g, g.options[0].author, { pick: 1 }));
-      for (const id of g.eligible) {
-        assert.equal(comedy.submit(g, id, { pick: 0 }), undefined);
-        assert.ok(comedy.submit(g, id, { pick: 1 }));
+    const seen = new Set();
+    for (let round = 1; round <= 3; round++) {
+      assert.equal(g.phase, 'intro');
+      assert.equal(g.round, round);
+      assert.equal(comedy.view(g, null).tasks, undefined);
+      comedy.advance(g);
+      const final = round === 3;
+      const prompts = g.ids.flatMap(id => comedy.view(g, id).tasks);
+      assert.equal(new Set(prompts).size, final ? 1 : n);
+      assert.equal(Boolean(comedy.view(g, null).reading), final);
+      for (const p of new Set(prompts)) {
+        assert.equal(prompts.filter(v => v === p).length, final ? n : 2);
+        assert.ok(!seen.has(p));
+        seen.add(p);
       }
-      assert.equal(g.phase, 'reveal');
-      assert.equal(g.options[0].points, (n-1)*100);
+      for (const id of g.ids) {
+        assert.equal(comedy.submit(g, id, { lines: ['Joke', 'Punchline'] }), undefined);
+        assert.ok(comedy.submit(g, id, { lines: ['Again', 'Again'] }));
+      }
+      for (let i = 0; i < (final ? 1 : n); i++) {
+        assert.equal(g.phase, 'vote');
+        const { reading, options } = comedy.view(g, null);
+        assert.ok(reading);
+        assert.ok(options.every(o => !o.author && !o.mine));
+        assert.ok(comedy.submit(g, g.options[0].author, { pick: 0 }));
+        for (const id of g.eligible) {
+          assert.equal(comedy.submit(g, id, { pick: g.options[0].author === id ? 1 : 0 }), undefined);
+          assert.ok(comedy.submit(g, id, { pick: 1 }));
+        }
+        assert.equal(g.phase, 'reveal');
+        assert.equal(g.options[0].points, (final ? n : n-1)*100*round);
+        comedy.advance(g);
+      }
+      assert.equal(g.phase, 'tally');
+      const { history } = comedy.view(g, null);
+      assert.equal(history.length, round);
+      for (const id of g.ids) assert.equal(history.reduce((sum, row) => sum + row[id], 0), g.scores[id]);
       comedy.advance(g);
     }
-    assert.ok(g.callback);
-    for (const id of g.ids) comedy.submit(g, id, { lines: ['Film'] });
-    g.options.forEach((option, i) => assert.ok(comedy.submit(g, option.author, { pick: i })));
-    for (const id of g.ids) comedy.submit(g, id, { pick: g.options[0].author === id ? 1 : 0 });
-    assert.equal(g.options[0].points, (n-1)*200+100);
-    comedy.advance(g);
     assert.equal(g.phase, 'end');
     assert.ok(g.winners.length);
   }
@@ -54,7 +66,7 @@ test('comedy writing is private, each prompt goes to two writers and one vote pe
 
 test('a comedy room with no submissions can still finish by timer', () => {
   const g = setup(comedy, 3);
-  for (let i=0; i<10 && g.phase !== 'end'; i++) {
+  for (let i=0; i<20 && g.phase !== 'end'; i++) {
     assert.ok(g.deadline);
     comedy.advance(g);
   }

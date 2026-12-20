@@ -5,12 +5,11 @@ import { Advance, Progress, tv, nameOf } from '../party/src/common';
 
 function Writer({ s, act }) {
   const [lines, set] = useState(s.tasks.map(() => ''));
-  const limit = s.round === 2 ? 36 : 76;
+  const limit = 76;
   return <form className="writer" onSubmit={e => { e.preventDefault(); act({ lines }); }}>
     {s.tasks.map((prompt, i) => <label key={prompt}>
       <strong>{prompt}</strong>
-      {s.callback && <q>{s.callback}</q>}
-      <textarea required rows="2" maxLength={limit} value={lines[i]} placeholder={s.callback ? 'Movie title…' : 'Your punchline…'}
+      <textarea required rows="2" maxLength={limit} value={lines[i]} placeholder={'Your punchline…'}
         onChange={e => set(lines.map((line, j) => j === i ? e.target.value : line))} />
       <small>{lines[i].length} / {limit}</small>
     </label>)}
@@ -32,7 +31,7 @@ function Ovation() {
 }
 
 function Board({ s, act, sent }) {
-  const encore = s.round === 2;
+  const encore = s.round === 3;
   const outcome = verdict(s);
   const reveal = Boolean(outcome);
   const votes = s.ready.length;
@@ -45,7 +44,6 @@ function Board({ s, act, sent }) {
   };
   return <>
     <h2>{s.prompt}</h2>
-    {s.callback && <q>{s.callback}</q>}
     {!reveal && <p role="status" className={'ballot-hint' + (sent ? ' locked' : '')}>{sent && '✓ '}{status}</p>}
     <div className={'lines ' + (encore ? 'encore' : match ? 'duel' : 'solo')}>
       {s.options.map((o, i) => {
@@ -78,24 +76,85 @@ function Board({ s, act, sent }) {
   </>;
 }
 
+const acts = ['', 'Opening act', 'Double trouble', 'Last laugh'];
+
+function Standings({ s }) {
+  const order = [...s.players].sort((a,b) => s.scores[b.id] - s.scores[a.id]);
+  const final = s.phase === 'end';
+  return <div className={'bill' + (order.length > 6 ? ' packed' : '')}>
+    {order.map(({ id, name }, i) => {
+      const rank = 1 + order.findIndex(p => s.scores[p.id] === s.scores[id]);
+      return <div key={id} className={'bill-row' + (rank === 1 ? ' star' : '')} style={{ '--i': i }}>
+        <b>{rank}</b><strong>{name}</strong>
+        {!final && <span>+{s.history[s.round - 1][id]}</span>}
+        <em>{s.scores[id]}</em>
+      </div>;
+    })}
+  </div>;
+}
+
+export function CurtainCall({ s }) {
+  const ids = s.winners;
+  return <section className="curtain-call">
+    <div className="shower" aria-hidden="true">{Array.from({length: 55}, (_, i) =>
+      <i key={i} style={{left: (i * 37 % 100) + '%', animationDelay: (i * 67 % 1400) + 'ms'}} />)}</div>
+    <svg className="gold-mic" viewBox="0 0 220 144" aria-hidden="true">
+      <defs><linearGradient id="brass"><stop stopColor="#cb6618"/><stop offset=".36" stopColor="#fff8bd"/><stop offset=".7" stopColor="#ffca43"/><stop offset="1" stopColor="#be5814"/></linearGradient></defs>
+      <g stroke="#ffcc47" strokeWidth="5" strokeLinecap="round">
+        <path d="M43 61H14m34-18L22 30m38-2L48 10M177 61h29m-34-18 26-13m-38-2 12-18"/>
+      </g>
+      <g fill="url(#brass)" stroke="#4a1820" strokeWidth="3">
+        <path d="M103 102h14v22l25 6v9H78v-9l25-6Z"/>
+        <path d="M67 52h11v13a32 32 0 0 0 64 0V52h11v13a43 43 0 0 1-86 0Z"/>
+        <rect x="85" y="6" width="50" height="83" rx="25"/>
+      </g>
+      {[28,40,52,64].map(y => <path key={y} d={'M87 '+y+'h13m20 0h13'} stroke="#4a1820" strokeWidth="6" strokeLinecap="round"/>)}
+    </svg>
+    <div className="eyebrow">{ids.length === 1 ? '★ Comic of the night ★' : '★ Shared spotlight ★'}</div>
+    <h1 className={ids.length > 2 ? 'crowd' : ''}>{ids.map(id => nameOf(s,id)).join(' & ')}</h1>
+    <div className="ribbon">{s.scores[ids[0]]} points{ids.length > 1 && ' each'}</div>
+    <Standings s={s} />
+  </section>;
+}
+
+function Interlude({ s, act }) {
+  const intro = s.phase === 'intro';
+  const last = s.round === 3;
+  const points = 100 * s.round;
+  return <div className="show">
+    <div className="eyebrow">Round {s.round} of 3</div>
+    <h1>{intro ? acts[s.round] : 'Round results'}</h1>
+    {intro ? <div className="cue-card">
+      <strong>{last ? 'One question for the whole room' : 'Two prompts on your phone'}</strong>
+      <p>{last ? 'Write one punchline in 60 seconds. Vote for your favorite answer besides your own.' :
+        'Write two punchlines in 90 seconds. Each goes head-to-head with another player’s answer. Vote whenever you’re sitting out.'}</p>
+      <b>{points} points per vote · {points} bonus for winning outright</b>
+    </div> : <>
+      <p>Points this round · Running total</p>
+      <Standings s={s} />
+    </>}
+    <Advance s={s} act={act} label={intro ? 'Start writing' : last ? 'Crown the winner' : 'Round ' + (s.round + 1)} />
+  </div>;
+}
+
 export default function Comedy({ s, act }) {
+  if (s.phase === 'intro' || s.phase === 'tally') return <Interlude s={s} act={act} />;
   const writing = s.phase === 'write';
   const reveal = s.phase === 'reveal';
-  const encore = s.round === 2;
+  const encore = s.round === 3;
   const sent = s.ready.includes(s.me);
   return <div className={'show' + (encore ? ' final-set' : '')}>
-    <div className="eyebrow">{encore ? 'Encore · Double votes' : writing ? 'Opening act' : 'Face-off ' + (s.index + 1) + ' of ' + s.count}</div>
+    <div className="eyebrow">Round {s.round} · {encore || writing ? acts[s.round] : 'Face-off ' + (s.index + 1) + ' of ' + s.count}</div>
     {writing ? <>
       {!tv && !sent ? <Writer s={s} act={act} /> : <>
         <h1>{sent ? 'You’re on the bill!' : encore ? s.prompt : 'Write two punchlines'}</h1>
-        {s.callback && <q>{s.callback}</q>}
         <p>{sent ? 'Keep your answers secret.' : 'Check your phone. Make the room laugh.'}</p>
         <div className="comics">{s.players.map(p => <span key={p.id} className={s.ready.includes(p.id) ? 'done' : ''}>
           {s.ready.includes(p.id) && '✓ '}{p.name}</span>)}</div>
       </>}
     </> : <Board s={s} act={act} sent={sent} />}
     {!reveal && <Progress s={s} outOf={s.total} label={writing ? 'ready' : 'votes'} />}
-    <Advance s={s} act={act} label={reveal ? encore ? 'Final scores' : 'Continue' : 'Close early'}
+    <Advance s={s} act={act} label={reveal ? s.index + 1 === s.count ? 'Round results' : 'Continue' : 'Close early'}
       warning={!reveal && 'Missing submissions will be skipped.'} />
   </div>;
 }

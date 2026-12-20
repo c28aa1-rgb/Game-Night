@@ -5,7 +5,7 @@ export function verdict(s) {
   if (s.options.length < 2) return 'solo';
   const winner = s.options.find(option => option.won);
   if (!winner) return s.options.some(option => option.votes) ? 'tie' : 'empty';
-  if (s.round === 1 && s.total > 0 && winner.votes === s.total) return 'sweep';
+  if (s.round !== 3 && s.total > 0 && winner.votes === s.total) return 'sweep';
   return 'win';
 }
 
@@ -15,11 +15,13 @@ export function stageKey(s) {
 
 // The TV rotates takes independently for each moment, including across rematches.
 export const hostLines = {
-  write: ['write', 'write-b'], encore: ['encore', 'encore-b'], ten: ['ten', 'ten-b'],
-  vote: ['vote', 'vote-d'], later: ['vote-c', 'vote-b'],
-  'final-vote': ['final-vote', 'final-vote-b'],
-  sweep: ['sweep', 'sweep-b', 'sweep-c'], one: ['one'], tie: ['tie', 'tie-b'],
-  end: ['end', 'end-b'], shared: ['shared'], soundcheck: ['soundcheck'],
+  intro1: ['intro1'], intro2: ['intro2'], intro3: ['intro3'],
+  stand1: ['stand1'], stand2: ['stand2'], stand3: ['stand3'],
+  break: ['break1', 'break2', 'break3', 'break4'],
+  win: ['win1', 'win2', 'win3', 'win4'],
+  ten: ['ten', 'ten-b'],
+  sweep: ['sweep', 'sweep-b', 'sweep-c'], one: ['one', 'one-b', 'one-c'], tie: ['tie', 'tie-b'],
+  end: ['finish1', 'finish2', 'end', 'end-b'], shared: ['shared'], soundcheck: ['soundcheck'],
 };
 
 export function hostRotation() {
@@ -33,16 +35,13 @@ export function hostRotation() {
 }
 
 export function announcement(s, previous) {
-  if (s.phase === 'write') return s.round === 2 ? 'encore' : 'write';
-  if (s.phase === 'vote') {
-    if (s.round === 2) return 'final-vote';
-    if (s.index === 0) return 'vote';
-    if (s.index % 5 === 0) return 'later';
-  }
+  if (s.phase === 'intro') return 'intro' + s.round;
+  if (s.phase === 'tally') return 'stand' + s.round;
   if (s.phase === 'reveal') {
     const outcome = verdict(s);
     // In small groups a sweep can happen every turn.
     if (outcome === 'sweep' && previous !== 'sweep') return s.total === 1 ? 'one' : 'sweep';
+    if (outcome === 'win' && previous !== 'win') return 'win';
     if (outcome === 'tie' && previous !== 'tie') return 'tie';
   }
   if (s.phase === 'end') return s.winners.length === 1 ? 'end' : 'shared';

@@ -10,6 +10,7 @@ function play(deck, count) {
   const ids = Array.from({ length: count }, (_, i) => 'guest-' + i);
   const g = { ids, round: 1, turn: 0 };
   comedy.start(g, deck);
+  comedy.advance(g);
   const questions = g.sets.map(set => set.prompt);
   assert.equal(new Set(questions).size, count, 'duplicate in the same game');
   assert.equal(new Set(questions.map(q => formats.get(q))).size,
@@ -58,4 +59,14 @@ test('two rooms keep separate decks and each covers all prompts in twelve full g
   }
   assert.equal(first.size, formats.size);
   assert.equal(second.size, formats.size);
+});
+
+test('a three-round show never repeats a question across deck refills', () => {
+  const deck = comedy.createDeck();
+  for (let i = 0; i < 100; i++) {
+    const g = { ids: Array.from({length: 12}, (_, j) => 'guest-' + j), round: 1, turn: 0 };
+    comedy.start(g, deck);
+    while (g.phase !== 'end') comedy.advance(g);
+    assert.equal(g.used.size, 25);
+  }
 });

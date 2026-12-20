@@ -1,4 +1,5 @@
 'use strict';
+const { createHash } = require('node:crypto');
 const prompts = require('./prompts.json');
 const { shuffle, turn, text, finish } = require('../party/turn');
 
@@ -8,7 +9,7 @@ function createDeck() {
   return shuffle(Object.keys(prompts)).map(format => ({ format, remaining: [] }));
 }
 
-function deal(deck, count) {
+function deal(deck, count, used) {
   const cards = [];
   const left = deck.reduce((n, pile) => n + pile.remaining.length, 0);
   for (let i = 0; i < count; i++) {
@@ -16,16 +17,15 @@ function deal(deck, count) {
     deck.push(pile);
     if (!pile.remaining.length) {
       pile.remaining = shuffle(prompts[pile.format]);
-      // A pile can be used twice in one match, even across a refill.
-      if (cards.includes(pile.remaining.at(-1))) {
-        pile.remaining.unshift(pile.remaining.pop());
-      }
+      // Draw from the end. A refill can supply several more cards this match.
+      pile.remaining.sort((a, b) => Number(used.has(b)) - Number(used.has(a)));
     }
     cards.push(pile.remaining.pop());
+    used.add(cards.at(-1));
   }
   const reruns = new Set(left ? cards.slice(left) : []);
   // With seven players the last format wraps back to the first.
-  if (count % deck.length === 1) {
+  if (count > 1 && count % deck.length === 1) {
     [cards[count - 2], cards[count - 1]] = [cards[count - 1], cards[count - 2]];
   }
   return { cards, reruns };
@@ -33,14 +33,31 @@ function deal(deck, count) {
 
 function start(g, deck = createDeck()) {
   g.scores = Object.fromEntries(g.ids.map(id => [id, 0]));
-  g.jokes = [];
+  g.deck = deck;
+  g.used = new Set();
+  g.history = [];
+  intro(g);
+}
+
+function intro(g) {
+  g.before = { ...g.scores };
+  turn(g, 'intro', 12);
+}
+
+function write(g) {
   g.submitted = {};
   g.index = 0;
-  const { cards, reruns } = deal(deck, g.ids.length);
+  const finale = g.round === 3;
+  const order = shuffle(g.ids);
+  const { cards, reruns } = deal(g.deck, finale ? 1 : order.length, g.used);
+  if (finale) {
+    g.sets = [{ prompt: cards[0], writers: order, lines: {} }];
+    return turn(g, 'write', 60);
+  }
   // Each comic shares one prompt with each neighbour. Shuffle show order
   // independently so nobody can deduce the writers from the next matchup.
-  g.sets = shuffle(g.ids.map((id, i) => ({
-    prompt: cards[i], writers: [id, g.ids[(i + 1) % g.ids.length]], lines: {},
+  g.sets = shuffle(order.map((id, i) => ({
+    prompt: cards[i], writers: [id, order[(i + 1) % order.length]], lines: {},
   })));
   // If this game crosses the deck boundary, reveal the unseen prompts first.
   if (reruns.size) g.sets.sort((a, b) => Number(reruns.has(a.prompt)) - Number(reruns.has(b.prompt)));
@@ -55,9 +72,9 @@ function vote(g) {
   const set = g.sets[g.index];
   g.options = shuffle(Object.entries(set.lines).map(([author, line]) => ({ author, line })));
   g.votes = {};
-  g.eligible = g.ids.filter(id => g.round === 2 || !set.writers.includes(id));
+  g.eligible = g.ids.filter(id => g.round === 3 || !set.writers.includes(id));
   if (g.options.length < 2) return reveal(g);
-  turn(g, 'vote', g.round === 2 ? 40 : 22);
+  turn(g, 'vote', g.round === 3 ? 40 : 22);
 }
 
 function reveal(g) {
@@ -68,33 +85,31 @@ function reveal(g) {
   const unique = g.options.filter(o => o.votes === best).length === 1;
   for (const o of g.options) {
     o.won = unique && o.votes === best;
-    o.points = o.votes * (g.round === 2 ? 200 : 100) + (o.won ? 100 : 0);
+    o.points = 100 * g.round * (o.votes + (o.won ? 1 : 0));
     g.scores[o.author] += o.points;
-    g.jokes.push(o);
   }
-  turn(g, 'reveal', g.round === 2 ? 20 : 10);
+  turn(g, 'reveal', g.round === 3 ? 20 : 10);
 }
 
 function advance(g) {
+  if (g.phase === 'intro') return write(g);
   if (g.phase === 'write') return vote(g);
   if (g.phase === 'vote') return reveal(g);
+  if (g.phase === 'tally') {
+    if (g.round === 3) return finish(g);
+    g.round++;
+    return intro(g);
+  }
   if (g.phase !== 'reveal') return;
   if (++g.index < g.sets.length) return vote(g);
-  if (g.round === 2) return finish(g);
-  const callback = shuffle(g.jokes).sort((a, b) => b.votes - a.votes)[0];
-  const prompt = callback ? 'Name the movie that ends with this line…' : 'What’s the worst movie title of all time?';
-  g.round = 2;
-  g.callback = callback?.line;
-  g.submitted = {};
-  g.sets = [{ prompt, writers: g.ids, lines: {} }];
-  g.index = 0;
-  turn(g, 'write', 60);
+  g.history.push(Object.fromEntries(g.ids.map(id => [id, g.scores[id] - g.before[id]])));
+  turn(g, 'tally', 15);
 }
 
 function submit(g, id, { lines, pick }) {
   if (g.phase === 'write' && !g.submitted[id]) {
     const sets = assignments(g, id);
-    const entries = sets.map((_, i) => text(lines?.[i], g.round === 2 ? 36 : 76));
+    const entries = sets.map((_, i) => text(lines?.[i], 76));
     if (entries.some(line => !line)) return 'Fill in every punchline.';
     sets.forEach((set, i) => { set.lines[id] = entries[i]; });
     g.submitted[id] = true;
@@ -107,15 +122,17 @@ function submit(g, id, { lines, pick }) {
 }
 
 function view(g, me) {
+  if (['intro', 'tally', 'end'].includes(g.phase)) return { history: g.history };
   const writing = g.phase === 'write';
+  const prompt = !writing || g.round === 3 ? g.sets[g.index].prompt : undefined;
   return {
-    index: g.index, count: g.sets.length, callback: g.callback,
-    prompt: !writing || g.round === 2 ? g.sets[g.index]?.prompt : undefined,
+    index: g.index, count: g.sets.length, prompt,
+    reading: prompt && 'cards/' + createHash('sha256').update(prompt).digest('hex').slice(0, 12),
     tasks: writing && me ? assignments(g, me).map(s => s.prompt) : undefined,
     ready: Object.keys(writing ? g.submitted : g.votes),
     total: writing ? g.ids.length : g.eligible.length,
     canVote: g.phase === 'vote' && g.eligible.includes(me) && !(me in g.votes),
-    pick: g.votes?.[me],
+    pick: writing ? undefined : g.votes[me],
     options: !writing && g.options.map(o => g.phase === 'vote' ? { line: o.line, mine: o.author === me } : o),
   };
 }

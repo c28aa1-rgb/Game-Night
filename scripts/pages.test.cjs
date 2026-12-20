@@ -45,6 +45,10 @@ test('all game routes, metadata and local assets are present under the Pages pre
     for (const { id } of list(folder + '/' + name)) assert.ok(assets[folder + '/' + id + '.m4a']);
   }
   assert.ok(files.includes('apple-tv/GameNight-AppleTV.zip'));
+  for (const prompt of Object.values(require('../games/quiplash/prompts.json')).flat()) {
+    const id = require('node:crypto').createHash('sha256').update(prompt).digest('hex').slice(0, 12);
+    assert.ok(files.includes('hub/party/audio/cards/' + id + '.mp3'), 'Missing reading for ' + prompt);
+  }
   const { hostLines } = require('../games/party/src/cues.mjs');
   for (const clip of ['late-set', ...Object.values(hostLines).flat()]) {
     assert.ok(files.includes('hub/party/audio/' + clip + '.mp3'), 'Missing audio for ' + clip);

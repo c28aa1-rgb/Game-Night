@@ -9,9 +9,9 @@ export const own = s => s.host === s.me;
 
 const rules = {
   'quiplash': [
-    'You get two prompts. Write a short punchline for each before the timer runs out.',
-    'Watch two lines face off. Everyone except the writers votes. Each vote earns 100 points and a solo win earns another 100.',
-    'In the encore, everyone names a movie based on a crowd favorite. Votes are worth 200. Highest total wins.',
+    'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',
+    'Round 3 • All players answer the same new question. Vote for someone else’s answer.',
+    'Each vote is worth 100, 200, then 300 points. Winning outright adds one extra vote’s worth. Highest total wins.',
   ],
   'secret-hitler': [
     'The Bureau wants three lit districts. Hidden agents of the Blackout want three outages. Agents know their teammates.',
