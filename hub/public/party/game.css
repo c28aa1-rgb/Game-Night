@@ -141,7 +141,7 @@ div.lobby>section{min-width:0}
 .ballot-hint.locked{color:#ffe48e;animation:rubber-stamp .24s}
 .versus{position:absolute;top:50%;left:50%;width:2.8em;height:2.8em;display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;font:400 clamp(1.1rem,1.85vw,2rem)/1 var(--font);color:var(--ink);background:var(--gold);box-shadow:0 .16em var(--ink),0 0 0 3px #ffeaad;transform:translate(-50%,-50%) rotate(-10deg);animation:versus .32s .3s both}
 @keyframes versus{from{transform:translate(-50%,-50%) rotate(28deg) scale(1.6);opacity:0}}
-.tally{width:100%;margin-top:.4em}
+.joke .tally{width:100%;margin-top:.4em}
 .vote-track{height:.56em;background:#290c1d26;overflow:hidden;border-radius:.5em}
 .vote-track i{display:block;width:100%;height:100%;background:var(--ticket);transform-origin:left;animation:count-up .57s .11s both}
 @keyframes count-up{from{transform:scaleX(0)}}
