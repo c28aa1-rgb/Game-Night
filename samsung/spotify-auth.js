@@ -1,11 +1,13 @@
 /**
  * Spotify OAuth 2.0 with PKCE.
  *
- * PKCE means no client secret ever reaches the browser, so this file is safe to
- * ship to the client. Tokens live in localStorage on the TV device only —
- * phones never authenticate with Spotify at all.
+ * Both direct and phone-assisted login exchange the grant on the TV.
+ * Only a short-lived pairing ticket and OAuth state travel with the phone.
  */
 (function () {
+  const STATE = 'hitster.spotify.state';
+  const PAIR = 'hitster.spotify.pair';
+  let memory;
   const STORE = 'hitster.spotify';
   const VERIFIER = 'hitster.spotify.verifier';
   const RETURN_TO = 'hitster.spotify.returnTo';
@@ -29,6 +31,7 @@
   const redirectUri = `${document.documentElement.dataset.backend || location.origin}/callback`;
 
   function readStore() {
+    if (memory) return memory;
     try {
       return JSON.parse(localStorage.getItem(STORE) || 'null');
     } catch {
@@ -37,7 +40,8 @@
   }
 
   function writeStore(token) {
-    localStorage.setItem(STORE, JSON.stringify(token));
+    memory = token;
+    try { localStorage.setItem(STORE, JSON.stringify(token)); } catch { /* Session only. */ }
   }
 
   function randomString(length) {
@@ -61,34 +65,73 @@
     return config.clientId;
   }
 
-  /** Send the browser to Spotify's consent screen. */
-  async function login(returnTo) {
-    const id = await clientId();
+  async function createProof() {
     const verifier = randomString(96);
-    sessionStorage.setItem(VERIFIER, verifier);
-    sessionStorage.setItem(RETURN_TO, returnTo || location.pathname);
-
-    const params = new URLSearchParams({
-      client_id: id,
-      response_type: 'code',
-      redirect_uri: redirectUri,
-      code_challenge_method: 'S256',
-      code_challenge: await challengeFor(verifier),
-      scope: SCOPES,
-    });
-    location.href = `https://accounts.spotify.com/authorize?${params}`;
+    return { verifier, challenge: await challengeFor(verifier) };
   }
 
-  /** Called on /callback: swap the authorization code for tokens. */
-  async function completeLogin() {
-    const code = new URLSearchParams(location.search).get('code');
-    const denied = new URLSearchParams(location.search).get('error');
-    if (denied) throw new Error(`Spotify returned "${denied}".`);
-    if (!code) throw new Error('Spotify did not return an authorization code.');
+  function authorize(id, challenge) {
+    const state = randomString(48);
+    sessionStorage.setItem(STATE, state);
+    const params = new URLSearchParams({
+      client_id: id, response_type: 'code', state, redirect_uri: redirectUri,
+      code_challenge_method: 'S256', code_challenge: challenge, scope: SCOPES,
+    });
+    location.assign('https://accounts.spotify.com/authorize?' + params);
+  }
 
+  async function login(returnTo) {
+    const id = await clientId();
+    const { verifier, challenge } = await createProof();
+    sessionStorage.removeItem(PAIR);
+    sessionStorage.setItem(VERIFIER, verifier);
+    sessionStorage.setItem(RETURN_TO, returnTo || location.pathname);
+    authorize(id, challenge);
+  }
+
+  async function post(url, data) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.error || 'Could not reach the TV.');
+    return result;
+  }
+
+  async function pairPhone(id, pin) {
+    const appId = await clientId();
+    const { ticket, challenge } = await post('https://game-night-qnpb.onrender.com/api/spotify/pair', { id, pin });
+    sessionStorage.setItem(PAIR, JSON.stringify({ id, ticket }));
+    authorize(appId, challenge);
+  }
+
+  async function completeLogin() {
+    const params = new URLSearchParams(location.search);
+    history.replaceState(null, '', location.pathname);
+    const expected = sessionStorage.getItem(STATE);
+    if (!expected || params.get('state') !== expected) throw new Error('Sign-in expired. Start again from the TV.');
+    sessionStorage.removeItem(STATE);
+    const code = params.get('code');
+    const denied = params.get('error');
+    const pair = sessionStorage.getItem(PAIR);
+    if (pair) {
+      sessionStorage.removeItem(PAIR);
+      const result = await post('https://game-night-qnpb.onrender.com/api/spotify/complete', { ...JSON.parse(pair), code: denied ? '' : code || '' });
+      if (!result.ok) throw new Error('Sign-in cancelled. You can close this tab.');
+      return null;
+    }
+    if (denied) throw new Error('Spotify sign-in was cancelled.');
+    if (!code) throw new Error('Spotify did not return an authorization code.');
     const verifier = sessionStorage.getItem(VERIFIER);
     if (!verifier) throw new Error('This login attempt expired. Start again from the TV screen.');
+    sessionStorage.removeItem(VERIFIER);
+    await exchange(code, verifier);
+    return sessionStorage.getItem(RETURN_TO) || '/Game-Night/samsung/hitster/tv/';
+  }
 
+  async function exchange(code, verifier) {
     const id = await clientId();
     const res = await fetch('https://accounts.spotify.com/api/token', {
       method: 'POST',
@@ -111,8 +154,7 @@
       expiresAt: Date.now() + data.expires_in * 1000,
       scopeVersion: GRANT_VERSION,
     });
-    sessionStorage.removeItem(VERIFIER);
-    return sessionStorage.getItem(RETURN_TO) || '/Game-Night/samsung/hitster/tv/';
+    return data.access_token;
   }
 
   async function refresh(token) {
@@ -160,8 +202,9 @@
   }
 
   function logout() {
-    localStorage.removeItem(STORE);
+    memory = null;
+    try { localStorage.removeItem(STORE); } catch { /* No persistent storage. */ }
   }
 
-  window.SpotifyAuth = { login, completeLogin, getToken, logout, isSignedIn: () => Boolean(readStore()) };
+  window.SpotifyAuth = { login, createProof, pairPhone, exchange, completeLogin, getToken, logout, isSignedIn: () => Boolean(readStore()) };
 })();

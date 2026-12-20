@@ -380,3 +380,21 @@
   .win__chart h2 { font-size: 2.4vh; margin-bottom: 1vh; }
   .win__chart p { font-size: 1.6vh; margin-top: 1vh; }
 }
+
+/* Spotify sign-in stays visually separate from the player invitation. */
+#pair-card {
+  justify-self: center; text-align: center; padding: clamp(1rem, 3vh, 2.5rem);
+  width: min(100%, 46vh, 30rem); border-radius: 1.8rem;
+  background: linear-gradient(155deg, #491519, #1d101b); border: 2px solid #ffb94c;
+  box-shadow: 0 1.5rem 4rem #10030b77;
+}
+#pair-card h2 { margin: 0 0 2vh; font-size: clamp(1.5rem, 2.2vw, 2.5rem); }
+#pair-qr { display: block; margin: auto; width: 100%; border-radius: 1rem; }
+#pair-card p { font-size: clamp(1rem, 1.4vw, 1.5rem); margin: 1.8vh 0 .3vh; }
+#pair-pin { display: block; font: 700 clamp(2.5rem, 4.2vw, 4.8rem)/1.12 var(--font-mono); letter-spacing: .14em; padding-left:.14em; color: var(--accent); }
+#pair-card small { display:block; margin-top: 1vh; color: var(--muted); font-size: max(.9rem, 1vw); }
+#spotify-signout { margin-top: .65rem; }
+@media(max-width:760px) {
+  #pair-card { order: -1; width: min(70vw, 36vh); }
+  #auth .access__actions { gap: .5rem; }
+}

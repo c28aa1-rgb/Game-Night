@@ -132,6 +132,10 @@ function ensureSdkLoaded() {
   }
   accessToken = await SpotifyAuth.getToken();
   if (!accessToken) return showAuthGate();
+  startSpotify();
+})();
+
+function startSpotify() {
   el('auth').hidden = true;
   // Something has to be on screen from here until the first game state, which
   // is several round trips away: the SDK has to load, the player has to reach
@@ -146,7 +150,7 @@ function ensureSdkLoaded() {
     document.head.append(sdk);
     ensureSdkLoaded();
   }
-})();
+}
 
 /**
  * The connecting screen. Reports which step it is on, because the three ways
@@ -217,14 +221,81 @@ function hideBooting() {
 function showAuthGate() {
   hideBooting();
   el('auth').hidden = false;
-  el('auth-btn').addEventListener('click', async () => {
+  const button = el('pair-btn');
+  const local = el('auth-btn');
+  const message = el('auth-error');
+  const embedded = window.parent !== window;
+  let pending;
+  local.hidden = embedded;
+  local.onclick = async () => {
     try {
+      socket.emit('spotify_cancel');
       await SpotifyAuth.login('/Game-Night/hitster/tv/');
-    } catch (err) {
-      el('auth-error').textContent = err.message;
+    } catch (err) { reset(err.message); }
+  };
+
+  function reset(reason) {
+    pending = null;
+    el('pair-card').hidden = true;
+    el('auth-art').hidden = false;
+    el('pair-qr').removeAttribute('src');
+    button.disabled = local.disabled = false;
+    button.textContent = 'Sign in with phone';
+    message.textContent = reason;
+  }
+
+  async function pair() {
+    reset('');
+    button.textContent = 'Preparing QR code…';
+    button.disabled = true;
+    try {
+      const { verifier, challenge } = await SpotifyAuth.createProof();
+      const reply = await socket.timeout(15000).emitWithAck('spotify_pair', { challenge });
+      if (reply.error) return reset(reply.error);
+      pending = { id: reply.id, verifier };
+      el('pair-qr').src = reply.qr;
+      el('pair-pin').textContent = reply.pin;
+      el('auth-art').hidden = true;
+      el('pair-card').hidden = false;
+      button.textContent = 'New QR code';
+      button.disabled = false;
+    } catch {
+      reset('Couldn’t prepare sign-in. Check your connection and try again.');
     }
+  }
+
+  button.onclick = pair;
+  socket.on('spotify_expired', id => {
+    if (pending?.id === id) reset('This sign-in expired or was cancelled. Request a new QR code.');
   });
+  socket.on('disconnect', () => {
+    if (pending) reset('Connection interrupted. Request a new QR code.');
+  });
+  socket.on('spotify_code', async ({ id, code }, ack) => {
+    if (pending?.id !== id) return ack({ ok: false });
+    const { verifier } = pending;
+    pending = null;
+    button.disabled = local.disabled = true;
+    button.textContent = 'Connecting Spotify…';
+    el('pair-card').hidden = true;
+    el('auth-art').hidden = false;
+    try {
+      accessToken = await SpotifyAuth.exchange(code, verifier);
+    } catch {
+      ack({ ok: false });
+      return reset('Spotify could not connect. Scan a new QR code to try again.');
+    }
+    ack({ ok: true });
+    startSpotify();
+  });
+  if (embedded) pair();
 }
+
+el('spotify-signout').onclick = () => {
+  SpotifyAuth.logout();
+  location.reload();
+};
+
 
 /**
  * Unblock audio on this tab.
@@ -352,6 +423,10 @@ function initPlayer() {
 
 function fatal(message) {
   hideBooting();
+  el('pair-btn').disabled = false;
+  el('pair-btn').textContent = 'Sign in again';
+  el('pair-btn').onclick = () => { SpotifyAuth.logout(); location.reload(); };
+  el('auth-btn').hidden = true;
   el('auth').hidden = false;
   el('auth-error').textContent = message;
 }
