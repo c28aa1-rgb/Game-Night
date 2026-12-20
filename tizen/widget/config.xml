@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-    id="https://c28aa1-rgb.github.io/Game-Night/samsung/" version="1.0.0" viewmodes="maximized">
+    id="https://c28aa1-rgb.github.io/Game-Night/samsung/" version="1.1.0" viewmodes="maximized">
     <tizen:application id="GnTV6q39Rm.GameNight" package="GnTV6q39Rm" required_version="6.5"/>
     <name>Game Night</name>
     <content src="index.html"/>

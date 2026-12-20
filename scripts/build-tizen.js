@@ -11,35 +11,48 @@ const assets = path.resolve(__dirname, '../hub/public');
 const tvRoot = new URL('samsung/', site);
 const screen = game => game.id + (game.type === 'node' ? '/tv/' : '/');
 const hints = {
-  hitster: 'Spotify Premium required. TV sign-in and playback may be unavailable.',
+  hitster: 'Scan to connect Spotify Premium. Playback depends on your TV.',
   karaoke: 'Video playback depends on your TV and the song.',
   draft: 'Use the TV keyboard or try a sample roster.',
 };
 
-function installer() {
+// A single self-contained document makes an update atomic, including covers.
+// Keep the launcher sandbox independent of the installed shell's local files.
+function library() {
+  const source = file => fs.readFileSync(path.join(src, 'library', file), 'utf8');
+  const data = (file, mime) => 'data:' + mime + ';base64,' + fs.readFileSync(path.join(assets, file)).toString('base64');
+  const catalog = { games: games.map(game => ({
+    id: game.id, name: game.name, tagline: game.tagline,
+    art: data(game.art.slice('/hub/'.length), 'image/webp'),
+    players: game.players.split(' · ')[0], time: game.time.replace('-', '–'),
+    draft: game.status === 'draft', hint: hints[game.id], path: screen(game),
+  })) };
+  const css = source('tv.css').replace(/url\(([\w-]+\.woff2)\)/g,
+    (_, font) => 'url(' + data('fonts/' + font, 'font/woff2') + ')');
+  const json = JSON.stringify(catalog).replaceAll('<', '\\u003c');
+  const html = source('index.html')
+    .replace('<link rel="stylesheet" href="tv.css">', () => '<style>' + css + '</style>')
+    .replace('src="title.svg"', 'src="' + data('art/game-night-title.svg', 'image/svg+xml') + '"')
+    .replace('<script src="catalog.js"></script>', () => '<script>const catalog = ' + json + ';</script>')
+    .replace('<script src="tv.js"></script>', () => '<script>' + source('tv.js') + '</script>');
+  const version = require('node:crypto').createHash('sha256').update(html).digest('hex');
+  return { html, version };
+}
+
+function installer({ html, version } = library()) {
   const files = {};
   const add = (file, data) => { files[file] = [data, { mtime: new Date(2024, 0, 1) }]; };
   const app = (file, data) => add('GameNightTV/' + file, data);
-  for (const file of ['index.html', 'config.xml', 'tv.css', 'tv.js', 'icon.png']) {
+  for (const file of ['index.html', 'config.xml', 'shell.js', 'icon.png']) {
     app(file, fs.readFileSync(path.join(src, 'widget', file)));
   }
-  app('title.svg', fs.readFileSync(path.join(assets, 'art/game-night-title.svg')));
   for (const font of ['dm-sans', 'bowlby']) {
-    for (const end of ['.woff2', '-OFL.txt']) {
-      app(font + end, fs.readFileSync(path.join(assets, 'fonts', font + end)));
-    }
+    const notice = font + '-OFL.txt';
+    app(notice, fs.readFileSync(path.join(assets, 'fonts', notice)));
   }
-  const catalog = { origin: site.origin, backend, games: games.map(game => {
-    const art = game.art.slice('/hub/'.length);
-    app(art, fs.readFileSync(path.join(assets, art)));
-    return {
-      id: game.id, name: game.name, tagline: game.tagline, art,
-      players: game.players.split(' · ')[0], time: game.time.replace('-', '–'),
-      draft: game.status === 'draft', hint: hints[game.id],
-      url: new URL(screen(game), tvRoot).href,
-    };
-  }) };
-  app('catalog.js', strToU8('var catalog = ' + JSON.stringify(catalog) + ';\n'));
+  const settings = { root: tvRoot.href, backend, bundled: version };
+  app('settings.js', strToU8('const settings = ' + JSON.stringify(settings) + ';\n'));
+  app('library.html', strToU8(html));
   for (const file of ['Install.cmd', 'Setup.txt']) {
     add(file, strToU8(fs.readFileSync(path.join(src, file), 'utf8').replace(/\r?\n/g, '\r\n')));
   }
@@ -82,7 +95,10 @@ function screenFile(write, relative, source, rewrite) {
 function publish(write) {
   write('samsung/remote.js', fs.readFileSync(path.join(src, 'remote.js')));
   write('samsung/index.html', '<!doctype html><title>Game Night</title><script>parent.postMessage("gn:home","*")</script>');
-  write('samsung/GameNightTV.zip', installer());
+  const release = library();
+  write('samsung/launcher.json', JSON.stringify({ format: 1, version: release.version }));
+  write('samsung/library-' + release.version + '.html', release.html);
+  write('samsung/GameNightTV.zip', installer(release));
   write('samsung/Setup.txt', fs.readFileSync(path.join(src, 'Setup.txt')));
 }
 

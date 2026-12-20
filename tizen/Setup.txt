@@ -1,9 +1,14 @@
-GAME NIGHT FOR SAMSUNG TV    |    Tizen 6.5 and newer
+GAME NIGHT FOR SAMSUNG TV    |    Launcher 1.1.0    |    Tizen 6.5 and newer
 
 The website is still available at https://c28aa1-rgb.github.io/Game-Night/
 This kit is for installing the launcher on your own TVs. It needs internet
 access for games. Sign it on your own computer using your Samsung account.
 There is no store submission or USB install. Keep your signing files private.
+
+If you already installed 1.0.0, extract the new kit and repeat step 4 once
+on each TV using the same author certificate. Reconnect the TVs in Device
+Manager first. The original launcher cannot update itself. If this is your
+first installation, use this kit directly and start with step 1.
 
 1. Prepare one computer (Windows is easiest with the included installer)
 
@@ -88,13 +93,30 @@ For a first test open Mafia. Scan the QR on a phone and check that the
 player appears on the TV. Press an arrow on the remote to unlock audio.
 The first room can take a moment while the game server wakes up.
 
-Music and video depend on the TV browser. Spotify Premium sign-in or
-protected playback in Hitster may be blocked. Karaoke video availability
-varies. Use the regular website on a laptop with HDMI if needed.
+For Hitster, scan the Spotify QR on the TV with your phone camera. Enter
+the four digits displayed beside it and approve access on Spotify. The
+code expires after five minutes. Choose New QR code if needed. Once
+connected, players scan the separate lobby QR to join the game. Use
+Sign out of Spotify in the lobby when you are done on a shared TV.
+
+Music and video depend on the TV browser. Signing in does not guarantee
+protected audio playback. Hitster requires Spotify Premium. Karaoke video
+availability varies. Use the regular website on a laptop with HDMI if needed.
 
 If the installer cannot connect, check the PC IP in Developer Mode, cold
 restart the TV, reconnect in Device Manager and check the TV IP. For a
 certificate error check both DUIDs, the profile and the permit step.
 If your TV is older than model year 2022, check its actual Tizen version.
 Developer installations may need reinstalling after a reset or update.
-The launcher artwork is bundled. Online screens update from GitHub Pages.
+
+6. Automatic updates
+
+The app checks GitHub Pages when it opens, resumes or comes back online.
+New games, cover art and library layouts download automatically. If you are
+playing, the new library waits until you return to the game picker. For
+more than 12 games, use Down from the bottom row to see the next page.
+
+If an update fails, the TV keeps the last working library or uses the
+included copy if the cache is empty. You still need internet to play.
+Only changes to the installed Samsung shell, such as its app permissions,
+need another signed installation.

@@ -126,9 +126,16 @@ test('Samsung kit opens all TV editions and keeps phone links on the standard si
   const read = file => fs.readFileSync(path.join(output, file), 'utf8');
   const files = require('fflate').unzipSync(fs.readFileSync(path.join(output, 'samsung/GameNightTV.zip')));
   const app = file => Buffer.from(files['GameNightTV/' + file]).toString();
-  const catalog = JSON.parse(app('catalog.js').slice('var catalog = '.length, -2));
-  assert.equal(catalog.origin, site.origin);
-  assert.equal(catalog.backend, backend);
+  const settings = JSON.parse(app('settings.js').slice('const settings = '.length, -2));
+  const { version, format } = JSON.parse(read('samsung/launcher.json'));
+  assert.equal(format, 1);
+  assert.equal(settings.root, site.href + 'samsung/');
+  assert.equal(settings.backend, backend);
+  assert.equal(settings.bundled, version);
+  const html = read('samsung/library-' + version + '.html');
+  assert.equal(app('library.html'), html);
+  assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'), version);
+  const catalog = JSON.parse(html.match(/const catalog = (.*);<\/script>/)[1]);
   assert.equal(catalog.games.length, games.length);
   assert.ok(files['Install.cmd'] && files['Setup.txt']);
   assert.match(app('config.xml'), /required_version="6.5"/);
@@ -136,14 +143,20 @@ test('Samsung kit opens all TV editions and keeps phone links on the standard si
   for (const item of catalog.games) {
     const game = games.find(g => g.id === item.id);
     const relative = game.id + (game.type === 'node' ? '/tv/' : '/');
-    assert.equal(item.url, site.href + 'samsung/' + relative);
-    assert.ok(files['GameNightTV/' + item.art]);
+    assert.equal(item.path, relative);
+    assert.ok(item.art.startsWith('data:image/webp;base64,'));
     const page = read('samsung/' + relative + 'index.html');
     assert.ok(page.includes(site.pathname + 'samsung/remote.js'));
     assert.ok(page.includes('data-base="' + site.pathname + '"'));
     assert.ok(!read(relative + 'index.html').includes('samsung/remote.js'));
   }
   assert.ok(read('index.html').includes("roomServer + '/healthz'"));
+  assert.ok(read('callback/index.html').includes(site.pathname + 'spotify-auth.js'));
+  for (const prefix of ['', 'samsung/']) {
+    const auth = read(prefix + 'spotify-auth.js');
+    assert.ok(auth.includes(backend + '/api/spotify/pair'));
+    assert.ok(auth.includes(backend + '/api/spotify/complete'));
+  }
   for (const prefix of ['', 'samsung/']) {
     // A relative QR suffix used to gain a second backend origin during the Pages rewrite.
     assert.ok(!read(prefix + 'hub/party/game.js').includes(backend + '/api/qr/'));

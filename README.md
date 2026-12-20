@@ -452,8 +452,11 @@ serve the UI there again. Leave the redirect setting unset during local play.
 
 The registered Spotify redirect URI stays
 `https://game-night-qnpb.onrender.com/callback`. Render forwards the code to
-the TV browser on Pages, where the PKCE verifier was saved. Existing players
-may need to reconnect Spotify once after the domain change.
+the Pages callback. For phone sign-in, the QR opens that page with a short-lived
+pairing ID in the fragment. After PIN confirmation and Spotify consent, the
+phone relays the single-use authorization code through Render to the requesting
+TV socket. Only the TV has the PKCE verifier. Tokens stay on the TV. Deploy
+both the server and Pages for this feature, using the existing Spotify client ID.
 
 For a separate staging deployment, set `GAME_PAGES_URL` (including the project
 path) and `GAME_BACKEND_URL` (an origin) for both the server and the static
@@ -467,6 +470,17 @@ built on the owner's computer with their own Samsung TV certificate.
 
 Run `npm run build:tizen` to create the unsigned installation kit in
 `_tizen/`. The Pages build also publishes the kit and the remote-aware
-screens under `samsung/`. A new launcher or cover requires reinstalling
-the app. Game screens update via Pages, and room logic deploys to Render.
-After adding a game, verify that Render's `/api/games` lists it.
+screens under `samsung/`. Version 1.0 users need to sign and install the
+1.1 kit once. Use the same author certificate for upgrades.
+
+Changes to `tizen/library/`, registry entries and cover art ship with the
+Pages build. The installed shell checks `samsung/launcher.json` on startup,
+resume and reconnection. It verifies the versioned HTML download, waits
+for the sandboxed library to load, and saves it in IndexedDB after activation.
+Keep the format 1 message protocol compatible with installed TVs. Changes
+to `tizen/widget/` require a new signed installation. Room logic deploys
+to Render. After adding a game, verify that Render's `/api/games` lists it.
+
+With Playwright available, run `npm run build:pages` and `npm run smoke:tizen`
+to simulate launcher upgrades, an interrupted download and an offline start.
+Set `PLAYWRIGHT_PATH` or `CHROMIUM_PATH` to use a custom installation.

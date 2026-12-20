@@ -80,6 +80,7 @@ const popExpansion = require('./pop-expansion');
 const BASE = require('../registry').find((game) => game.id === 'hitster').basePath;
 
 app.use(express.json({ limit: '2mb' }));
+require('./spotify-pair')(app, io);
 // Stays at the site root. Every page in public/ asks for its assets with a
 // root-absolute path (/theme.css, /tv.js, /socket.io/socket.io.js), so this
 // game's pages work from /hitster without a single markup change. The cost is

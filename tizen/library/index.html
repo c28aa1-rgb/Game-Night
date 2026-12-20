@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:">
+  <title>Game Night</title>
+  <link rel="stylesheet" href="tv.css">
+</head>
+<body>
+  <main id="library">
+    <header>
+      <img class="logo" src="title.svg" alt="Game Night">
+      <span id="page"></span>
+      <div class="keys">
+        <b>
+          <svg viewBox="0 0 24 24" role="img" aria-label="Directional pad" fill="currentColor">
+            <path d="M12 1 16 6H8ZM23 12 18 16V8ZM12 23 8 18H16ZM1 12 6 8V16Z"/>
+            <circle cx="12" cy="12" r="2.7"/>
+          </svg>
+        </b> Choose
+        <b>OK</b> Open
+        <b>
+          <svg viewBox="0 0 24 24" role="img" aria-label="Return" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 3 3 9l6 6M4 9h11a5.5 5.5 0 0 1 0 11h-4"/>
+          </svg>
+        </b> Back
+      </div>
+    </header>
+    <section id="games" aria-label="Choose a game"></section>
+    <footer aria-live="polite">
+      <div><h1 id="name"></h1><p id="description"></p></div>
+      <div id="details"></div>
+    </footer>
+  </main>
+  <section id="loading" role="status" hidden>
+    <img id="poster" alt="">
+    <h2 id="opening"></h2>
+    <p>Press Back to cancel</p>
+  </section>
+  <section id="overlay" role="dialog" aria-modal="true" aria-labelledby="question" hidden>
+    <div class="panel">
+      <h2 id="question"></h2>
+      <p id="hint"></p>
+      <div id="choices"></div>
+    </div>
+  </section>
+  <script src="catalog.js"></script>
+  <script src="tv.js"></script>
+</body>
+</html>

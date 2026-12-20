@@ -4,36 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=1920">
   <title>Game Night</title>
-  <link rel="stylesheet" href="tv.css">
+  <style>
+    body { margin:0; background:#110e1b; color:#fff0cf; font:600 2vw sans-serif }
+    p { text-align:center; margin:24vw auto 0 }
+    iframe { position:fixed; inset:0; left:0; top:0; width:100%; height:100%; border:0 }
+    #game { z-index:1 }
+  </style>
 </head>
 <body>
-  <main id="library">
-    <header>
-      <img class="logo" src="title.svg" alt="Game Night">
-      <div class="keys">
-        <b>↑↓←→</b> Choose <b>OK</b> Open <b>↩︎</b> Back
-      </div>
-    </header>
-    <section id="games" aria-label="Choose a game"></section>
-    <footer aria-live="polite">
-      <div><h1 id="name"></h1><p id="description"></p></div>
-      <div id="details"></div>
-    </footer>
-  </main>
-  <section id="screen" hidden></section>
-  <section id="loading" role="status" hidden>
-    <img id="poster" alt="">
-    <h2 id="opening"></h2>
-    <p>Press Back to cancel</p>
-  </section>
-  <section id="overlay" role="dialog" aria-modal="true" aria-labelledby="question" hidden>
-    <div class="panel">
-      <h2 id="question"></h2>
-      <p id="hint"></p>
-      <div id="choices"></div>
-    </div>
-  </section>
-  <script src="catalog.js"></script>
-  <script src="tv.js"></script>
+  <p role="status">Opening Game Night…</p>
+  <script src="settings.js"></script>
+  <script src="shell.js"></script>
 </body>
 </html>
