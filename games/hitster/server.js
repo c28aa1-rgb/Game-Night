@@ -399,7 +399,9 @@ function publicState(room) {
     // Which music is switched on. Global rather than per-room, but it rides
     // along with the state so every screen can name the set without polling —
     // "which songs am I actually going to hear" is the first thing anyone asks.
-    sets: activeSetSummary(),
+    sets: room.musicKey
+      ? { active: [{ id: 'classics', label: 'Concert classics' }], total: classics.length }
+      : activeSetSummary(),
     playbackFailed: room.playbackFailed,
     winner: room.winner,
     // Includes the discard pile, since those cards are still coming back. The
@@ -420,6 +422,16 @@ function publicState(room) {
 }
 
 const roomControls = require('../../lib/room-controls');
+const classics = require('../../apple-tv/Assets/Music/deck.json');
+
+function songRequest(room) {
+  return room.musicKey ? { track: room.currentCard.id } : { spotifyUri: room.currentCard.id };
+}
+
+function enableClassics(room) {
+  room.musicKey = crypto.randomUUID();
+  room.spotifyReady = true; // Legacy phone clients use this as the start gate.
+}
 
 function removePlayer(room, player) {
   const index = room.players.indexOf(player);
@@ -608,9 +620,10 @@ function buildChoices(correct, pool, count = 6) {
 }
 
 function startGame(room) {
-  const playable = activeSongs();
+  const playable = room.musicKey ? classics : activeSongs();
+  if (room.musicKey && !room.tvSockets.size) return { error: 'Reconnect the Apple TV first.' };
   const needed = room.players.length + MIN_DECK_BUFFER;
-  if (playable.length < needed) {
+  if (!room.musicKey && playable.length < needed) {
     const total = playableSongs().length;
     return {
       error: total < needed
@@ -810,7 +823,7 @@ function beginPlayback(room) {
   // request. The TV confirms the first live playback frame before this clock
   // starts, keeping the room's steal countdown locked to what people hear.
   broadcast(room);
-  toTv(room, 'song_started', { spotifyUri: room.currentCard.id });
+  toTv(room, 'song_started', songRequest(room));
 }
 
 /**
@@ -1175,9 +1188,31 @@ io.on('connection', (socket) => {
 
   // --- TV -----------------------------------------------------------------
 
+  // A separate handshake prevents an old server from silently serving
+  // Spotify IDs to a TV with only the bundled sound recordings.
+  socket.on('concert_tv', (payload, ack) => {
+    if (typeof ack !== 'function') return;
+    if (room()) return ack({ error: 'This TV is already connected.' });
+    const { code, key } = payload || {};
+    const target = code ? rooms.get(code) : createRoom();
+    if (!code) enableClassics(target);
+    if (!target?.musicKey || (code && target.musicKey !== key)) {
+      return ack({ error: 'This TV session has ended.' });
+    }
+    attach(target);
+    target.tvSockets.add(socket.id);
+    target.spotifyReady = true;
+    ack({ code: target.code, key: target.musicKey });
+    broadcast(target);
+    if (target.currentCard && target.phase !== PHASES.TURN_INTRO) {
+      socket.emit('song_started', songRequest(target));
+    }
+  });
+
   socket.on('register_tv', (payload = {}, ack) => {
     const requested = String(payload.code || '').toUpperCase();
     const target = (requested && rooms.get(requested)) || createRoom();
+    if (target.musicKey) return ack?.({ error: 'Use the paired Apple TV for this room.' });
     attach(target);
     target.tvSockets.add(socket.id);
     if (typeof ack === 'function') ack({ ok: true, code: target.code });
@@ -1206,7 +1241,9 @@ io.on('connection', (socket) => {
   socket.on('playback_failed', (payload = {}) => {
     const target = room();
     if (!target || !target.tvSockets.has(socket.id)) return;
-    if ((!canPlace(target) && !target.stealClaim) || !target.currentCard || (payload.spotifyUri && payload.spotifyUri !== target.currentCard.id)) return;
+    if ((!canPlace(target) && !target.stealClaim) || !target.currentCard) return;
+    const track = target.musicKey ? payload?.track : payload?.spotifyUri;
+    if ((target.musicKey || track) && track !== target.currentCard.id) return;
     target.playbackFailed = true;
     broadcast(target);
     io.to(`room:${target.code}`).emit('playback_failed', {});
@@ -1268,7 +1305,8 @@ io.on('connection', (socket) => {
   socket.on('playback_started', (payload = {}) => {
     const target = room();
     if (!target || !target.tvSockets.has(socket.id)) return;
-    if ((!canPlace(target) && !target.stealClaim) || !target.currentCard || payload.spotifyUri !== target.currentCard.id) return;
+    if ((!canPlace(target) && !target.stealClaim) || !target.currentCard) return;
+    if ((target.musicKey ? payload?.track : payload?.spotifyUri) !== target.currentCard.id) return;
     if (target.playbackStarted && !target.playbackFailed) return;
     target.playbackFailed = false;
     if (!target.playbackStarted) {
@@ -1343,9 +1381,19 @@ io.on('connection', (socket) => {
       return ack?.({ error: 'Only the host or the TV can open a new room.' });
     }
 
+    if (target.musicKey && !target.tvSockets.size) return ack?.({ error: 'Reconnect the Apple TV first.' });
     const fresh = createRoom();
     clearTimers(target);
     toTv(target, 'stop_music', {});
+    if (target.musicKey) {
+      enableClassics(fresh);
+      // The key travels only to the existing TV, never to the phones.
+      for (const id of target.tvSockets) {
+        io.sockets.sockets.get(id)?.leave(`room:${target.code}`);
+        io.to(id).emit('concert_room', { code: fresh.code, key: fresh.musicKey });
+      }
+      fresh.spotifyReady = false;
+    }
     io.to(`room:${target.code}`).emit('room_closed', { code: fresh.code });
     dropRoom(target.code);
 
@@ -1410,7 +1458,8 @@ io.on('connection', (socket) => {
     }
 
     const card = target.currentCard;
-    const titles = buildChoices(card.title, songPool.map((s) => s.title));
+    const choices = target.musicKey ? classics : songPool;
+    const titles = buildChoices(card.title, choices.map((s) => s.title));
     /*
      * A record billed to two acts asks an unfair question if only one of them
      * scores, so both go on the board and either one wins it. The decoys are
@@ -1423,7 +1472,7 @@ io.on('connection', (socket) => {
      */
     const artists = buildChoices(
       splitArtists(card.artist),
-      songPool.flatMap((s) => splitArtists(s.artist)));
+      choices.flatMap((s) => splitArtists(s.artist)));
 
     target.stealClaim = {
       returnPhase: target.phase,

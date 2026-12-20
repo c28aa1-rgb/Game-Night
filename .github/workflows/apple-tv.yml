@@ -1,0 +1,35 @@
+name: Apple TV simulator build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - apple-tv/**
+      - scripts/build-apple-tv.js
+      - .github/workflows/apple-tv.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: bash apple-tv/Tests/check.sh
+      - run: node --test games/hitster/concert.test.js
+      - run: npm run build:apple-tv
+      - name: Build without signing
+        run: |
+          xcodebuild -project _apple-tv/GameNightTV/GameNight.xcodeproj -scheme GameNight \
+            -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GameNight-AppleTV
+          path: _apple-tv/GameNightTV/

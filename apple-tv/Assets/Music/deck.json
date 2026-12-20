@@ -1,0 +1,86 @@
+[
+  {
+    "id": "prelude",
+    "title": "Prelude in C Major",
+    "artist": "J. S. Bach",
+    "year": 1722
+  },
+  {
+    "id": "spring",
+    "title": "Spring",
+    "artist": "Antonio Vivaldi",
+    "year": 1725
+  },
+  {
+    "id": "night",
+    "title": "Eine kleine Nachtmusik",
+    "artist": "W. A. Mozart",
+    "year": 1787
+  },
+  {
+    "id": "moon",
+    "title": "Moonlight Sonata",
+    "artist": "Ludwig van Beethoven",
+    "year": 1801
+  },
+  {
+    "id": "fifth",
+    "title": "Symphony No. 5",
+    "artist": "Ludwig van Beethoven",
+    "year": 1808
+  },
+  {
+    "id": "elise",
+    "title": "Für Elise",
+    "artist": "Ludwig van Beethoven",
+    "year": 1810
+  },
+  {
+    "id": "joy",
+    "title": "Ode to Joy",
+    "artist": "Ludwig van Beethoven",
+    "year": 1824
+  },
+  {
+    "id": "tell",
+    "title": "William Tell Overture",
+    "artist": "Gioachino Rossini",
+    "year": 1829
+  },
+  {
+    "id": "cancan",
+    "title": "Can-Can",
+    "artist": "Jacques Offenbach",
+    "year": 1858
+  },
+  {
+    "id": "danube",
+    "title": "The Blue Danube",
+    "artist": "Johann Strauss II",
+    "year": 1867
+  },
+  {
+    "id": "carmen",
+    "title": "Habanera",
+    "artist": "Georges Bizet",
+    "year": 1875
+  },
+  {
+    "id": "mountain",
+    "title": "In the Hall of the Mountain King",
+    "artist": "Edvard Grieg",
+    "year": 1876
+  },
+  {
+    "id": "world",
+    "title": "New World Symphony",
+    "artist": "Antonín Dvořák",
+    "year": 1893
+  },
+  {
+    "id": "rag",
+    "title": "The Entertainer",
+    "artist": "Scott Joplin",
+    "year": 1902
+  }
+]

@@ -1,0 +1,106 @@
+// Run real room handshakes and matches without Apple's web socket runtime.
+// Feed the wire frames to the same Swift decoders the app uses on tvOS.
+const { once } = require('node:events');
+const { io: client } = require('socket.io-client');
+const { server, io } = require('../../lib/host');
+const games = { hitster: 10, quiplash: 12, dixit: 8, 'secret-hitler': 10 };
+Object.assign(process.env, { INTRO_MS: '20', REVEAL_MS: '50', TARGET_CARDS: '2' });
+for (const id of Object.keys(games)) require('../../games/' + id + '/server');
+
+async function check(id, count, origin) {
+  const scope = id === 'hitster' ? '' : '/' + id;
+  const prefix = scope && scope + ',';
+  const tv = new WebSocket(origin.replace('http:', 'ws:') + '/socket.io/?EIO=4&transport=websocket');
+  const phones = [];
+  const frames = [];
+  const ready = new Promise((resolve, reject) => {
+    tv.onerror = reject;
+    tv.onmessage = ({ data }) => {
+      frames.push(data);
+      if (data.startsWith('0{')) tv.send('40' + prefix);
+      if (data === '2') tv.send('3');
+      if (data.startsWith('40')) tv.send('42' + prefix + '1["' + (scope ? 'screen' : 'concert_tv') + '",{}]');
+      if (data.startsWith('43')) resolve(JSON.parse(data.slice(data.indexOf('[')))[0].code);
+    };
+  });
+  try {
+    const code = await ready;
+    for (let n = 0; n < count; n++) {
+      const phone = client(origin + scope, { auth: { device: 'apple-tv-join-test-' + n }, transports: ['websocket'], forceNew: true });
+      phones.push(phone);
+      phone.on('state', s => { phone.board = s; });
+      phone.on('game_state', s => { phone.board = s; });
+      const reply = await phone.timeout(3000).emitWithAck('join_game', { code, name: 'Player ' + n });
+      if (reply.error) throw new Error(reply.error);
+    }
+    const reply = await phones[0].timeout(3000).emitWithAck(scope ? 'start' : 'start_game', {});
+    if (reply.error) throw new Error(reply.error);
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const act = async (phone, data) => {
+      const { match, turn } = phone.board;
+      const reply = await phone.timeout(3000).emitWithAck('act', { turn, match, ...data });
+      if (reply.error) throw new Error(reply.error);
+    };
+    if (!scope) {
+      const deck = require('../Assets/Music/deck.json');
+      while (!frames.some(f => f.startsWith('42["song_started"'))) await wait(5);
+      const request = JSON.parse(frames.find(f => f.startsWith('42["song_started"')).slice(2))[1];
+      tv.send('42' + JSON.stringify(['playback_started', request]));
+      while (!phones[0].board.stealClockStarted) await wait(5);
+      const year = deck.find(s => s.id === request.track).year;
+      const gapIndex = year < phones[0].board.players[0].timeline[0].year ? 0 : 1;
+      await phones[0].timeout(3000).emitWithAck('place_card', { gapIndex });
+      while (phones[0].board.phase !== 'game_over') await wait(5);
+    } else {
+      for (let turn = 1; turn < 100; turn++) {
+        while (phones.some(p => p.board.turn < turn)) await wait(5);
+        const s = phones[0].board;
+        if (s.phase === 'end') break;
+        const participant = key => phones.find(p => p.board.me === s[key]);
+        switch (s.phase) {
+          case 'write':
+            for (const p of phones) await act(p, { lines: ['The secret', 'The answer'] });
+            break;
+          case 'vote':
+            for (const p of phones) if (p.board.canVote) await act(p, { pick: p.board.options.findIndex(o => !o.mine) });
+            break;
+          case 'clue': {
+            const p = participant('teller');
+            await act(p, { card: p.board.hand[0], clue: 'Night sky' });
+            break;
+          }
+          case 'brief':
+            for (const p of phones) await act(p, {});
+            break;
+          case 'nominate':
+            await act(participant('director'), { nominee: s.players.find(p => p.id !== s.director && p.id !== s.log.at(-1)?.operator).id });
+            break;
+          case 'ballot':
+            for (const p of phones) await act(p, { yes: true });
+            break;
+          case 'signal': await act(participant('operator'), { channel: participant('operator').board.safe }); break;
+          case 'route': await act(participant('director'), { channel: participant('director').board.advice }); break;
+          default: await act(phones[0], { action: 'advance' });
+        }
+      }
+    }
+    await wait(60);
+    return frames;
+  } finally {
+    tv.close();
+    for (const phone of phones) phone.disconnect();
+  }
+}
+
+async function run() {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const data = {};
+  for (const [game, count] of Object.entries(games)) {
+    data[game] = await check(game, count, 'http://127.0.0.1:' + server.address().port);
+  }
+  require('node:fs').writeFileSync(process.argv[2], JSON.stringify(data));
+}
+const timer = setTimeout(() => { throw new Error('Timed out opening a room'); }, 20000);
+// Room turns have live timers. End this isolated fixture process after shutdown.
+run().then(() => io.close(() => { clearTimeout(timer); process.exit(0); }));

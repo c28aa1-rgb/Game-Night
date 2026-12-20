@@ -5,3 +5,6 @@ node_modules/
 /_site/
 
 /_tizen/
+
+/_apple-tv/
+**/xcuserdata/

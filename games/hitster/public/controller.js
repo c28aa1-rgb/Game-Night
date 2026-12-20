@@ -264,7 +264,9 @@ function renderLobby() {
   el('start-btn').disabled = !enough || !state.spotifyReady;
 
   if (!state.spotifyReady) {
-    el('lobby-note').textContent = 'The TV screen still needs to connect to Spotify.';
+    el('lobby-note').textContent = state.sets?.active?.some(set => set.id === 'classics')
+      ? 'Waiting for the Apple TV to reconnect.'
+      : 'The TV screen still needs to connect to Spotify.';
   } else if (!enough) {
     el('lobby-note').textContent = 'Waiting for one more player.';
   } else if (me.isHost) {
