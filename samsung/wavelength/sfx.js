@@ -10,6 +10,7 @@ window.WavelengthSFX = (() => {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return false;
     ctx = new Audio();
+    ctx.onstatechange = () => window.dispatchEvent(new Event('screen-audio-state'));
     master = ctx.createGain(); master.gain.value = .62;
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -20; compressor.ratio.value = 7; compressor.attack.value = .006; compressor.release.value = .22;
@@ -17,7 +18,7 @@ window.WavelengthSFX = (() => {
     music = ctx.createGain(); music.gain.value = .0001; music.connect(master);
     return true;
   }
-  function live() { if (!enabled || !boot()) return false; if (ctx.state === 'suspended') ctx.resume(); return true; }
+  function live() { if (!enabled || !boot()) return false; return ctx.state === 'running'; }
   function at(delay = 0) { return ctx.currentTime + delay; }
   function envelope(destination, peak, delay, length) {
     const gain = ctx.createGain(); const t = at(delay);
@@ -60,8 +61,10 @@ window.WavelengthSFX = (() => {
   }
 
   return {
+    get running() { return ctx?.state === 'running'; },
+    preview() { this.guessOpen(); },
     get enabled() { return enabled; },
-    unlock() { window.LobbyMusic?.unlock(); boot(); if (ctx?.state === 'suspended') ctx.resume(); },
+    async unlock() { window.LobbyMusic?.unlock(); if (boot() && ctx.state !== 'running') await ctx.resume().catch(() => {}); },
     setEnabled(on) {
       enabled = !!on;
       localStorage.setItem(KEY, enabled ? 'on' : 'off');

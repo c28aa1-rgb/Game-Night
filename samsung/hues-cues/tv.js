@@ -1003,30 +1003,31 @@
     socket.emit('reset_game', {});
   });
 
-  el('sound').addEventListener('click', () => {
-    SFX.setEnabled(!SFX.enabled);
-    el('sound').setAttribute('aria-pressed', String(SFX.enabled));
-    el('soundState').textContent = SFX.enabled ? 'On' : 'Off';
+  function showSound() {
+    const active = SFX.enabled && SFX.running;
+    el('sound').setAttribute('aria-pressed', String(active));
+    el('soundState').textContent = active ? 'On' : SFX.enabled ? 'Enable' : 'Off';
+  }
+  window.addEventListener('screen-audio-state', showSound);
+  el('sound').addEventListener('click', async () => {
+    SFX.setEnabled(!(SFX.enabled && SFX.running));
     if (SFX.enabled) {
-      SFX.click();
+      await SFX.unlock();
+      SFX.chime(0);
       if (state?.phase === 'lobby') SFX.lobby(true);
     }
+    showSound();
   });
-
-  // Browsers will not make a sound until the page has been touched once, so
-  // the lobby bed starts on that first touch rather than on load.
-  const unlock = () => {
-    SFX.unlock();
-    if (state?.phase === 'lobby') SFX.lobby(true);
+  const unlock = event => {
+    if (SFX.enabled && !SFX.running && !el('sound').contains(event.target)) SFX.unlock();
   };
-  document.addEventListener('click', unlock, { once: true });
-  document.addEventListener('keydown', unlock, { once: true });
+  document.addEventListener('click', unlock);
+  document.addEventListener('keydown', unlock);
 
   // The stage can resize when a long player name or the scores wrap.
   new ResizeObserver(measure).observe(document.querySelector('.stage'));
 
   buildBoard();
   measure();
-  el('sound').setAttribute('aria-pressed', String(SFX.enabled));
-  el('soundState').textContent = SFX.enabled ? 'On' : 'Off';
+  showSound();
 })();

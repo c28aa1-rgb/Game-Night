@@ -37,6 +37,7 @@ window.HuesSFX = (() => {
     const Ctor = window.AudioContext || window.webkitAudioContext;
     if (!Ctor) return false;
     ctx = new Ctor();
+    ctx.onstatechange = () => window.dispatchEvent(new Event('screen-audio-state'));
 
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18;
@@ -79,8 +80,7 @@ window.HuesSFX = (() => {
   function live() {
     if (!enabled) return null;
     if (!ctx && !build()) return null;
-    if (ctx.state === 'suspended') ctx.resume();
-    return ctx;
+    return ctx.state === 'running' ? ctx : null;
   }
 
   const now = (at) => ctx.currentTime + (at || 0);
@@ -229,7 +229,12 @@ window.HuesSFX = (() => {
     },
 
     /** Called from a real gesture, to get past the autoplay policy. */
-    unlock() { window.LobbyMusic?.unlock(); live(); },
+    get running() { return ctx?.state === 'running'; },
+    async unlock() {
+      window.LobbyMusic?.unlock();
+      if (!ctx && !build()) return;
+      if (!this.running) await ctx.resume().catch(() => {});
+    },
 
     /** Anything advancing on screen. Barely there on purpose. */
     click() {

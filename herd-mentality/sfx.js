@@ -14,6 +14,7 @@
     if (!AudioCtor) return false;
     if (ctx) return true;
     ctx = new AudioCtor();
+    ctx.onstatechange = () => window.dispatchEvent(new Event('screen-audio-state'));
     master = ctx.createGain();
     fxBus = ctx.createGain();
     const limiter = ctx.createDynamicsCompressor();
@@ -23,7 +24,7 @@
     limiter.attack.value = .003;
     limiter.release.value = .16;
     master.gain.value = enabled ? db(-3) : 0;
-    fxBus.gain.value = db(-9);
+    fxBus.gain.value = db(-1);
     fxBus.connect(master);
     master.connect(limiter);
     limiter.connect(ctx.destination);
@@ -33,7 +34,7 @@
   async function unlock() {
     window.LobbyMusic?.unlock();
     if (!ensure()) return;
-    if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+    if (ctx.state !== 'running') await ctx.resume().catch(() => {});
   }
 
   function tone(frequency, at, duration, options = {}) {
@@ -94,17 +95,22 @@
     } else if (kind === 'answer_submitted') {
       const step = Math.min(7, Math.max(0, Number(detail.submissionsIn || 1) - 1));
       noise(at, .055, { level: .038, filter: 720 + step * 35 });
-      tone(semitone(220, step), at, .16, { level: .034, filter: 1300 });
+      tone(semitone(392, step), at, .22, { level: .088, filter: 1300 });
     } else if (kind === 'answer_tick') {
-      tone(880, at, .055, { type: 'square', level: .022, filter: 2200 });
-    } else if (kind === 'question_open') {
+      tone(880, at, .055, { type: 'square', level: .042, filter: 2200 });
+    } else if (kind === 'player_joined' || kind === 'question_open') {
+      // A cowbell strike with a second, slightly inharmonic partial.
+      const pitch = kind === 'player_joined' ? semitone(392, (detail.playerCount - 1) % 8) : 523.25;
+      tone(pitch, at, .46, { type: 'sine', level: .15 });
+      tone(pitch * 1.48, at, .24, { level: .085 });
+      if (kind === 'player_joined') return;
       tone(98, at, .28, { type: 'sine', to: 123.47, level: .11, filter: 520 });
       noise(at + .04, .14, { level: .1, filter: 540, q: 1.2 });
       tone(293.66, at + .1, .28, { level: .055, filter: 1700 });
     } else if (kind === 'answers_open') {
       noise(at, .11, { level: .07, filter: 940, q: 1.7 });
       [0, 4, 7].forEach((step, index) => tone(semitone(220, step), at + .04 + index * .055, .36, { level: .06, filter: 2300 }));
-    } else if (kind === 'review_open') {
+    } else if (kind === 'automatic_grouping_started' || kind === 'review_open') {
       noise(at, .12, { level: .075, filter: 580, q: 1.2 });
       tone(146.83, at, .38, { type: 'sine', to: 174.61, level: .085, filter: 680 });
       tone(293.66, at + .18, .24, { level: .04, filter: 1400 });
@@ -142,7 +148,12 @@
     if (enabled && lobbyWanted) window.LobbyMusic?.start({ key: 'herd-mentality' });
   }
 
-  window.addEventListener('pointerdown', unlock, { once: true, passive: true });
-  window.addEventListener('keydown', unlock, { once: true });
-  window.HerdAudio = { unlock, cue, startLobby, stopLobby, setEnabled, get enabled() { return enabled; } };
+  // The shared screen manages its own permission button.
+  if (!window.LobbyMusic) {
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+  }
+  window.HerdAudio = { unlock, cue, startLobby, stopLobby, setEnabled, get running() { return ctx?.state === 'running'; },
+    preview() { cue('answer_locked'); },
+    get enabled() { return enabled; } };
 })();
