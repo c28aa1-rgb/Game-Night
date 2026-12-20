@@ -3,13 +3,15 @@
 const { once } = require('node:events');
 const { io: client } = require('socket.io-client');
 const { server, io } = require('../../lib/host');
-const games = { hitster: 10, quiplash: 12, dixit: 8, 'secret-hitler': 10 };
+const classic = { mafia: 12, 'hues-cues': 10, wavelength: 4, chameleon: 12, 'herd-mentality': 12 };
+const games = { ...classic, hitster: 10, quiplash: 12, dixit: 8, 'secret-hitler': 10 };
 Object.assign(process.env, { INTRO_MS: '20', REVEAL_MS: '50', TARGET_CARDS: '2' });
 for (const id of Object.keys(games)) require('../../games/' + id + '/server');
 
 async function check(id, count, origin) {
   const scope = id === 'hitster' ? '' : '/' + id;
   const prefix = scope && scope + ',';
+  const event = id === 'wavelength' ? 'create_room' : classic[id] ? 'register_tv' : scope ? 'screen' : 'concert_tv';
   const tv = new WebSocket(origin.replace('http:', 'ws:') + '/socket.io/?EIO=4&transport=websocket');
   const phones = [];
   const frames = [];
@@ -19,7 +21,7 @@ async function check(id, count, origin) {
       frames.push(data);
       if (data.startsWith('0{')) tv.send('40' + prefix);
       if (data === '2') tv.send('3');
-      if (data.startsWith('40')) tv.send('42' + prefix + '1["' + (scope ? 'screen' : 'concert_tv') + '",{}]');
+      if (data.startsWith('40')) tv.send('42' + prefix + '1["' + event + '",{}]');
       if (data.startsWith('43')) resolve(JSON.parse(data.slice(data.indexOf('[')))[0].code);
     };
   });
@@ -30,10 +32,12 @@ async function check(id, count, origin) {
       phones.push(phone);
       phone.on('state', s => { phone.board = s; });
       phone.on('game_state', s => { phone.board = s; });
-      const reply = await phone.timeout(3000).emitWithAck('join_game', { code, name: 'Player ' + n });
+      const reply = id === 'wavelength'
+        ? await phone.timeout(3000).emitWithAck('join_team', { code, team: n >> 1, role: n % 2 ? 'guess' : 'clue' })
+        : await phone.timeout(3000).emitWithAck('join_game', { code, name: 'Player ' + n });
       if (reply.error) throw new Error(reply.error);
     }
-    const reply = await phones[0].timeout(3000).emitWithAck(scope ? 'start' : 'start_game', {});
+    const reply = await phones[0].timeout(3000).emitWithAck(event === 'screen' ? 'start' : 'start_game', {});
     if (reply.error) throw new Error(reply.error);
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     const act = async (phone, data) => {
@@ -41,7 +45,9 @@ async function check(id, count, origin) {
       const reply = await phone.timeout(3000).emitWithAck('act', { turn, match, ...data });
       if (reply.error) throw new Error(reply.error);
     };
-    if (!scope) {
+    if (classic[id]) {
+      await wait(80);
+    } else if (!scope) {
       const deck = require('../Assets/Music/deck.json');
       while (!frames.some(f => f.startsWith('42["song_started"'))) await wait(5);
       const request = JSON.parse(frames.find(f => f.startsWith('42["song_started"')).slice(2))[1];

@@ -23,7 +23,7 @@ struct PartyBoard: View {
                 case .quiplash: comedy
                 case .dixit: gallery
                 case .bureau: bureau
-                case .hitster: EmptyView()
+                default: EmptyView()
                 }
             }
         }

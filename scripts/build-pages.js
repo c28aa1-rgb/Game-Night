@@ -94,6 +94,9 @@ function build(output) {
 })(window.io);
 `);
   tizen.publish(write);
+  require('node:child_process').execFileSync(process.execPath, [
+    path.join(__dirname, 'build-apple-tv.js'), '--pages', output,
+  ]);
 }
 
 if (require.main === module) {

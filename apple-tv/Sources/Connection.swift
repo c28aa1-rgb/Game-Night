@@ -80,13 +80,23 @@ final class Connection {
             retry(ws)
         case .connected:
             let args = ticket.map { ["code": $0.code, "key": $0.key] } ?? [:]
-            let packet = try Wire.emit(game.registration, args, game: game, ack: 1)
+            let event = game == .wavelength && ticket != nil ? "watch_room" : game.registration
+            let packet = try Wire.emit(event, args, game: game, ack: 1)
             watch(ws, seconds: 10, message: game == .hitster
                   ? "The server needs the Apple TV music update. Remote play works offline."
                   : "The server did not open a room. Try again.")
             try await ws.send(.string(packet))
         case .reply(let id, let data):
-            if let reply = try? JSONDecoder().decode(Ticket.self, from: data) {
+            if game.classic, id == 1,
+               let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+               fields["error"] == nil, let code = fields["code"] as? String ?? ticket?.code {
+                ticket = Ticket(code: code, key: "")
+                attempts = 0
+                deadline?.cancel()
+                deadline = nil
+                onStatus(nil)
+                heartbeat(ws)
+            } else if let reply = try? JSONDecoder().decode(Ticket.self, from: data) {
                 ticket = reply
                 attempts = 0
                 deadline?.cancel()
@@ -101,6 +111,10 @@ final class Connection {
         case .event(let name, let data):
             if name == "concert_room" {
                 ticket = try JSONDecoder().decode(Ticket.self, from: data)
+                open()
+            } else if name == "room_closed", game.classic,
+                      let code = (try? JSONDecoder().decode([String: String].self, from: data))?["code"] {
+                ticket = Ticket(code: code, key: "")
                 open()
             } else if name == "room_closed" || name == "seat_taken" {
                 ticket = nil

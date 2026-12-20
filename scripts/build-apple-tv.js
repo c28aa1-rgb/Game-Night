@@ -5,11 +5,12 @@ const sharp = require('sharp');
 const { zipSync } = require('fflate');
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'apple-tv');
-const output = path.join(root, '_apple-tv');
+const pages = process.argv[2] === '--pages' && path.resolve(process.argv[3], 'apple-tv');
+const output = pages ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'gn-tv-')) : path.join(root, '_apple-tv');
 const app = path.join(output, 'GameNightTV');
 const assets = path.join(app, 'Assets');
 const art = path.join(root, 'hub/public/art');
-const games = ['hitster', 'quiplash', 'dixit', 'secret-hitler'];
+const games = require('../games/registry').map(game => game.id);
 const folder = dir => fs.mkdirSync(dir, { recursive: true });
 
 async function brand() {
@@ -62,13 +63,38 @@ async function build() {
   await sharp(path.join(art, 'game-night-title.svg')).png().toFile(path.join(assets, 'logo.png'));
   for (const id of games) {
     await jpeg(path.join(art, id + '.webp'), id);
-    if (id !== 'hitster') await jpeg(path.join(root, 'games', id, 'public/stage.webp'), id + '-stage');
+    if (['quiplash', 'dixit', 'secret-hitler'].includes(id)) await jpeg(path.join(root, 'games', id, 'public/stage.webp'), id + '-stage');
   }
   folder(path.join(assets, 'Cards'));
   for (let n = 0; n < 96; n++) await jpeg(path.join(root, 'games/dixit/public/cards', n + '.webp'), 'Cards/' + n);
   folder(path.join(assets, 'Show'));
   for (const file of ['late-set', 'write-b', 'encore', 'vote', 'final-vote', 'sweep', 'one', 'end', 'shared']) {
     fs.copyFileSync(path.join(root, 'hub/public/party/audio', file + '.mp3'), path.join(assets, 'Show', file + '.mp3'));
+  }
+  const words = fs.readFileSync(path.join(root, 'games/codenames/static/words.js'), 'utf8');
+  fs.writeFileSync(path.join(assets, 'words.json'), JSON.stringify(JSON.parse(words.slice(words.indexOf('['), words.lastIndexOf(']') + 1).replace(/,\s*]$/, ']'))));
+  const colors = require('../games/hues-cues/public/grid-data').cells().map(cell => cell.hex);
+  fs.writeFileSync(path.join(assets, 'colors.json'), JSON.stringify(colors));
+  const house = path.join(root, 'games/mafia/public/house');
+  folder(path.join(assets, 'House'));
+  for (const file of fs.readdirSync(house).filter(name => name.endsWith('.mp3'))) {
+    fs.copyFileSync(path.join(house, file), path.join(assets, 'House', file));
+  }
+  const content = {};
+  for (const name of fs.readdirSync(assets, { recursive: true }).sort()) {
+    if (name === 'release.json' || !/\.(json|jpg|png|mp3|m4a)$/.test(name)) continue;
+    content[name.split(path.sep).join('/')] = fs.readFileSync(path.join(assets, name)).toString('base64');
+  }
+  const body = JSON.stringify(content);
+  const project = fs.readFileSync(path.join(app, 'GameNight.xcodeproj/project.pbxproj'), 'utf8');
+  const build = Number(project.match(/CURRENT_PROJECT_VERSION = (\d+);/)[1]);
+  const revision = require('node:crypto').createHash('sha256').update(body).digest('hex');
+  const release = JSON.stringify({ build, revision });
+  fs.writeFileSync(path.join(assets, 'release.json'), release);
+  if (pages) {
+    folder(pages);
+    fs.writeFileSync(path.join(pages, 'current.json'), release);
+    fs.writeFileSync(path.join(pages, 'content.json'), body);
   }
   await brand();
   const files = {};
@@ -78,6 +104,8 @@ async function build() {
     files['GameNightTV/' + name.split(path.sep).join('/')] = fs.readFileSync(file);
   }
   fs.writeFileSync(path.join(output, 'GameNight-AppleTV.zip'), zipSync(files, { level: 1 }));
-  console.log('Built _apple-tv/GameNight-AppleTV.zip');
+  if (pages) fs.copyFileSync(path.join(output, 'GameNight-AppleTV.zip'), path.join(pages, 'GameNight-AppleTV.zip'));
+  else console.log('Built _apple-tv/GameNight-AppleTV.zip');
 }
-build().catch(error => { console.error(error); process.exitCode = 1; });
+build().catch(error => { console.error(error); process.exitCode = 1; })
+  .finally(() => { if (pages) fs.rmSync(output, { recursive: true, force: true }); });

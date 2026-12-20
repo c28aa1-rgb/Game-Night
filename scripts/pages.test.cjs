@@ -22,6 +22,22 @@ test('all game routes, metadata and local assets are present under the Pages pre
   const files = fs.readdirSync(output, { recursive: true });
   const read = file => fs.readFileSync(path.join(output, file), 'utf8');
   const hub = read('index.html');
+  assert.ok(files.includes('hub/spy.html'));
+  const media = read('apple-tv/content.json');
+  const release = JSON.parse(read('apple-tv/current.json'));
+  assert.ok(release.build >= 2);
+  assert.equal(release.revision, require('node:crypto').createHash('sha256').update(media).digest('hex'));
+  assert.ok(Buffer.byteLength(media) < 40_000_000);
+  const assets = JSON.parse(media);
+  for (const name of Object.keys(assets)) assert.match(name, /^([A-Za-z0-9_-]+\/)?[A-Za-z0-9_-]+\.(jpg|png|mp3|m4a|json)$/);
+  for (const { id } of games) assert.ok(assets[id + '.jpg']);
+  const list = name => JSON.parse(Buffer.from(assets[name + '.json'], 'base64'));
+  assert.equal(list('colors').length, 480);
+  assert.ok(list('words').length >= 25);
+  for (const [folder, name] of [['Music', 'deck'], ['Sing', 'book']]) {
+    for (const { id } of list(folder + '/' + name)) assert.ok(assets[folder + '/' + id + '.m4a']);
+  }
+  assert.ok(files.includes('apple-tv/GameNight-AppleTV.zip'));
   const { hostLines } = require('../games/party/src/cues.mjs');
   for (const clip of ['late-set', ...Object.values(hostLines).flat()]) {
     assert.ok(files.includes('hub/party/audio/' + clip + '.mp3'), 'Missing audio for ' + clip);

@@ -50,7 +50,7 @@ struct Stage: View {
             RadialGradient(colors: [.cherry.opacity(0.36), .clear], center: .topLeading,
                            startRadius: 0, endRadius: 1250).ignoresSafeArea()
             if let game = model.game {
-                if game != .hitster {
+                if [.quiplash, .dixit, .bureau].contains(game) {
                     GeometryReader { proxy in
                         Media.artwork(game.id + "-stage").scaledToFill()
                             .frame(width: proxy.size.width, height: proxy.size.height).clipped()
@@ -71,7 +71,10 @@ struct Stage: View {
                         Button("Game menu") { menu = true }
                     }
                     Group {
-                        if let notice = model.message {
+                        if game == .codenames { SecretBoard() }
+                        else if game == .draft { DraftBoard() }
+                        else if game == .karaoke { Songbook() }
+                        else if let notice = model.message {
                             VStack(spacing: 36) {
                                 Text(notice).display(55)
                                 HStack {
@@ -85,14 +88,18 @@ struct Stage: View {
                         } else if let room = model.room {
                             if room.phase == "lobby" { Lobby(game: game, room: room) }
                             else if game == .hitster { MusicBoard(room: room) }
+                            else if let board = room.extra { RoomBoards(game: game, room: room, board: board) }
                             else { PartyBoard(game: game, room: room) }
                         } else { ProgressView() }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(model.localID)
                 }
                 .onExitCommand { menu = true }
                 .confirmationDialog("Game menu", isPresented: $menu, titleVisibility: .visible) {
-                    if model.practice != nil {
+                    if game.local {
+                        Button("Restart") { model.restartLocal() }
+                    } else if model.practice != nil {
                         Button("Restart round") { model.startPractice() }
                     } else if model.room != nil && model.message == nil {
                         Button("Return to lobby") { model.lobby() }
@@ -119,41 +126,50 @@ struct Stage: View {
 
 struct Library: View {
     let select: (Game) -> Void
+    @Environment(\.scenePhase) private var phase
     @FocusState private var focus: Game?
+    @EnvironmentObject var model: Session
+    var selected: Game { focus ?? .hitster }
+    var hint: String {
+        switch selected {
+        case .hitster: return "Music on TV   •   Siri Remote or phones"
+        case .codenames: return "Spymasters scan the key   •   Reveal with the remote"
+        case .draft: return "Enter names with the TV keyboard or your iPhone"
+        case .karaoke: return "Built-in songs   •   Lyrics and music on TV"
+        case .wavelength: return "Two teams   •   Four phones"
+        default: return "Scan to join   •   The first player hosts"
+        }
+    }
+
     var body: some View {
-        VStack(spacing: 36) {
+        VStack(spacing: 24) {
             HStack {
-                Media.artwork("logo").scaledToFit().frame(width: 540, height: 135)
+                Media.artwork("logo").scaledToFit().frame(width: 340, height: 80)
                 Spacer()
-                Tag("Apple TV   /   Living room")
+                Tag(model.updateLabel)
             }
-            HStack(spacing: 54) {
-                ForEach(Game.allCases) { game in
-                    VStack(alignment: .leading, spacing: 16) {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40), count: 4), spacing: 32) {
+                    ForEach(Game.allCases) { game in
                         Button { select(game) } label: {
                             Media.artwork(game.id).scaledToFit().aspectRatio(16/9, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 20))
+                                .clipShape(RoundedRectangle(cornerRadius: 18))
                         }
                         .buttonStyle(.card)
                         .focused($focus, equals: game)
-                        Text(game.title).display(36).padding(.top, 14)
-                        Text(game.subtitle).font(.system(size: 26, weight: .medium))
-                            .opacity(0.8).lineLimit(1).minimumScaleFactor(0.65)
+                        .accessibilityLabel(game.title)
                     }
-                    .frame(maxWidth: .infinity)
                 }
-            }
-            .padding(.vertical, 46)
+                .padding(24)
+            }.scrollClipDisabled()
             HStack(spacing: 22) {
-                Image(systemName: focus == nil || focus == .hitster ? "speaker.wave.2.fill" : "qrcode")
-                Text((focus ?? .hitster).players + " players").bold()
-                Text("•").foregroundStyle(Color.gold)
-                Text((focus ?? .hitster) == .hitster
-                     ? "Music plays on your TV. Use the remote or join with phones."
-                     : "Scan the code with your phones. The first player hosts.")
-            }
-            .font(.system(size: 29, weight: .medium)).plate()
+                Text(selected.title).display(36)
+                Tag(selected.players + " players")
+                Spacer()
+                Text(hint).font(.system(size: 27, weight: .medium)).lineLimit(1).minimumScaleFactor(0.65)
+            }.plate()
         }
+        .task(id: phase) { if phase == .active { await model.refreshLibrary() } }
     }
 }
 
@@ -190,6 +206,15 @@ struct Lobby: View {
                 Text("c28aa1-rgb.github.io/Game-Night/").font(.system(size: 27, weight: .medium))
             }
             VStack(alignment: .leading, spacing: 28) {
+                if let teams = room.extra?.teams {
+                    Tag("Four phones   /   Two teams")
+                    ForEach(teams.indices, id: \.self) { i in
+                        let team = teams[i]
+                        Text("Team \(i+1)").display(54)
+                        Text((team.clueConnected ? "✓" : "○") + " Clue giver      " + (team.guessConnected ? "✓" : "○") + " Guesser").plate()
+                    }
+                    Text("Join a seat on each phone. The first phone starts the game.")
+                } else {
                 Tag("\(room.players.count) here   /   \(game == .hitster ? "2–10" : game.players) players")
                 Text(room.players.isEmpty ? "Who’s playing?" : "You’re in!").display(72)
                 LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 12) {
@@ -207,6 +232,7 @@ struct Lobby: View {
                 Text(room.players.isEmpty ? "The first player to join hosts on their phone."
                      : room.name(room.host ?? room.hostId) + " starts the game on their phone.")
                     .font(.system(size: 30)).opacity(0.86)
+                }
             }
         }
     }

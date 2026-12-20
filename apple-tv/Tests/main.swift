@@ -28,7 +28,7 @@ precondition(miss.correct == false && miss.score == 0)
 miss.advance()
 precondition(miss.track == deck[2])
 
-for game in Game.allCases {
+for game in Game.allCases where !game.local {
     let wire = try Wire.emit(game.registration, [:], game: game, ack: 1)
     precondition(wire == "42" + game.scope + "1[\"\(game.registration)\",{}]")
     guard case .reply(1, let payload) = Wire.parse("43" + game.scope + "1[{\"code\":\"TEST\",\"key\":\"tv-only\"}]", game: game)
@@ -45,24 +45,60 @@ for game in Game.allCases {
         precondition(Wire.parse(packet, game: other) == nil)
     }
 }
-print("Passed 100 complete rounds, wrong and duplicate guesses, 14 media checks and four room protocols.")
+print("Passed 100 complete rounds, wrong and duplicate guesses, 14 media checks and nine room protocols.")
 
 let frames = try JSONDecoder().decode([String: [String]].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
-for game in Game.allCases {
+for game in Game.allCases where !game.local {
     var ticket: Ticket?
     var state: Room?
     var song: String?
     for frame in frames[game.id] ?? [] {
         switch Wire.parse(frame, game: game) {
-        case .reply(1, let payload): ticket = try JSONDecoder().decode(Ticket.self, from: payload)
+        case .reply(1, let payload):
+            if game.classic {
+                let value = try JSONSerialization.jsonObject(with: payload) as! [String: Any]
+                ticket = Ticket(code: value["code"] as! String, key: "")
+            } else { ticket = try JSONDecoder().decode(Ticket.self, from: payload) }
         case .event("state", let payload), .event("game_state", let payload):
-            state = try JSONDecoder().decode(Room.self, from: payload)
+            state = try Room.decode(payload, game: game)
         case .event("song_started", let payload):
             song = try JSONDecoder().decode([String: String].self, from: payload)["track"]
         default: break
         }
     }
-    guard let room = state, ticket?.code == room.code, room.phase == (game == .hitster ? "game_over" : "end") else { fatalError("No live game") }
+    guard let room = state, ticket?.code == room.code, (game.classic ? room.phase != "lobby" : room.phase == (game == .hitster ? "game_over" : "end")) else { fatalError("No live game") }
     if game == .hitster { precondition(deck.contains { $0.id == song }) }
     print(game.title, room.players.count, room.phase)
 }
+
+let names = (1...40).map(String.init)
+for count in 2...4 {
+    for size in count...24 {
+        let groups = teams(Array(names.prefix(size)), count: count)
+        precondition(Set(groups.flatMap { $0 }) == Set(names.prefix(size)))
+        precondition(groups.count == count && groups[0].count - groups.last!.count <= 1)
+    }
+}
+for red in [true, false] {
+    var game = CodeBoard(words: names, red: red)
+    precondition(Set(game.words).count == 25 && game.left(red ? "r" : "b") == 9)
+    var lost = game
+    lost.reveal(game.owners.firstIndex(of: "x")!)
+    precondition(lost.result == (red ? "Assassin! Blue wins" : "Assassin! Red wins"))
+    let neutral = game.owners.firstIndex(of: "n")!
+    game.reveal(neutral)
+    game.reveal(neutral)
+    precondition(game.redTurn != red)
+    for i in game.owners.indices where game.owners[i] == (red ? "b" : "r") { game.reveal(i) }
+    precondition(game.result == (red ? "Blue wins!" : "Red wins!"))
+}
+let sing = URL(fileURLWithPath: "apple-tv/Assets/Sing", isDirectory: true)
+let songs = try JSONDecoder().decode([SingAlong].self, from: Data(contentsOf: sing.appendingPathComponent("book.json")))
+precondition(songs.count == 4)
+for song in songs {
+    precondition(song.line(at: 0) == -1 && song.line(at: song.step) == 0)
+    precondition(song.line(at: 500) == song.lines.count - 1)
+    let audio = try Data(contentsOf: sing.appendingPathComponent(song.id + ".m4a"))
+    precondition(String(decoding: audio[4..<8], as: UTF8.self) == "ftyp")
+}
+print("Passed Codenames, Draft Night and Karaoke checks.")
