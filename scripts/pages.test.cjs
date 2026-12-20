@@ -25,6 +25,10 @@ test('all game routes, metadata and local assets are present under the Pages pre
   const cards = Array.from(hub.matchAll(/<a class="card" href="([^"]+)"/g), match => match[1]);
   assert.deepEqual(cards.slice(-2), ['/Game-Night/draft/', '/Game-Night/karaoke/']);
   assert.ok(files.includes('hub/spy.html'));
+  assert.ok(files.includes('herd-mentality/pasture.mp3'));
+  for (const prefix of ['', 'samsung/']) {
+    assert.ok(read(prefix + 'herd-mentality/sfx.js').includes('/Game-Night/herd-mentality/pasture.mp3'));
+  }
   assert.ok(read('draft/phone.html').includes('/Game-Night/socket.io/socket.io.js'));
   assert.ok(read('samsung/draft/index.html').includes('id="phoneBtn"'));
   assert.ok(read('samsung/draft/app.js').includes("io('/draft'"));

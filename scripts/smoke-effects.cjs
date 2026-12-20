@@ -21,6 +21,15 @@ async function check() {
     }));
     await page.addInitScript(() => {
       window.peak = 0;
+      window.loops = new Set();
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.loop) {
+          window.loops.add(this);
+          this.addEventListener('ended', () => window.loops.delete(this));
+        }
+        return start.apply(this, args);
+      };
       const connect = AudioNode.prototype.connect;
       AudioNode.prototype.connect = function (destination, ...args) {
         if (destination === this.context.destination) {
@@ -69,10 +78,21 @@ async function check() {
         await players[0].timeout(3000).emitWithAck('start_game', {});
         await audible();
         await page.locator('.tv--answering').waitFor();
-        await page.waitForTimeout(700);
+        await page.waitForFunction(() => window.loops.size === 1);
+        await page.waitForTimeout(800);
+        await clear();
+        await audible();
+        await button.click();
+        await page.waitForFunction(() => window.loops.size === 0);
+        await clear();
+        await page.waitForTimeout(350);
+        assert.ok(await page.evaluate(() => window.peak < .001));
+        await button.click();
+        await page.waitForFunction(() => window.loops.size === 1);
         await clear();
         for (const phone of players) await phone.timeout(3000).emitWithAck('submit_answer', { answer: 'Apple' });
         await page.locator('.tv--reveal').waitFor();
+        await page.waitForFunction(() => window.loops.size === 0);
         await audible();
       }
       if (karaoke) {

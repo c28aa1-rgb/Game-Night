@@ -14,7 +14,10 @@
     if (!AudioCtor) return false;
     if (ctx) return true;
     ctx = new AudioCtor();
-    ctx.onstatechange = () => window.dispatchEvent(new Event('screen-audio-state'));
+    ctx.onstatechange = () => {
+      window.dispatchEvent(new Event('screen-audio-state'));
+      syncMusic();
+    };
     master = ctx.createGain();
     fxBus = ctx.createGain();
     const limiter = ctx.createDynamicsCompressor();
@@ -131,6 +134,69 @@
     }
   }
 
+  // Pasture is an original 24-bar acoustic swing loop at 96 BPM, rendered
+  // with FluidSynth and TimGM6mb. Keep it on its own fader under the cues.
+  let track, backing;
+  let choosing = false;
+  let endsAt = 0;
+
+  function loadTrack() {
+    if (!enabled || !ensure()) return;
+    if (!track) {
+      track = fetch('/herd-mentality/pasture.mp3')
+        .then(response => {
+          if (!response.ok) throw new Error('Music unavailable');
+          return response.arrayBuffer();
+        })
+        .then(bytes => ctx.decodeAudioData(bytes))
+        .catch(() => { track = null; return null; });
+    }
+    return track;
+  }
+
+  async function syncMusic() {
+    if (!choosing || !enabled || document.hidden || ctx?.state !== 'running') {
+      if (backing) {
+        const { source, volume } = backing;
+        backing = null;
+        volume.gain.cancelScheduledValues(ctx.currentTime);
+        volume.gain.setTargetAtTime(0, ctx.currentTime, .075);
+        source.stop(ctx.currentTime + .45);
+      }
+      return;
+    }
+    if (backing) return;
+    const data = await loadTrack();
+    const remaining = (endsAt - Date.now()) / 1000;
+    if (!data || remaining < .5 || backing || !choosing || !enabled || document.hidden || ctx.state !== 'running') return;
+    const source = ctx.createBufferSource();
+    const volume = ctx.createGain();
+    const now = ctx.currentTime;
+    source.buffer = data;
+    source.loop = true;
+    source.connect(volume);
+    volume.connect(master);
+    volume.gain.value = 0;
+    volume.gain.setTargetAtTime(remaining > 10 ? .39 : .17, now, .22);
+    if (remaining > 10) volume.gain.setTargetAtTime(.17, now + remaining - 10, .25);
+    volume.gain.setTargetAtTime(0, now + Math.max(0, remaining - 1), .16);
+    backing = { source, volume };
+    source.onended = () => {
+      volume.disconnect();
+      if (backing?.source === source) backing = null;
+    };
+    source.start(now);
+    source.stop(now + remaining);
+  }
+
+  function phaseMusic(phase, msLeft) {
+    choosing = phase === 'answering';
+    endsAt = Date.now() + (msLeft || 0);
+    if (phase === 'question_open' || choosing) loadTrack();
+    syncMusic();
+  }
+  document.addEventListener('visibilitychange', syncMusic);
+
   function startLobby() {
     lobbyWanted = true;
     if (enabled) window.LobbyMusic?.start({ key: 'herd-mentality' });
@@ -143,6 +209,7 @@
 
   function setEnabled(next) {
     enabled = !!next;
+    syncMusic();
     if (master && ctx) master.gain.setTargetAtTime(enabled ? db(-3) : 0, ctx.currentTime, .045);
     window.LobbyMusic?.setEnabled(enabled);
     if (enabled && lobbyWanted) window.LobbyMusic?.start({ key: 'herd-mentality' });
@@ -153,7 +220,7 @@
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('keydown', unlock);
   }
-  window.HerdAudio = { unlock, cue, startLobby, stopLobby, setEnabled, get running() { return ctx?.state === 'running'; },
+  window.HerdAudio = { unlock, cue, phaseMusic, startLobby, stopLobby, setEnabled, get running() { return ctx?.state === 'running'; },
     preview() { cue('answer_locked'); },
     get enabled() { return enabled; } };
 })();

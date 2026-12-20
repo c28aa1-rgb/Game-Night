@@ -15,6 +15,9 @@ function TVApp() {
   const registered = useRef(false);
   const { connected, emit } = useRoomSocket({ state: setState });
   useHerdAudio(state, sound, { music: true, cues: true });
+  useEffect(() => {
+    window.HerdAudio?.phaseMusic(connected ? state?.phase : null, state?.msLeft);
+  }, [connected, state?.phase, state?.roundNo, state?.msLeft]);
 
   useEffect(() => {
     if (!connected) {
