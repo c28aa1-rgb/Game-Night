@@ -89,6 +89,10 @@ tizen install -n GameNight.wgt -s 192.168.1.50:26101 -- signed
 
 Open Game Night in Apps. Arrows move, OK selects, Back closes a menu or
 asks before leaving a game. On the library screen Back offers Exit.
+In Draft Night choose Add names by phone. Scan the QR code on one or
+more phones and send names separated by commas or new lines. Choose Done
+on the TV to close the link. The TV keyboard still works without a phone.
+
 For a first test open Mafia. Scan the QR on a phone and check that the
 player appears on the TV. Press an arrow on the remote to unlock audio.
 The first room can take a moment while the game server wakes up.

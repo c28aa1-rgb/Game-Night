@@ -61,6 +61,10 @@
 
       <button class="gn-tv-launcher" type="button" data-tv-guide aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13.5" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17.5V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Show this game on a TV</span><span aria-hidden="true">↗</span></button>
 
+      <button id="phoneBtn" class="phone-link" type="button" aria-haspopup="dialog">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4M14 19v2M21 13v1"/></svg>
+        Add names by phone
+      </button>
       <form class="sheet-entry" id="nameForm" autocomplete="off">
         <span class="entry-num" id="entryNum">01</span>
         <input type="text" id="nameInput" class="entry-input"
@@ -184,6 +188,20 @@
 <script src="sfx.js"></script>
 <div id="draftControls" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50"></div>
 <script src="/Game-Night/hub/room-controls.js"></script>
+<dialog id="phoneDialog" aria-labelledby="pairTitle">
+  <div class="pair-grid">
+    <div class="pair-code"><img id="phoneQR" alt="Scan to send names to this TV" hidden></div>
+    <div class="pair-copy">
+      <p class="eyebrow">Draft Night</p>
+      <h2 id="pairTitle">Scan to add names</h2>
+      <p id="pairStatus" role="status"></p>
+      <strong id="pairCount"></strong>
+      <p id="pairLast"></p>
+      <button type="button" class="btn btn-gold" id="pairDone" autofocus>Done</button>
+    </div>
+  </div>
+</dialog>
+<script src="/Game-Night/socket.io/socket.io.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

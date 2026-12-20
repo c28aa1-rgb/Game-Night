@@ -264,7 +264,7 @@ function renderLobby() {
   el('start-btn').disabled = !enough || !state.spotifyReady;
 
   if (!state.spotifyReady) {
-    el('lobby-note').textContent = state.sets?.active?.some(set => set.id === 'classics')
+    el('lobby-note').textContent = state.sets?.active?.some(set => set.id === 'classics' || set.id === 'catalog')
       ? 'Waiting for the Apple TV to reconnect.'
       : 'The TV screen still needs to connect to Spotify.';
   } else if (!enough) {
@@ -404,7 +404,8 @@ function renderPlace() {
   tick();
   if (placementDeadline || state.phase === 'steal_placing') stealCountdown = setInterval(tick, 200);
   el('place-btn').disabled = !state.stealClockStarted;
-  el('place-btn').textContent = state.stealClockStarted ? 'Place it here' : state.playbackFailed ? 'Playback failed' : 'Waiting for music…';
+  el('place-btn').textContent = state.stealClockStarted ? 'Place it here' : state.playbackFailed ? 'Playback failed' : state.sets?.active?.some(set => set.id === 'catalog')
+    ? 'Open guesses on the TV' : 'Waiting for music…';
   el('skip-btn-2').hidden = !me.isHost || !state.playbackFailed;
 
   const timeline = me.timeline;

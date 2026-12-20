@@ -62,7 +62,7 @@ function stagger(page) {
 /**
  * Music while the room is still filling the sheet in.
  *
- * Draft Night has no lobby phase because it has no server and no phones — but
+ * Draft Night has no separate lobby phase, but
  * it does have a stretch where nothing is happening and everyone is waiting,
  * and that is the roster page. Names get typed, the team count gets argued
  * over, and the screen is otherwise dead quiet. So the roster is this game's
@@ -167,6 +167,56 @@ function addNames(raw) {
   if (added) renderRoster();
   return added;
 }
+
+const pairDialog = $('phoneDialog');
+let draftSocket;
+function pairStatus(message) {
+  $('pairStatus').textContent = message;
+  $('phoneQR').hidden = true;
+}
+function updatePairCount() {
+  const n = state.roster.length;
+  $('pairCount').textContent = n === 60 ? 'Roster full' : n + (n === 1 ? ' name on the roster' : ' names on the roster');
+  $('pairLast').textContent = state.roster.slice(-4).join('  ·  ');
+}
+function closePair() {
+  draftSocket?.disconnect();
+  draftSocket = null;
+  $('phoneQR').removeAttribute('src');
+}
+pairDialog.addEventListener('close', closePair);
+window.addEventListener('pagehide', () => { if (pairDialog.open) pairDialog.close(); closePair(); });
+$('pairDone').onclick = () => pairDialog.close();
+$('phoneBtn').onclick = () => {
+  pairDialog.showModal();
+  $('pairDone').focus();
+  updatePairCount();
+  pairStatus('Connecting to the game server…');
+  if (!window.io) return pairStatus('Server unavailable. Use the keyboard or try again later.');
+  const client = draftSocket = io('/draft', { transports: ['websocket'], forceNew: true });
+  client.on('connect', () => {
+    client.timeout(10000).emit('screen', {}, (err, ack) => {
+      if (client !== draftSocket || !client.connected) return;
+      if (err || ack?.error) pairStatus(ack?.error || 'Could not open a link. Close and try again.');
+    });
+  });
+  client.on('pair', data => {
+    if (client !== draftSocket || !pairDialog.open) return;
+    $('phoneQR').src = data.qr;
+    $('phoneQR').hidden = false;
+    $('pairStatus').textContent = 'Anyone here can scan and send a list. This link closes in 10 minutes or when you choose Done.';
+  });
+  client.on('names', ({ id, names }) => {
+    if (client !== draftSocket || !pairDialog.open || state.page !== 'roster') return;
+    const added = addNames(names.join('\n'));
+    updatePairCount();
+    client.emit('receipt', { id, added: String(added), full: state.roster.length >= 60 ? 'yes' : 'no' });
+    if (added) SFX.add();
+  });
+  client.on('disconnect', () => pairStatus('Connection lost. Waiting for a new code…'));
+  client.on('connect_error', () => pairStatus('Can’t reach Draft Night. Check your connection or try again later.'));
+  client.on('expired', () => { closePair(); pairStatus('Code expired. Close and reopen to scan again.'); });
+};
 
 $('nameForm').addEventListener('submit', (e) => {
   e.preventDefault();

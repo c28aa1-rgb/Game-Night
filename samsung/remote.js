@@ -109,7 +109,7 @@
     style(document.head);
     notify('ready');
     const items = controls().items;
-    const preferred = items.find(el => el.id === 'hostBoardChoice' || el.id === 'sound-btn');
+    const preferred = items.find(el => el.id === 'phoneBtn' || el.id === 'hostBoardChoice' || el.id === 'sound-btn');
     (preferred || items[0])?.focus();
   });
 })();
