@@ -7,6 +7,7 @@ const ROOM_KEY = 'hitster.tv.room';
 let state = null;
 let player = null;
 let deviceId = null;
+let reconnecting = null;
 let accessToken = null;
 let pendingUri = null;
 let progressTimer = null;
@@ -322,7 +323,7 @@ async function tryUnlockAudio() {
   SFX.unlock();
   audioReady = true;
   el('audio').hidden = true;
-  if (pendingUri && deviceId) {
+  if (pendingUri) {
     playTrack(pendingUri);
   } else if (lobbyWanted) {
     startLobbyPlayback();
@@ -383,6 +384,9 @@ function initPlayer() {
 
   player.addListener('ready', async ({ device_id }) => {
     deviceId = device_id;
+    // A replacement Spotify device still belongs to this room. Registering
+    // again would replay song_started and cancel the recovery in progress.
+    if (reconnecting) return;
     bootStatus('Opening the room…');
     await transferPlaybackHere();
     // joinRoom() sends register_tv, which is what attaches this socket to a
@@ -400,7 +404,14 @@ function initPlayer() {
     syncLobbyPlayback(state?.phase === 'lobby');
   });
 
-  player.addListener('not_ready', () => { deviceId = null; });
+  player.addListener('not_ready', ({ device_id } = {}) => {
+    if (device_id && device_id !== deviceId) return;
+    deviceId = null;
+    if (['playing', 'steal_placing', 'steal_choosing', 'steal_verdict'].includes(state?.phase)
+        && expectedTrackUri && !startingTrack && !pendingUri && !reconnecting) {
+      playTrack(expectedTrackUri, true);
+    }
+  });
 
   player.addListener('initialization_error', ({ message }) => fatal(message));
   player.addListener('authentication_error', ({ message }) => {
@@ -484,43 +495,82 @@ function clearTrack() {
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// The Web API acknowledges the command before the SDK has necessarily switched
-// recordings. Never seek the outgoing record or accept a stale position.
-async function startAtZero(uri, signal) {
+// Samsung's older Chromium supports AbortController but not throwIfAborted.
+function checkRequest(signal) {
+  if (signal.aborted) throw new Error('Playback request cancelled');
+}
+
+async function reconnectDevice(signal) {
+  // A stalled SDK connection can outlive its request. Release its ready
+  // handler on cancellation without affecting a newer connection.
+  reconnecting = signal;
+  const release = () => { if (reconnecting === signal) reconnecting = null; };
+  signal.addEventListener('abort', release);
+  deviceId = null;
+  try {
+    player.disconnect();
+    if (await player.connect() === false) throw new Error('Spotify is offline');
+    while (!deviceId) {
+      checkRequest(signal);
+      await delay(80);
+    }
+  } finally {
+    signal.removeEventListener('abort', release);
+    release();
+  }
+}
+
+function isRecording(sample, uri) {
+  const song = sample?.track_window?.current_track;
+  // Spotify can substitute an equivalent recording in the listener's market.
+  return song?.uri === uri || song?.linked_from?.uri === uri;
+}
+
+async function startAtZero(uri, signal, reconnect) {
+  if (reconnect || !deviceId) await reconnectDevice(signal);
+  checkRequest(signal);
   await claimDevice(signal);
-  signal.throwIfAborted();
+  checkRequest(signal);
   const response = await spotifyFetch('/me/player/play?device_id=' + deviceId, {
     method: 'PUT', signal, body: JSON.stringify({ uris: [uri], position_ms: 0 }),
   });
-  if (!response.ok) throw new Error('Spotify rejected playback');
+  checkRequest(signal);
+  if (!response.ok) {
+    const error = new Error('Spotify rejected playback');
+    error.status = response.status;
+    throw error;
+  }
   let rewound = false;
   let resumed = false;
   let firstPosition = null;
-  while (!signal.aborted) {
+  let started = performance.now();
+  while (true) {
     const sample = await player.getCurrentState().catch(() => null);
-    signal.throwIfAborted();
-    if (sample?.track_window?.current_track?.uri === uri) {
-      if (!rewound && firstPosition === null && sample.position > 0) {
-        // Some devices resume an old queue position despite position_ms: 0.
+    checkRequest(signal);
+    if (isRecording(sample, uri) && Number.isFinite(sample.position)) {
+      // A slow SDK can deliver its first frame well after 300 ms. Validate
+      // against elapsed time, then require movement on the same recording.
+      const nearStart = sample.position <= performance.now() - started + 350;
+      if (!nearStart && !rewound) {
+        firstPosition = null;
+        started = performance.now();
         await player.seek(0);
         rewound = true;
       } else if (sample.paused && !resumed) {
         await player.resume();
         resumed = true;
-      } else if (!sample.paused && firstPosition === null && sample.position <= 300) {
-        // Allow for the time between an acknowledged seek and this SDK sample.
+      } else if (!sample.paused && nearStart) {
+        if (firstPosition !== null && sample.position > firstPosition) return;
+        if (firstPosition === null) resetTrackFade();
         firstPosition = sample.position;
-        resetTrackFade();
-      } else if (!sample.paused && firstPosition !== null && sample.position > firstPosition) {
-        return;
       }
     }
     await delay(60);
+    checkRequest(signal);
   }
-  signal.throwIfAborted();
 }
 
-async function playTrack(uri, recovery = false) {
+async function playTrack(uri, recovery = false, reconnect = false) {
   stopLobbyPlayback();
   clearTrack();
   HitsterStage.reset();
@@ -529,10 +579,9 @@ async function playTrack(uri, recovery = false) {
   el('np-elapsed').textContent = '0:00';
   el('progress-fill').style.width = '0%';
   el('wave').classList.add('is-idle');
-  if (!deviceId || !audioReady) {
+  if (!audioReady) {
     pendingUri = uri;
-    if (!deviceId) socket.emit('playback_failed', { spotifyUri: uri });
-    else showAudioGate();
+    showAudioGate();
     return;
   }
 
@@ -552,7 +601,7 @@ async function playTrack(uri, recovery = false) {
     try {
       setTrackFade(0);
       await Promise.race([
-        startAtZero(uri, request.signal),
+        startAtZero(uri, request.signal, reconnect),
         new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason))),
       ]);
       if (job.signal.aborted) return;
@@ -561,8 +610,9 @@ async function playTrack(uri, recovery = false) {
       reportedPlaybackUri = uri;
       socket.emit('playback_started', { spotifyUri: uri });
       return;
-    } catch {
+    } catch (error) {
       if (job.signal.aborted) return;
+      reconnect = !deviceId || request.signal.aborted || error?.status === 404;
       if (!attempt) {
         await delay(350);
         if (job.signal.aborted) return;
@@ -909,8 +959,8 @@ function startProgressLoop() {
     latestSample = requested;
     const active = expectedTrackUri && ['playing', 'steal_placing', 'steal_choosing', 'steal_verdict'].includes(state?.phase);
     if (active && !reportedPlaybackUri) return;
-    const matching = playback && (!expectedTrackUri || playback.track_window?.current_track?.uri === expectedTrackUri);
-    HitsterStage.sample(matching ? playback : null, expectedTrackUri);
+    const matching = playback && (!expectedTrackUri || isRecording(playback, expectedTrackUri));
+    HitsterStage.sample(matching ? playback : null, matching && expectedTrackUri ? playback.track_window.current_track.uri : expectedTrackUri);
     const running = matching && !playback.paused;
     el('disc').classList.toggle('is-playing', !!running);
     el('disc').classList.toggle('record--paused', !running);
@@ -1045,12 +1095,12 @@ function joinRoom() {
 }
 
 socket.on('connect', () => {
-  if (!deviceId) return;
+  if (!deviceId && !state?.code) return;
   joinRoom();
   socket.emit('spotify_ready');
 });
 
-socket.on('song_started', ({ spotifyUri }) => playTrack(spotifyUri));
+socket.on('song_started', ({ spotifyUri, reconnect }) => playTrack(spotifyUri, false, reconnect));
 // Older servers may still send these events. Treat them as a gentle duck so
 // an in-flight song is never cut off during a steal question.
 socket.on('pause_music', () => setMusicDucked(true));
@@ -1070,7 +1120,7 @@ socket.on('steal_result', ({ success }) => {
 });
 
 socket.on('playback_failed', () => {
-  toast('That track will not play. The host can skip it.');
+  toast('Playback stopped. The host can reconnect Spotify or skip this song.');
 });
 
 /** The room was abandoned; follow it to the fresh one. */
@@ -1174,6 +1224,7 @@ function renderLobby() {
     const item = document.createElement('li');
     item.className = `lobby__player${p.isHost ? ' lobby__player--host' : ''}`;
     const name = document.createElement('span');
+    if (p.hue != null) item.style.borderLeft = `6px solid hsl(${p.hue}, 88%, 68%)`;
     name.textContent = p.name;
     item.append(name);
     list.appendChild(item);
@@ -1331,6 +1382,7 @@ function renderPlayerBar() {
     const matchPoint = isMatchPoint(p);
     if (matchPoint) classes.push('pplayer--matchpoint');
     pill.className = classes.join(' ');
+    if (p.hue != null) pill.style.borderLeft = `5px solid hsl(${p.hue}, 88%, 68%)`;
     // The announcement is gone in a few seconds; the tag is what keeps the
     // table aware that this person wins on their next correct card.
     pill.innerHTML = `

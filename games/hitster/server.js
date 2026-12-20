@@ -320,6 +320,7 @@ function createRoom() {
     winner: null,
     /** Set when the TV reports a track that would not play; reveals the skip. */
     playbackFailed: false,
+    playbackTimer: null,
     /** Pending auto-advance out of the reveal. */
     revealTimer: null,
     /** Pending start of playback after the "who's up" intro. */
@@ -405,6 +406,7 @@ function publicState(room) {
         : { active: [{ id: 'classics', label: 'Concert classics' }], total: classics.length }
       : activeSetSummary(),
     playbackFailed: room.playbackFailed,
+    canRetry: !room.musicKey && room.playbackFailed,
     winner: room.winner,
     // Includes the discard pile, since those cards are still coming back. The
     // filter matters: a card can sit in the deck behind the cursor and still be
@@ -415,6 +417,7 @@ function publicState(room) {
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
+      hue: p.hue,
       connected: p.connected,
       isHost: p.id === room.hostId,
       score: p.timeline.length,
@@ -762,6 +765,7 @@ function clearPlacement(room) {
 }
 
 function clearTimers(room) {
+  clearTimeout(room.playbackTimer);
   clearPlacement(room);
   clearTimeout(room.revealTimer);
   clearTimeout(room.introTimer);
@@ -832,7 +836,27 @@ function beginPlayback(room) {
   // request. The TV confirms the first live playback frame before this clock
   // starts, keeping the room's steal countdown locked to what people hear.
   broadcast(room);
-  toTv(room, 'song_started', songRequest(room));
+  requestSong(room);
+}
+
+// Also recover when the screen disappears or the SDK never responds.
+function requestSong(room, reconnect = false) {
+  clearTimeout(room.playbackTimer);
+  if (!room.musicKey) {
+    const card = room.currentCard;
+    room.playbackTimer = setTimeout(() => {
+      if (room.currentCard === card && canPlace(room)) reportFailure(room);
+    }, 18000);
+  }
+  toTv(room, 'song_started', reconnect ? { ...songRequest(room), reconnect } : songRequest(room));
+}
+
+function reportFailure(room) {
+  clearTimeout(room.playbackTimer);
+  if (room.playbackFailed) return;
+  room.playbackFailed = true;
+  broadcast(room);
+  io.to(`room:${room.code}`).emit('playback_failed', {});
 }
 
 /**
@@ -937,6 +961,7 @@ function isCorrectPlacement(timeline, year, gapIndex) {
 }
 
 function resolvePlacement(room, player, gapIndex) {
+  clearTimeout(room.playbackTimer);
   const card = room.currentCard;
   clearPlacement(room);
   const timedOut = gapIndex === null;
@@ -1255,9 +1280,7 @@ io.on('connection', (socket) => {
     if ((!canPlace(target) && !target.stealClaim) || !target.currentCard) return;
     const track = target.musicKey ? payload?.track : payload?.spotifyUri;
     if ((target.musicKey || track) && track !== target.currentCard.id) return;
-    target.playbackFailed = true;
-    broadcast(target);
-    io.to(`room:${target.code}`).emit('playback_failed', {});
+    reportFailure(target);
   });
 
   // --- Joining ------------------------------------------------------------
@@ -1301,6 +1324,7 @@ io.on('connection', (socket) => {
       id: crypto.randomUUID(),
       socketId: socket.id,
       name,
+      hue: Number.isInteger(payload.hue) && payload.hue >= 0 && payload.hue < 360 ? payload.hue : undefined,
       timeline: [],
       connected: true,
     };
@@ -1318,6 +1342,7 @@ io.on('connection', (socket) => {
     if (!target || !target.tvSockets.has(socket.id)) return;
     if ((!canPlace(target) && !target.stealClaim) || !target.currentCard) return;
     if ((target.musicKey ? payload?.track : payload?.spotifyUri) !== target.currentCard.id) return;
+    clearTimeout(target.playbackTimer);
     if (target.playbackStarted && !target.playbackFailed) return;
     target.playbackFailed = false;
     if (!target.playbackStarted) {
@@ -1354,6 +1379,21 @@ io.on('connection', (socket) => {
 
     const result = startGame(target);
     if (result.error) return ack?.({ error: result.error });
+    ack?.({ ok: true });
+  });
+
+  socket.on('retry_song', (_, ack) => {
+    const target = room();
+    if (!target) return ack?.({ error: 'That game has ended.' });
+    const player = findPlayerBySocket(target, socket.id);
+    if (!player || player.id !== target.hostId) return ack?.({ error: 'Only the host can retry.' });
+    if (!canPlace(target) || !target.playbackFailed || target.musicKey) {
+      return ack?.({ error: 'Nothing to retry.' });
+    }
+    if (!target.tvSockets.size) return ack?.({ error: 'Reconnect the TV to this room first.' });
+    target.playbackFailed = false;
+    broadcast(target);
+    requestSong(target, true);
     ack?.({ ok: true });
   });
 

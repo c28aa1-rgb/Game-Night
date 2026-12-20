@@ -65,18 +65,28 @@ export function activeLineIndex(lines, position) {
 }
 
 async function request(query, search, signal) {
-  signal?.throwIfAborted();
+  if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
   let result;
   if (window.voxel) result = await window.voxel.fetchLyrics(query, search);
   else {
     const url = new URL(`https://lrclib.net/api/${search ? 'search' : 'get'}`);
     Object.entries(query).forEach(([key, value]) => url.searchParams.set(key, value));
-    const response = await fetch(url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`LRCLIB returned ${response.status}`);
-    result = await response.json();
+    // Older TV browsers lack AbortSignal.any and AbortSignal.timeout.
+    const request = new AbortController();
+    const abort = () => request.abort();
+    signal?.addEventListener('abort', abort);
+    const timer = setTimeout(abort, 10000);
+    try {
+      const response = await fetch(url, { signal: request.signal });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`LRCLIB returned ${response.status}`);
+      result = await response.json();
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
   }
-  signal?.throwIfAborted();
+  if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
   return result;
 }
 

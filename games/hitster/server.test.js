@@ -31,8 +31,8 @@ test('steal back, final placement expiry and winning music handover', async t =>
   tv.on('stop_music', () => stops.push(state.phase));
   const { code } = await send(tv, 'register_tv');
   tv.emit('spotify_ready');
-  const host = await send(a, 'join_game', { code, name: 'Alex' });
-  const other = await send(b, 'join_game', { code, name: 'Sam' });
+  const host = await send(a, 'join_game', { code, name: 'Alex', hue: 177 });
+  const other = await send(b, 'join_game', { code, name: 'Sam', hue: 'invalid' });
   async function until(condition) {
     const end = Date.now() + 2500;
     while (!condition()) {
@@ -55,6 +55,20 @@ test('steal back, final placement expiry and winning music handover', async t =>
 
   assert.ok((await send(a, 'start_game')).ok);
   await until(() => uri);
+  assert.equal(state.players[0].hue, 177);
+  assert.equal(state.players[1].hue, undefined);
+  assert.ok((await send(a, 'retry_song')).error);
+  tv.emit('playback_failed', {spotifyUri: uri});
+  await until(() => state.canRetry);
+  assert.ok((await send(b, 'retry_song')).error);
+  const request = once(tv, 'song_started');
+  const first = uri;
+  assert.ok((await send(a, 'retry_song')).ok);
+  assert.deepEqual((await request)[0], { spotifyUri: first, reconnect: true });
+  assert.equal(state.placerId, host.playerId);
+  assert.equal(state.stealClockStarted, false);
+  assert.equal(state.playbackFailed, false);
+  assert.ok((await send(a, 'retry_song')).error);
   assert.ok((await send(a, 'place_card', {gapIndex: 0})).error);
   tv.emit('playback_started', {spotifyUri: uri});
   await until(() => state.stealClockStarted);
