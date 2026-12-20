@@ -43,12 +43,18 @@ struct Stage: View {
     @EnvironmentObject var model: Session
     @State private var menu = false
     @State private var picking = false
+    @State private var listening = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         ZStack {
             Color.ink.ignoresSafeArea()
             RadialGradient(colors: [.cherry.opacity(0.36), .clear], center: .topLeading,
                            startRadius: 0, endRadius: 1250).ignoresSafeArea()
+            #if PRIVATE_MUSIC
+            if listening {
+                AppleMusicBoard { listening = false }
+            }
+            #endif
             if let game = model.game {
                 if [.quiplash, .dixit, .bureau].contains(game) {
                     GeometryReader { proxy in
@@ -108,13 +114,19 @@ struct Stage: View {
                     Button("Return to Game Night") { model.leave() }
                     Button("Cancel", role: .cancel) {}
                 }
-            } else {
+            } else if !listening {
                 Library { selection in
                     if selection == .hitster { picking = true } else { model.open(selection) }
                 }
-                .confirmationDialog("Hitster  •  Concert classics", isPresented: $picking, titleVisibility: .visible) {
+                .confirmationDialog("Hitster", isPresented: $picking, titleVisibility: .visible) {
+                    #if PRIVATE_MUSIC
+                    Button("Apple Music") { listening = true }
+                    Button("Concert Classics · Offline") { model.startPractice() }
+                    Button("Concert Classics · 2–10 phones") { model.open(.hitster) }
+                    #else
                     Button("Play with Siri Remote · Offline") { model.startPractice() }
                     Button("Host with phones · 2–10 players") { model.open(.hitster) }
+                    #endif
                     Button("Cancel", role: .cancel) {}
                 }
             }
@@ -134,7 +146,7 @@ struct Library: View {
         switch selected {
         case .hitster: return "Music on TV   •   Siri Remote or phones"
         case .codenames: return "Spymasters scan the key   •   Reveal with the remote"
-        case .draft: return "Enter names with the TV keyboard or your iPhone"
+        case .draft: return "Scan to add names   •   Or use the TV keyboard"
         case .karaoke: return "Built-in songs   •   Lyrics and music on TV"
         case .wavelength: return "Two teams   •   Four phones"
         default: return "Scan to join   •   The first player hosts"

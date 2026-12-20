@@ -400,7 +400,9 @@ function publicState(room) {
     // along with the state so every screen can name the set without polling —
     // "which songs am I actually going to hear" is the first thing anyone asks.
     sets: room.musicKey
-      ? { active: [{ id: 'classics', label: 'Concert classics' }], total: classics.length }
+      ? room.catalogMode
+        ? { active: [{ id: 'catalog', label: 'TV songbook' }], total: tvCatalog.length }
+        : { active: [{ id: 'classics', label: 'Concert classics' }], total: classics.length }
       : activeSetSummary(),
     playbackFailed: room.playbackFailed,
     winner: room.winner,
@@ -424,11 +426,18 @@ function publicState(room) {
 const roomControls = require('../../lib/room-controls');
 const classics = require('../../apple-tv/Assets/Music/deck.json');
 
+// The TV can also use the existing songbook with a user-operated music player.
+// Never send the current card or the TV resume key to phone controllers.
+const tvCatalog = require('./song-catalog.json').map(({ title, artist, year }, i) =>
+  ({ id: 'card-' + i, title, artist, year }));
+
 function songRequest(room) {
+  if (room.catalogMode) return { song: room.currentCard };
   return room.musicKey ? { track: room.currentCard.id } : { spotifyUri: room.currentCard.id };
 }
 
-function enableClassics(room) {
+function enableTvMusic(room, catalogMode) {
+  room.catalogMode = catalogMode;
   room.musicKey = crypto.randomUUID();
   room.spotifyReady = true; // Legacy phone clients use this as the start gate.
 }
@@ -620,7 +629,7 @@ function buildChoices(correct, pool, count = 6) {
 }
 
 function startGame(room) {
-  const playable = room.musicKey ? classics : activeSongs();
+  const playable = room.catalogMode ? tvCatalog : room.musicKey ? classics : activeSongs();
   if (room.musicKey && !room.tvSockets.size) return { error: 'Reconnect the Apple TV first.' };
   const needed = room.players.length + MIN_DECK_BUFFER;
   if (!room.musicKey && playable.length < needed) {
@@ -1190,13 +1199,15 @@ io.on('connection', (socket) => {
 
   // A separate handshake prevents an old server from silently serving
   // Spotify IDs to a TV with only the bundled sound recordings.
-  socket.on('concert_tv', (payload, ack) => {
+  socket.on('concert_tv', (payload, ack) => openTv(false, payload, ack));
+  socket.on('catalog_tv', (payload, ack) => openTv(true, payload, ack));
+  function openTv(catalogMode, payload, ack) {
     if (typeof ack !== 'function') return;
     if (room()) return ack({ error: 'This TV is already connected.' });
     const { code, key } = payload || {};
     const target = code ? rooms.get(code) : createRoom();
-    if (!code) enableClassics(target);
-    if (!target?.musicKey || (code && target.musicKey !== key)) {
+    if (!code) enableTvMusic(target, catalogMode);
+    if (!target?.musicKey || target.catalogMode !== catalogMode || (code && target.musicKey !== key)) {
       return ack({ error: 'This TV session has ended.' });
     }
     attach(target);
@@ -1207,7 +1218,7 @@ io.on('connection', (socket) => {
     if (target.currentCard && target.phase !== PHASES.TURN_INTRO) {
       socket.emit('song_started', songRequest(target));
     }
-  });
+  }
 
   socket.on('register_tv', (payload = {}, ack) => {
     const requested = String(payload.code || '').toUpperCase();
@@ -1350,8 +1361,10 @@ io.on('connection', (socket) => {
     const target = room();
     if (!target) return ack?.({ error: 'That game has ended.' });
     const player = findPlayerBySocket(target, socket.id);
-    if (!player || player.id !== target.hostId) return ack?.({ error: 'Only the host can skip.' });
-    if (!canPlace(target) || !target.playbackFailed) {
+    const manualSkip = target.catalogMode && target.tvSockets.has(socket.id)
+      && payload?.track === target.currentCard?.id && !target.playbackStarted;
+    if (!manualSkip && (!player || player.id !== target.hostId)) return ack?.({ error: 'Only the host can skip.' });
+    if (!canPlace(target) || (!manualSkip && !target.playbackFailed)) {
       return ack?.({ error: 'Nothing is playing to skip.' });
     }
 
@@ -1386,7 +1399,7 @@ io.on('connection', (socket) => {
     clearTimers(target);
     toTv(target, 'stop_music', {});
     if (target.musicKey) {
-      enableClassics(fresh);
+      enableTvMusic(fresh, target.catalogMode);
       // The key travels only to the existing TV, never to the phones.
       for (const id of target.tvSockets) {
         io.sockets.sockets.get(id)?.leave(`room:${target.code}`);
@@ -1458,7 +1471,7 @@ io.on('connection', (socket) => {
     }
 
     const card = target.currentCard;
-    const choices = target.musicKey ? classics : songPool;
+    const choices = target.musicKey ? target.pool : songPool;
     const titles = buildChoices(card.title, choices.map((s) => s.title));
     /*
      * A record billed to two acts asks an unfair question if only one of them

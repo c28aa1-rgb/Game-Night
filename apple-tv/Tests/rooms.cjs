@@ -11,12 +11,13 @@ process.env.HERD_QUESTION_OPEN_MS = '20';
 for (const key of ['INTRO', 'ROLE_DEAL', 'NIGHT_INTRO', 'MAFIA', 'DOCTOR', 'DETECTIVE', 'MORNING', 'DISCUSSION', 'OPEN_FLOOR_MIN', 'NARRATION_GAP']) {
   process.env['MAFIA_' + key + '_MS'] = '30';
 }
+require('../../games/draft/server');
 for (const id of Object.keys(games)) require('../../games/' + id + '/server');
 
-async function check(id, count, origin) {
+async function check(id, count, origin, catalog = false) {
   const scope = id === 'hitster' ? '' : '/' + id;
   const prefix = scope && scope + ',';
-  const event = id === 'wavelength' ? 'create_room' : classic[id] ? 'register_tv' : scope ? 'screen' : 'concert_tv';
+  const event = catalog ? 'catalog_tv' : id === 'wavelength' ? 'create_room' : classic[id] ? 'register_tv' : scope ? 'screen' : 'concert_tv';
   const tv = new WebSocket(origin.replace('http:', 'ws:') + '/socket.io/?EIO=4&transport=websocket');
   const phones = [];
   const frames = [];
@@ -38,6 +39,14 @@ async function check(id, count, origin) {
       phone.on('private_state', s => { phone.secret = s; });
       phone.on('state', s => { phone.board = s; });
       phone.on('game_state', s => { phone.board = s; });
+      if (id === 'draft') {
+        const receipt = phone.timeout(3000).emitWithAck('submit_names', { token: code, names: 'Riley, Zoë' });
+        while (!frames.some(f => f.startsWith('42/draft,["names"'))) await new Promise(r => setTimeout(r, 5));
+        const message = JSON.parse(frames.find(f => f.startsWith('42/draft,["names"')).slice(9))[1];
+        tv.send('42/draft,' + JSON.stringify(['receipt', { id: message.id, added: '2', full: 'no' }]));
+        if ((await receipt).added !== 2) throw new Error('Missing TV receipt');
+        return frames;
+      }
       const reply = id === 'wavelength'
         ? await phone.timeout(3000).emitWithAck('join_team', { code, team: n >> 1, role: n % 2 ? 'guess' : 'clue' })
         : await phone.timeout(3000).emitWithAck('join_game', { code, name: 'Player ' + n });
@@ -98,9 +107,9 @@ async function check(id, count, origin) {
       const deck = require('../Assets/Music/deck.json');
       while (!frames.some(f => f.startsWith('42["song_started"'))) await wait(5);
       const request = JSON.parse(frames.find(f => f.startsWith('42["song_started"')).slice(2))[1];
-      tv.send('42' + JSON.stringify(['playback_started', request]));
+      tv.send('42' + JSON.stringify(['playback_started', catalog ? { track: request.song.id } : request]));
       while (!phones[0].board.stealClockStarted) await wait(5);
-      const year = deck.find(s => s.id === request.track).year;
+      const year = catalog ? request.song.year : deck.find(s => s.id === request.track).year;
       const gapIndex = year < phones[0].board.players[0].timeline[0].year ? 0 : 1;
       await phones[0].timeout(3000).emitWithAck('place_card', { gapIndex });
       while (phones[0].board.phase !== 'game_over') await wait(5);
@@ -152,6 +161,9 @@ async function run() {
   for (const [game, count] of Object.entries(games)) {
     data[game] = await check(game, count, 'http://127.0.0.1:' + server.address().port);
   }
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  data.draft = await check('draft', 1, origin);
+  data.catalog = await check('hitster', 10, origin, true);
   require('node:fs').writeFileSync(process.argv[2], JSON.stringify(data));
 }
 const timer = setTimeout(() => { throw new Error('Timed out opening a room'); }, 20000);

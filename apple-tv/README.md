@@ -4,7 +4,7 @@ The native app includes all 12 games and requires tvOS 17 or later. [Download th
 
 - **Play with phones** in Hitster Concert Classics, Quiplash, Dixit, Secret Hitler, Mafia, Hues & Cues, Wavelength, Chameleon and Herd Mentality. Scan the QR code on the TV. Wavelength uses four phones in two teams.
 - **Codenames** uses the Siri Remote to reveal words and pass turns. Only the spymasters should scan the key. Anyone who scans can see it. Check the board number on both phones before showing the board.
-- **Draft Night** uses the TV keyboard or iPhone keyboard to enter 2–24 names and split them into two to four teams.
+- **Draft Night** accepts 2–24 names and splits them into two to four teams. Choose **Add names by phone** and scan the code to paste a list from any phone. Multiple people can contribute. Choose **Done** to close the link. The TV keyboard also works offline.
 - **Karaoke** lets you queue four built-in singalongs with timed lyrics. Music plays directly through the TV. YouTube search and phone song requests remain web features.
 
 ## Try it on a Mac

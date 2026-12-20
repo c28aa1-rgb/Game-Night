@@ -64,17 +64,85 @@ struct SecretBoard: View {
     }
 }
 
+struct DraftLink: View {
+    @Binding var roster: String
+    let done: () -> Void
+    @State private var connection: Connection?
+    @State private var link: String?
+    @State private var status = "Connecting to the game server…"
+    @Environment(\.scenePhase) private var phase
+
+    private func connect() {
+        connection?.close()
+        let socket = Connection(.draft)
+        connection = socket
+        socket.onStatus = { [weak socket] text in
+            guard let socket, socket === connection, let text else { return }
+            link = nil
+            status = text == "Opening the room…" ? "Connecting to the game server…" : text
+        }
+        socket.onMessage = { [weak socket] event, data in
+            guard let socket, socket === connection else { return }
+            switch event {
+            case "pair":
+                link = (try? JSONDecoder().decode([String: String].self, from: data))?["link"]
+            case "names":
+                guard link != nil, let batch = try? JSONDecoder().decode(DraftBatch.self, from: data) else { return }
+                let receipt = batch.add(to: &roster)
+                socket.send("receipt", args: receipt)
+            case "expired":
+                close()
+                status = "Link expired. Choose a new code."
+            default: break
+            }
+        }
+        socket.open()
+    }
+
+    private func close() {
+        connection?.close()
+        connection = nil
+        link = nil
+    }
+
+    var body: some View {
+        let names = DraftBatch.parse(roster)
+        HStack(spacing: 75) {
+            if let link, let image = Lobby.code(link) {
+                Image(uiImage: image).interpolation(.none).resizable().frame(width: 410, height: 410)
+                    .padding(36).background(.white, in: RoundedRectangle(cornerRadius: 26))
+            }
+            VStack(spacing: 30) {
+                Tag("Draft Night    /    \(names.count) of \(DraftBatch.capacity)")
+                Text("Scan to add names").display(72)
+                Text(link == nil ? status : "Send one name or paste a list. Anyone here can scan for 10 minutes or until you choose Done.")
+                    .multilineTextAlignment(.center).font(.system(size: 32))
+                Text(names.suffix(6).joined(separator: "   ·   ")).display(35).lineLimit(3).foregroundStyle(Color.gold)
+                HStack {
+                    Button("Done") { close(); done() }
+                    if link == nil { Button("New code", action: connect) }
+                }
+            }.frame(maxWidth: 880)
+        }
+        .onAppear { connect() }
+        .onDisappear { close() }
+        .onExitCommand { close(); done() }
+        .onChange(of: phase) { state in
+            if state == .background { close() }
+            if state == .active && connection == nil { connect() }
+        }
+    }
+}
+
 struct DraftBoard: View {
+    @State private var pairing = false
     @State private var roster = ""
     @State private var count = 2
     @State private var groups = [[String]]()
     @State private var shown = 0
     @State private var deal = 0
     @Environment(\.accessibilityReduceMotion) private var reduced
-    private var names: [String] {
-        roster.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-    }
+    private var names: [String] { DraftBatch.parse(roster) }
     func shuffle() {
         shown = 0
         groups = teams(names, count: count)
@@ -82,9 +150,12 @@ struct DraftBoard: View {
     }
     var body: some View {
         VStack(spacing: 34) {
-            if groups.isEmpty {
+            if pairing {
+                DraftLink(roster: $roster) { pairing = false }
+            } else if groups.isEmpty {
                 Tag("Build the roster")
                 Text("Who’s playing?").display(88)
+                Button("Add names by phone") { pairing = true }.disabled(names.count >= DraftBatch.capacity)
                 TextField("Enter names separated by commas", text: $roster).frame(maxWidth: 1250)
                 HStack {
                     ForEach(2...4, id: \.self) { n in
@@ -93,9 +164,9 @@ struct DraftBoard: View {
                 }
                 HStack {
                     Button("Use sample names") { roster = "Sam, Jules, Noor, Kit, Devon, Riley, Alex, Cam" }
-                    Button("Draft \(names.count) players") { shuffle() }.disabled(names.count < count || names.count > 24)
+                    Button("Draft \(names.count) players") { shuffle() }.disabled(names.count < count || names.count > DraftBatch.capacity)
                 }
-                if names.count > 24 { Text("Use up to 24 names.") }
+                if names.count > DraftBatch.capacity { Text("Use up to 24 names.") }
             } else {
                 HStack(alignment: .top, spacing: 32) {
                     ForEach(groups.indices, id: \.self) { i in

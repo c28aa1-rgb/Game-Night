@@ -22,7 +22,14 @@ test('all game routes, metadata and local assets are present under the Pages pre
   const files = fs.readdirSync(output, { recursive: true });
   const read = file => fs.readFileSync(path.join(output, file), 'utf8');
   const hub = read('index.html');
+  const cards = Array.from(hub.matchAll(/<a class="card" href="([^"]+)"/g), match => match[1]);
+  assert.deepEqual(cards.slice(-2), ['/Game-Night/draft/', '/Game-Night/karaoke/']);
   assert.ok(files.includes('hub/spy.html'));
+  assert.ok(read('draft/phone.html').includes('/Game-Night/socket.io/socket.io.js'));
+  assert.ok(read('samsung/draft/index.html').includes('id="phoneBtn"'));
+  assert.ok(read('samsung/draft/app.js').includes("io('/draft'"));
+  assert.equal(files.includes('samsung/draft/phone.html'), false);
+  assert.equal(files.some(file => file.includes('PrivateMusic') || file.includes('MusicKit')), false);
   const media = read('apple-tv/content.json');
   const release = JSON.parse(read('apple-tv/current.json'));
   assert.ok(release.build >= 2);
@@ -157,6 +164,7 @@ test('Samsung kit opens all TV editions and keeps phone links on the standard si
   assert.equal(require('node:crypto').createHash('sha256').update(html).digest('hex'), version);
   const catalog = JSON.parse(html.match(/const catalog = (.*);<\/script>/)[1]);
   assert.equal(catalog.games.length, games.length);
+  assert.deepEqual(catalog.games.slice(-2).map(game => game.id), ['draft', 'karaoke']);
   assert.ok(files['Install.cmd'] && files['Setup.txt']);
   assert.match(app('config.xml'), /required_version="6.5"/);
   assert.ok(!Object.keys(files).some(name => /\.p12|\.pem|\.env|node_modules|signature/i.test(name)));

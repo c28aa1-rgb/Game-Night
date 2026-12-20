@@ -15,7 +15,11 @@ final class Connection {
     var onMessage: (String, Data) -> Void = { _, _ in }
     var onStatus: (String?) -> Void = { _ in }
 
-    init(_ game: Game) { self.game = game }
+    private let registration: String
+    init(_ game: Game, registration: String? = nil) {
+        self.game = game
+        self.registration = registration ?? game.registration
+    }
 
     func close() {
         pulse?.cancel()
@@ -80,7 +84,7 @@ final class Connection {
             retry(ws)
         case .connected:
             let args = ticket.map { ["code": $0.code, "key": $0.key] } ?? [:]
-            let event = game == .wavelength && ticket != nil ? "watch_room" : game.registration
+            let event = game == .wavelength && ticket != nil ? "watch_room" : registration
             let packet = try Wire.emit(event, args, game: game, ack: 1)
             watch(ws, seconds: 10, message: game == .hitster
                   ? "The server needs the Apple TV music update. Remote play works offline."

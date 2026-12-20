@@ -8,3 +8,5 @@ node_modules/
 
 /_apple-tv/
 **/xcuserdata/
+
+/apple-tv/PrivateMusic/

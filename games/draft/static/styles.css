@@ -620,3 +620,28 @@ game-menu { position:fixed; top:clamp(.9rem,2vh,1.6rem); left:clamp(.9rem,2vw,1.
 /* Two ways off the floor, side by side and equally quiet — neither is the
    thing you came here to press. */
 .stage-outs{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem 1.4rem}
+
+/* Keep the TV remote focused on Done while phones fill in the sheet. */
+.phone-link {
+  display:flex;align-items:center;justify-content:center;gap:12px;color:var(--gold-hi);
+  padding:13px 20px;font-weight:700;background:#23314a;border-block:1px solid #3d4d67;
+}
+.phone-link:hover,.phone-link:focus{color:var(--ink);background:var(--gold)}
+#phoneDialog {
+  margin:auto;width:min(92vw,1080px);padding:clamp(24px,4vw,54px);
+  background:var(--panel);color:var(--chalk);border:1px solid #526480;border-top:5px solid var(--gold);
+  border-radius:14px;max-height:94vh;overflow:auto;
+}
+#phoneDialog::backdrop{background:rgba(4,7,15,.92)}
+.pair-grid{display:grid;grid-template-columns:44% 1fr;align-items:center;gap:6%}
+.pair-code{background:var(--pitch);border-radius:12px;overflow:hidden}
+.pair-code img{display:block;width:100%}
+.pair-code img[hidden]{display:none}
+#pairTitle{font:900 clamp(36px,4vw,64px)/1.05 var(--display);margin:12px 0;text-transform:uppercase}
+#pairStatus,#pairLast{color:#bdcbe1;font-size:clamp(17px,1.5vw,22px);overflow-wrap:anywhere}
+#pairCount{display:block;font-size:clamp(19px,1.7vw,27px);margin:20px 0 5px;color:var(--gold-hi)}
+#pairDone{margin-top:24px}
+@media(max-width:680px){
+  .pair-grid{display:flex;flex-direction:column;gap:20px;text-align:center}
+  .pair-code{width:min(60vw,32vh)}
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#080d19">
+<title>Draft Night · Add names</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 10% -20%,#243656,transparent 60%),#080d19;color:#f2f5fc;font:500 17px/1.45 system-ui,sans-serif}
+main{width:min(100%,510px);margin:auto;padding:clamp(28px,8vh,76px) 23px 30px}
+header{display:flex;align-items:center;gap:12px;color:#fed675;font:bold 15px system-ui;letter-spacing:3px;text-transform:uppercase}
+header::before{content:"";height:21px;width:32px;background:repeating-linear-gradient(90deg,#efb94a 0 7px,transparent 7px 11px);transform:skew(-20deg)}
+h1{font:bold clamp(35px,10vw,48px)/1.04 system-ui;letter-spacing:-.05em;margin:28px 0 12px}
+p{color:#becbe0;margin:0 0 24px}
+textarea,button{width:100%;border-radius:12px;font:inherit}
+textarea{display:block;padding:16px;color:white;background:#121d32;border:1px solid #415477;line-height:1.6;resize:vertical}
+textarea:focus{outline:2px solid #ffcf68;outline-offset:2px}
+textarea::placeholder{color:#8799b7}
+#count{color:#b7c8e2;font-size:14px;margin:9px 0 18px}
+button{background:#f4c259;color:#100f14;border:0;padding:16px;font-weight:800;font-size:18px}
+button:disabled{opacity:.52}
+#status{margin:18px 0 0;color:#ffdf93}
+#status.ok{color:#77eac1}
+</style>
+</head>
+<body>
+<main>
+<header>Draft Night</header>
+<h1><label for="names">Who’s playing?</label></h1>
+<p>Enter one name or paste a list. Separate names with commas or new lines.</p>
+<form>
+<textarea id="names" rows="5" maxlength="3000" autocapitalize="words" autocomplete="off" spellcheck="false" placeholder="Sam&#10;Riley&#10;Taylor"></textarea>
+<div id="count">Up to 28 characters per name</div>
+<button disabled>Send to TV</button>
+</form>
+<p id="status" role="status">Connecting…</p>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script src="phone.js"></script>
+</body>
+</html>

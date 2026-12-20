@@ -3,7 +3,7 @@ import Foundation
 enum Game: String, CaseIterable, Identifiable {
     case hitster, quiplash, mafia, codenames
     case hues = "hues-cues", wavelength, chameleon, herd = "herd-mentality"
-    case karaoke, draft, dixit, bureau = "secret-hitler"
+    case dixit, bureau = "secret-hitler", draft, karaoke
     var id: String { rawValue }
     var title: String { info.0 }
     var players: String { info.1 }
@@ -77,6 +77,11 @@ struct TimelineRound {
             && (index == timeline.count || card.year <= timeline[index].year)
         correct = fits
         if fits { timeline.insert(card, at: index) }
+    }
+
+    mutating func replaceCurrent(with replacement: Song) {
+        guard track != nil, correct == nil else { return }
+        remaining[0] = replacement
     }
 
     mutating func advance() {
@@ -311,6 +316,29 @@ struct CodeBoard {
         else if left("r") == 0 { result = "Red wins!" }
         else if left("b") == 0 { result = "Blue wins!" }
         else if owners[i] != (redTurn ? "r" : "b") { pass() }
+    }
+}
+
+struct DraftBatch: Decodable {
+    let id: String
+    let names: [String]
+    static let capacity = 24
+
+    static func parse(_ roster: String) -> [String] {
+        roster.components(separatedBy: CharacterSet(charactersIn: ",;\n\t\r"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    func add(to roster: inout String) -> [String: String] {
+        var entries = Self.parse(roster)
+        var seen = Set(entries.map { $0.lowercased() })
+        let start = entries.count
+        for name in names {
+            guard entries.count < Self.capacity else { break }
+            if seen.insert(name.lowercased()).inserted { entries.append(name) }
+        }
+        if entries.count > start { roster = entries.joined(separator: ", ") }
+        return ["id": id, "added": String(entries.count - start), "full": entries.count >= Self.capacity ? "yes" : "no"]
     }
 }
 

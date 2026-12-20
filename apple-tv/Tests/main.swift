@@ -1,5 +1,7 @@
 import Foundation
 
+precondition(Game.allCases.suffix(2).elementsEqual([.draft, .karaoke]))
+
 let music = URL(fileURLWithPath: "apple-tv/Assets/Music", isDirectory: true)
 let data = try Data(contentsOf: music.appendingPathComponent("deck.json"))
 let deck = try JSONDecoder().decode([Song].self, from: data)
@@ -112,3 +114,42 @@ for song in songs {
     precondition(String(decoding: audio[4..<8], as: UTF8.self) == "ftyp")
 }
 print("Passed Codenames, Draft Night and Karaoke checks.")
+
+var roster = "Alix, Robin"
+let incoming = DraftBatch(id: "test", names: ["alix", "Kit", "Kit", "Zoë"])
+let added = incoming.add(to: &roster)
+precondition(added["added"] == "2" && roster == "Alix, Robin, Kit, Zoë")
+let duplicate = incoming.add(to: &roster)
+precondition(duplicate["added"] == "0")
+let limit = DraftBatch(id: "large", names: names).add(to: &roster)
+precondition(limit["added"] == "20" && limit["full"] == "yes" && DraftBatch.parse(roster).count == 24)
+let draftPacket = try Wire.emit(Game.draft.registration, [:], game: .draft, ack: 1)
+precondition(draftPacket == "42/draft,1[\"screen\",{}]")
+print("Draft phone entry, duplicate filtering and capacity passed.")
+var draftURL: URL?
+var namesReceived: DraftBatch?
+for frame in frames["draft"] ?? [] {
+    switch Wire.parse(frame, game: .draft) {
+    case .event("pair", let payload):
+        let fields = try JSONDecoder().decode([String: String].self, from: payload)
+        draftURL = URL(string: fields["link"] ?? "")
+    case .event("names", let payload):
+        namesReceived = try JSONDecoder().decode(DraftBatch.self, from: payload)
+    default: break
+    }
+}
+precondition(draftURL?.path.hasSuffix("/draft/phone.html") == true && draftURL?.fragment?.count == 24)
+precondition(namesReceived?.names == ["Riley", "Zoë"])
+var manualSong: Song?
+var manualRoom: Room?
+for frame in frames["catalog"] ?? [] {
+    switch Wire.parse(frame, game: .hitster) {
+    case .event("song_started", let payload):
+        manualSong = try JSONDecoder().decode([String: Song].self, from: payload)["song"]
+    case .event("game_state", let payload):
+        manualRoom = try Room.decode(payload, game: .hitster)
+    default: break
+    }
+}
+precondition(manualSong?.id.hasPrefix("card-") == true && manualRoom?.phase == "game_over")
+print("Real phone submissions and ten-player TV songbook playback requests decoded.")

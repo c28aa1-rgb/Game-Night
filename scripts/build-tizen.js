@@ -13,7 +13,7 @@ const screen = game => game.id + (game.type === 'node' ? '/tv/' : '/');
 const hints = {
   hitster: 'Scan to connect Spotify Premium. Playback depends on your TV.',
   karaoke: 'Video playback depends on your TV and the song.',
-  draft: 'Use the TV keyboard or try a sample roster.',
+  draft: 'Scan the QR code to add names from your phone.',
 };
 
 // A single self-contained document makes an update atomic, including covers.

@@ -79,19 +79,22 @@ struct ListeningRound: View {
     }
 }
 
+extension Room {
+    var musicHeadline: String {
+        switch phase {
+        case "turn_intro": return name(currentPlayerId) + " is up"
+        case "steal_choosing": return (stealClaim?.playerName ?? "Someone") + " goes for the steal"
+        case "steal_verdict":
+            guard let verdict = stealOutcome else { return "Time’s up" }
+            return verdict.playerName + (verdict.success ? " stole it!" : " missed it!")
+        default: return name(placerId) + " is placing"
+        }
+    }
+}
+
 struct MusicBoard: View {
     @EnvironmentObject var model: Session
     let room: Room
-    var headline: String {
-        switch room.phase {
-        case "turn_intro": return room.name(room.currentPlayerId) + " is up"
-        case "steal_choosing": return (room.stealClaim?.playerName ?? "Someone") + " goes for the steal"
-        case "steal_verdict":
-            guard let verdict = room.stealOutcome else { return "Time’s up" }
-            return verdict.playerName + (verdict.success ? " stole it!" : " missed it!")
-        default: return room.name(room.placerId) + " is placing"
-        }
-    }
     var body: some View {
         VStack(spacing: 34) {
             if let winner = room.winner, room.phase == "game_over" {
@@ -109,7 +112,7 @@ struct MusicBoard: View {
                             Text(reveal.card.artist)
                         } else {
                             Tag("Concert classics")
-                            Text(headline).display(78).lineLimit(2)
+                            Text(room.musicHeadline).display(78).lineLimit(2)
                             if room.phase == "playing" || room.phase == "steal_placing" {
                                 if model.playbackIssue || room.playbackFailed == true {
                                     Button("Retry playback") { model.replay() }
