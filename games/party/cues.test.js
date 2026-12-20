@@ -51,3 +51,11 @@ test('the host rotates reactions independently of countdowns and other calls', (
   assert.equal(take('sweep'), 'sweep-c');
   assert.equal(take('sweep'), 'sweep');
 });
+
+test('every introduction, writing round and tally has a host cue or public reading', () => {
+  for (const round of [1, 2, 3]) {
+    assert.equal(announcement({ phase: 'intro', round }), 'intro' + round);
+    assert.equal(announcement({ phase: 'write', round }), round < 3 ? 'pencils' + round : undefined);
+    assert.equal(announcement({ phase: 'tally', round }), 'stand' + round);
+  }
+});

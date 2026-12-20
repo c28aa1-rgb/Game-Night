@@ -41,7 +41,7 @@ function start(g, deck = createDeck()) {
 
 function intro(g) {
   g.before = { ...g.scores };
-  turn(g, 'intro', 12);
+  turn(g, 'intro', g.round === 1 ? 20 : 15);
 }
 
 function write(g) {

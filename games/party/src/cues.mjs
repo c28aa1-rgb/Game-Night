@@ -15,6 +15,7 @@ export function stageKey(s) {
 
 // The TV rotates takes independently for each moment, including across rematches.
 export const hostLines = {
+  pencils1: ['pencils1'], pencils2: ['pencils2'], ballot: ['ballot'], ballot3: ['ballot3'],
   intro1: ['intro1'], intro2: ['intro2'], intro3: ['intro3'],
   stand1: ['stand1'], stand2: ['stand2'], stand3: ['stand3'],
   break: ['break1', 'break2', 'break3', 'break4'],
@@ -35,6 +36,7 @@ export function hostRotation() {
 }
 
 export function announcement(s, previous) {
+  if (s.phase === 'write' && s.round < 3) return 'pencils' + s.round;
   if (s.phase === 'intro') return 'intro' + s.round;
   if (s.phase === 'tally') return 'stand' + s.round;
   if (s.phase === 'reveal') {

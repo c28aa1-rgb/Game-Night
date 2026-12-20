@@ -1,7 +1,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const prompts = Object.values(require('../games/quiplash/prompts.json')).flat();
+const recordings = Object.fromEntries(prompts.map(prompt =>
+  [prompt, 'cards/' + require('node:crypto').createHash('sha256').update(prompt).digest('hex').slice(0, 12)]));
 require('esbuild').buildSync({
+  define: { QUIP_RECORDINGS: JSON.stringify(recordings) },
   entryPoints: [path.join(root, 'games/party/src/main.jsx')],
   outfile: path.join(root, 'hub/public/party/game.js'),
   bundle: true, minify: true, target: 'es2020', jsx: 'automatic',
