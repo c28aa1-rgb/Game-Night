@@ -385,3 +385,37 @@ summary{cursor:pointer;font-weight:700}
 [data-game=dixit] .pass .exhibit{max-width:210px;padding:1.5rem 0 1.8rem}
 [data-game=dixit] .pass h2{font:italic 700 2.15rem Georgia,serif;color:var(--gold)}
 [data-game=dixit] .pass form{border:1px solid #ffda91a1;border-radius:1.2rem;background:#0a1b3cdb}
+
+/* Round cards and the golden microphone */
+.cue-card{width:min(100%,40em);padding:1.35em;background:var(--cream);color:var(--ink);border-radius:1em;outline:2px dashed #93223e66;outline-offset:-.55em;box-shadow:0 .4em #661229;font-size:clamp(1rem,1.8vw,1.7rem)}
+.cue-card strong{font-size:1.3em}
+.cue-card p{text-shadow:none;color:inherit;font:inherit;margin:.7em auto;line-height:1.45}
+.cue-card b{color:#991636}
+.bill{display:grid;width:min(100%,32em);gap:.38em;font-size:clamp(1rem,1.55vw,1.65rem);font-variant-numeric:tabular-nums}
+.bill-row{display:flex;align-items:center;gap:.65em;min-width:0;padding:.42em .76em;border-radius:.52em;background:#240d1df5;border:1px solid #fab35155;animation:take-seat .38s calc(var(--i)*65ms) backwards}
+.bill-row b{color:var(--gold);width:1.38em}
+.bill-row strong{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+.bill-row span{color:#ffd07c;font-size:.9em}
+.bill-row em{font-style:normal;font-weight:900;min-width:3.2em;text-align:right}
+.bill-row.star{background:linear-gradient(115deg,#ffce4c,#fff3aa,#ffbd39);color:#371021;border-color:#fff2ba}
+.star b,.star span{color:#831d38}
+.curtain-call{position:relative;width:100%;display:flex;align-items:center;flex-direction:column;isolation:isolate}
+.curtain-call:before{content:"";position:absolute;z-index:-1;top:-8vh;width:100%;height:58vh;background:repeating-conic-gradient(from -5deg at 50% 40%,#ffc14e30 0deg 9deg,transparent 9deg 20deg);-webkit-mask-image:radial-gradient(ellipse,#000 5%,transparent 70%);mask-image:radial-gradient(ellipse,#000 5%,transparent 70%)}
+.gold-mic{height:13vh;max-width:65vw;filter:drop-shadow(0 6px 0 #350c19);animation:mic-drop .8s cubic-bezier(.22,1.5,.4,1) backwards;margin-bottom:.6em}
+.curtain-call h1{max-width:100%;color:#fff1ce;text-shadow:0 .07em #a41d38,0 .12em #390e18;font-size:clamp(2rem,6vw,9vh);overflow-wrap:anywhere;animation:mic-drop .6s .3s backwards}
+.curtain-call h1.crowd{font-size:clamp(1.3rem,2.8vw,2.8rem)}
+.ribbon{font-weight:900;font-size:clamp(1rem,1.65vw,1.8rem);background:#ba1238;padding:.35em 2.2em;clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);transform:rotate(-2deg);margin:.3em auto 1em}
+.shower{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.shower i{position:absolute;background:#ffcf44;width:.55em;height:1.15em;animation:streamers 3.6s ease-in both}
+.shower i:nth-child(even){background:#ff4467}
+.shower i:nth-child(3n){background:#fff3ba}
+@keyframes streamers{from{transform:translateY(-3em)}to{transform:translate(4vw,100vh) rotate(670deg) rotateX(500deg)}}
+@keyframes mic-drop{from{opacity:0;transform:translateY(-2rem) rotate(-10deg) scale(.6)}}
+@keyframes take-seat{from{opacity:0;transform:translateY(1em)}}
+@media(min-width:800px){
+ [data-page=tv] .bill.packed{width:min(100%,60em);grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-page=tv] .curtain-call .bill{font-size:min(1.55vw,2.35vh)}
+ [data-page=tv][data-game=quiplash] .phase.end,[data-page=tv][data-game=quiplash] .phase.tally{padding:1vh 0}
+ [data-game=quiplash] .ending>p{font-size:min(1.45vw,2vh)}
+}
+@media(prefers-reduced-motion:reduce){.shower{display:none}}
