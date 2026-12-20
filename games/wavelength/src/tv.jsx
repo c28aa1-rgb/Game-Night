@@ -1,3 +1,4 @@
+import { useScreenSound } from '../../party/src/useScreenSound';
 import { React, AnimatePresence, motion, SpectrumArc, useRoomSocket, readRoomFromUrl, scoreWords, teamName, useEffect, useRef, useState } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
 
@@ -14,6 +15,7 @@ function App() {
   const [state, setState] = useState(null);
   const [notice, setNotice] = useState('Creating a calibration room...');
   const [soundOn, setSoundOn] = useState(() => window.WavelengthSFX?.enabled ?? true);
+  const effects = useScreenSound(window.WavelengthSFX, soundOn, setSoundOn);
   const [result, setResult] = useState(null);
   const last = useRef({ phase: null, marker: null, prompt: null, seats: null });
   const { connected, emit } = useRoomSocket(({ state: next }) => next && setState(next));
@@ -64,20 +66,7 @@ function App() {
     last.current = { phase: state.phase, marker: state.markerIndex, prompt, seats };
   }, [state, soundOn]);
 
-  useEffect(() => {
-    if (!soundOn || !window.WavelengthSFX) return undefined;
-    const unlock = () => window.WavelengthSFX.unlock();
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
-    return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
-  }, [soundOn]);
 
-  function toggleSound() {
-    const sound = window.WavelengthSFX;
-    if (!sound) return;
-    if (!soundOn) { sound.unlock(); sound.setEnabled(true); setSoundOn(true); }
-    else { sound.setEnabled(false); setSoundOn(false); }
-  }
 
   if (!state) return <main className="tv tv--loading"><p className="readout">{notice}</p></main>;
   const reveal = state.reveal;
@@ -92,7 +81,7 @@ function App() {
           lobby: () => emit('return_to_lobby'),
           fresh: () => window.location.replace('/wavelength/tv'),
         }} />
-        <button className={`sound-toggle ${soundOn ? 'sound-toggle--on' : ''}`} onClick={toggleSound} aria-pressed={soundOn}>{soundOn ? 'Sound on' : 'Enable sound'}</button>
+        <button className={`sound-toggle ${effects.active ? 'sound-toggle--on' : ''}`} type="button" data-screen-sound="" onClick={effects.toggle} aria-pressed={effects.active}>{effects.label}</button>
       </div>
     </header>
 

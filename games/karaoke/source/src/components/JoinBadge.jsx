@@ -1,3 +1,4 @@
+import ShowSounds from "../host/ShowSounds.jsx";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
@@ -37,6 +38,7 @@ export default function JoinBadge({ compact = false, actions }) {
           {status === "live" ? `${phones} ${phones === 1 ? "phone" : "phones"} connected` : status === "gone" ? "Party ended" : "Reconnecting…"}
         </span>
         <HostControls />
+        <ShowSounds state={state} />
         {compact && <game-menu actions={actions} />}
       </div>
     </motion.aside>

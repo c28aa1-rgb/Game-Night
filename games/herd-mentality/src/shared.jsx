@@ -61,6 +61,15 @@ export function useClock(state) {
 }
 
 export function useHerdAudio(state, enabled, { music = false, cues = false } = {}) {
+  const lastCount = useRef(null);
+  useEffect(() => {
+    const count = state?.players?.length;
+    if (cues && state?.phase === 'lobby' && lastCount.current != null && count > lastCount.current) {
+      window.HerdAudio?.cue('player_joined', { playerCount: count });
+    }
+    lastCount.current = count;
+  }, [cues, state?.phase, state?.players?.length]);
+
   const lastMoment = useRef(null);
   const lastTick = useRef(null);
 

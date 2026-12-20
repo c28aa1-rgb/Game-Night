@@ -16,6 +16,7 @@
     if (!AudioCtor) return false;
     if (ctx) return true;
     ctx = new AudioCtor();
+    ctx.onstatechange = () => window.dispatchEvent(new Event('screen-audio-state'));
     master = ctx.createGain();
     lobbyBus = ctx.createGain();
     fxBus = ctx.createGain();
@@ -38,7 +39,7 @@
   async function unlock() {
     window.LobbyMusic?.unlock();
     if (!ensure()) return;
-    if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+    if (ctx.state !== 'running') await ctx.resume().catch(() => {});
     if (lobbyWanted && !lobbyTimer) beginLobby();
   }
 
@@ -151,7 +152,12 @@
     } else if (lobbyWanted && ctx?.state === 'running') beginLobby();
   }
 
-  window.addEventListener('pointerdown', unlock, { once: true, passive: true });
-  window.addEventListener('keydown', unlock, { once: true });
-  window.ChameleonAudio = { get enabled() { return enabled; }, unlock, startLobby, stopLobby, cue, setEnabled };
+  // The shared screen manages its own permission button.
+  if (!window.LobbyMusic) {
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+  }
+  window.ChameleonAudio = { get running() { return ctx?.state === 'running'; },
+    preview() { cue('player_joined'); },
+    get enabled() { return enabled; }, unlock, startLobby, stopLobby, cue, setEnabled };
 })();

@@ -2331,3 +2331,4 @@ img {
     bottom: 120px;
   }
 }
+.join .show-sounds { min-height: 32px; padding: 5px 10px; font-size: 14px; align-self: flex-start; }

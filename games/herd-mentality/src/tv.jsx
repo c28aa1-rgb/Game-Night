@@ -1,3 +1,4 @@
+import { useScreenSound } from '../../party/src/useScreenSound';
 import {
   React, AnimatePresence, motion, useEffect, useRef, useState,
   Brand, CowToken, EarTag, Phase, ScoreRail,
@@ -10,6 +11,7 @@ function TVApp() {
   const [join, setJoin] = useState(null);
   const [notice, setNotice] = useState('Opening the pasture...');
   const [sound, setSound] = useState(() => localStorage.getItem('herd-mentality.sound.tv') !== 'off');
+  const effects = useScreenSound(window.HerdAudio, sound, setSound, 'herd-mentality.sound.tv');
   const registered = useRef(false);
   const { connected, emit } = useRoomSocket({ state: setState });
   useHerdAudio(state, sound, { music: true, cues: true });
@@ -52,12 +54,7 @@ function TVApp() {
       <Brand compact />
       <div className="tvbar__round"><small>{state.phase === 'lobby' ? 'Room' : 'Round'}</small><b>{state.phase === 'lobby' ? state.code : state.roundNo}</b></div>
       <div className="tvbar__status"><span>{phaseLabel(state.phase)}</span><i aria-hidden="true" className={`connection ${connected ? 'is-on' : ''}`} /></div>
-      <button className="soundbtn" type="button" onClick={() => {
-        const next = !sound;
-        if (next) window.HerdAudio?.unlock();
-        setSound(next);
-        localStorage.setItem('herd-mentality.sound.tv', next ? 'on' : 'off');
-      }} aria-pressed={sound}>{sound ? 'Sound on' : 'Sound off'}</button>
+      <button className="soundbtn" type="button" data-screen-sound="" onClick={effects.toggle} aria-pressed={effects.active}>{effects.label}</button>
       <game-menu actions={actions} />
     </header>
     {!['lobby', 'game_over'].includes(state.phase) && <ScoreRail state={state} compact />}

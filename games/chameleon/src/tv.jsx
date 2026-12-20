@@ -1,3 +1,4 @@
+import { useScreenSound } from '../../party/src/useScreenSound';
 import {
   React, AnimatePresence, MotionConfig, motion, useEffect, useState,
   Brand, PHASE_LABELS, PhaseShell, PlayerChip, ScoreStrip, WordGrid,
@@ -10,6 +11,7 @@ function TV() {
   const [join, setJoin] = useState(null);
   const [notice, setNotice] = useState('Opening a new hiding place…');
   const [sound, setSound] = useState(() => localStorage.getItem('chameleon.sound') !== 'off');
+  const effects = useScreenSound(window.ChameleonAudio, sound, setSound, 'chameleon.sound');
   const { connected, emit } = useRoomSocket(({ state: next }) => next && setState(next));
   const clock = useClock(state);
   useChameleonAudio(state, sound);
@@ -30,12 +32,7 @@ function TV() {
       .then((response) => response.json()).then(setJoin).catch(() => setJoin(null));
   }, [state?.code]);
 
-  function toggleSound() {
-    const next = !sound;
-    if (next) window.ChameleonAudio?.unlock();
-    setSound(next);
-    localStorage.setItem('chameleon.sound', next ? 'on' : 'off');
-  }
+
 
   const actions = {
     lobby: () => state.phase === 'lobby' ? undefined : emit('end_game'),
@@ -61,7 +58,7 @@ function TV() {
       <div className="tvbar__actions">
         {state.phase !== 'lobby' && state.phase !== 'game_over' && (state.phaseMs > 0 || state.paused) && <span className={`clock ${clock > 0 && clock < 10000 ? 'is-urgent' : ''}`}>{state.paused ? 'PAUSED' : formatClock(clock)}</span>}
         <game-menu actions={actions} />
-        <button className="soundbtn" type="button" onClick={toggleSound} aria-pressed={sound}>{sound ? 'Sound on' : 'Sound off'}</button>
+        <button className="soundbtn" type="button" data-screen-sound="" onClick={effects.toggle} aria-pressed={effects.active}>{effects.label}</button>
         <span className={`connection ${connected ? 'is-on' : ''}`} aria-label={connected ? 'Connected' : 'Reconnecting'} />
       </div>
     </header>
