@@ -30,6 +30,10 @@
                  autocapitalize="characters" spellcheck="false" placeholder="FUNK" />
         </label>
 
+        <fieldset class="colors">
+          <legend class="eyebrow">Your color · <span id="color-name"></span></legend>
+          <div id="swatches"></div>
+        </fieldset>
         <button id="join-btn" class="btn btn--block">Join game</button>
         <p id="join-error" class="error" role="alert"></p>
       </div>
@@ -59,6 +63,10 @@
       <h2 class="display screen__title" id="waiting-title">—</h2>
       <p class="note" id="waiting-note"></p>
 
+      <div class="rescue" id="rescue" hidden>
+        <button id="retry-btn" class="btn" hidden>Retry song</button>
+        <button id="skip-btn" class="btn btn--ghost" hidden>Skip song</button>
+      </div>
       <div class="waiting__wave" aria-hidden="true">
         <div class="wave is-idle" id="waiting-wave"></div>
       </div>
@@ -66,9 +74,6 @@
       <p class="eyebrow section-label">Your timeline</p>
       <ol class="mytimeline" id="waiting-timeline"></ol>
 
-      <div class="dock">
-        <button id="skip-btn" class="btn btn--ghost btn--block" hidden>This song won&rsquo;t play — skip it</button>
-      </div>
     </section>
 
     <!-- 4 · Your turn ------------------------------------------------------ -->
@@ -110,7 +115,10 @@
 
       <div class="dock">
         <button id="place-btn" class="btn btn--block">Place it here</button>
-        <button id="skip-btn-2" class="btn btn--ghost btn--block" hidden>This song won&rsquo;t play — skip it</button>
+        <div class="rescue" id="rescue-2" hidden>
+          <button id="retry-btn-2" class="btn" hidden>Retry song</button>
+          <button id="skip-btn-2" class="btn btn--ghost" hidden>Skip song</button>
+        </div>
       </div>
     </section>
 

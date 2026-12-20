@@ -710,3 +710,40 @@
 #over-list .leader { color: #311209; background: linear-gradient(110deg,#ffdf73,#ff971f); }
 #over-list .leader .roster__score { color: inherit; }
 #screen-over .dock { width: 100%; }
+
+/* The phone keeps its player's sleeve color through every phase. */
+:root {
+  --hue: 22;
+  --bg: hsl(var(--hue), 64%, 12%);
+  --surface: hsl(var(--hue), 49%, 19%);
+  --surface-hi: hsl(var(--hue), 46%, 26%);
+  --line: hsla(var(--hue), 80%, 85%, .23);
+  --line-strong: hsla(var(--hue), 90%, 85%, .5);
+  --muted: hsl(var(--hue), 48%, 85%);
+  --accent: hsl(var(--hue), 96%, 76%);
+  --accent-2: hsl(var(--hue), 96%, 67%);
+  --accent-glow: hsla(var(--hue), 95%, 67%, .24);
+  --accent-2-glow: var(--accent-glow);
+  --scrim: hsla(var(--hue), 64%, 10%, .94);
+}
+.phone::before {
+  background: radial-gradient(ellipse at 35% 0%, hsla(var(--hue), 95%, 52%, .28), transparent 70%),
+    radial-gradient(ellipse at 100% 100%, hsla(var(--hue), 90%, 48%, .16), transparent 55%);
+}
+.colors { padding: 0; margin: 0; border: 0; min-width: 0; }
+.colors legend { padding: 0; margin-bottom: .45rem; }
+#swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: .25rem; }
+#swatches button {
+  display: grid; place-items: center; height: 44px; border: 0; background: none;
+  color: #110c19; cursor: pointer; padding: 0;
+}
+#swatches button::before {
+  content: ''; display: grid; place-items: center; width: 34px; height: 34px;
+  border-radius: 50%; background: hsl(var(--swatch), 88%, 68%);
+  box-shadow: inset 0 -3px 0 #0002, inset 0 1px 0 #fff5;
+}
+#swatches button[aria-pressed=true]::before {
+  content: '✓'; font: bold 20px sans-serif; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px white;
+}
+.rescue { display: flex; gap: .55rem; }
+.rescue .btn { flex: 1; padding-inline: .45rem; font-size: .95rem; }

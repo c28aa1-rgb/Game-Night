@@ -107,7 +107,7 @@ div.lobby>section{min-width:0}
 .comics,.ballots{display:flex;gap:.6em;justify-content:center;flex-wrap:wrap;max-width:64vw}
 .comics span,.ballots span{padding:.6em 1.1em;background:#1b0d16dc;border:1px solid #fff4;border-radius:var(--radius);font-weight:700}
 .comics .done{background:var(--gold);color:var(--ink);transform:rotate(-2deg);transition:.3s}
-.writer label{position:relative;background:var(--cream);color:var(--ink);padding:1rem;border-radius:var(--radius);box-shadow:0 5px #160914}
+.writer .prompt-paper{display:grid;gap:.45rem;position:relative;background:var(--cream);color:var(--ink);padding:1rem;border-radius:var(--radius);box-shadow:0 5px #160914}
 .writer label strong{font:700 1.14rem/1.22 DM}
 .writer q{color:#982346;font-size:1rem}
 .writer textarea{resize:vertical;background:#fffdf6;border-color:#32111e55;color:#160914}
@@ -419,3 +419,7 @@ summary{cursor:pointer;font-weight:700}
  [data-game=quiplash] .ending>p{font-size:min(1.45vw,2vh)}
 }
 @media(prefers-reduced-motion:reduce){.shower{display:none}}
+.prompt-tools{display:flex;align-items:center;justify-content:space-between}
+.prompt-tools button{font:800 .88rem DM,sans-serif;background:#f5dfbc;border:1px solid #8f602955;color:#681328;border-radius:10px;padding:.6em .85em}
+.host-cue{color:var(--gold);font-weight:800}
+.host-cue.needs-input{color:var(--ink);background:var(--gold);border:2px solid #fff2aa}
