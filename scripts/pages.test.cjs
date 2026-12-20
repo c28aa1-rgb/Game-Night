@@ -22,6 +22,10 @@ test('all game routes, metadata and local assets are present under the Pages pre
   const files = fs.readdirSync(output, { recursive: true });
   const read = file => fs.readFileSync(path.join(output, file), 'utf8');
   const hub = read('index.html');
+  const { hostLines } = require('../games/party/src/cues.mjs');
+  for (const clip of ['late-set', ...Object.values(hostLines).flat()]) {
+    assert.ok(files.includes('hub/party/audio/' + clip + '.mp3'), 'Missing audio for ' + clip);
+  }
   const notice = 'src="/Game-Night/hub/link-notice.js"';
   assert.ok(hub.includes(notice));
   const home = read('hub/home.js');

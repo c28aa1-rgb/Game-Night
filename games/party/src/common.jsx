@@ -43,7 +43,7 @@ export function Poster() {
   return <img className="poster" src={base + 'hub/art/' + game + '.webp'} alt={info.title} />;
 }
 
-export function Timer({ remaining }) {
+export function Timer({ remaining, onSecond }) {
   const [seconds, set] = useState(Math.ceil(remaining / 1000));
   useEffect(() => {
     const end = Date.now() + remaining;
@@ -52,7 +52,8 @@ export function Timer({ remaining }) {
     const timer = setInterval(tick, 200);
     return () => clearInterval(timer);
   }, [remaining]);
-  return <strong className="timer">{seconds}s</strong>;
+  useEffect(() => { onSecond?.(seconds); }, [seconds]);
+  return <strong className={'timer' + (onSecond && seconds <= 5 ? ' urgent' : '')}>{seconds}s</strong>;
 }
 
 export function Progress({ s, outOf, label, offset = 0 }) {

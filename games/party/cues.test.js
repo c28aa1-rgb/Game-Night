@@ -1,0 +1,52 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { verdict, announcement, stageKey, timed, hostRotation } = require('./src/cues.mjs');
+
+function reveal(a, b, total = a + b) {
+  return {
+    phase: 'reveal', round: 1, total, index: 0,
+    options: [{ votes: a, won: a > b }, { votes: b, won: b > a }],
+  };
+}
+
+test('the sweep needs two answers and every eligible vote, including in a three-player room', () => {
+  assert.equal(verdict(reveal(1, 0)), 'sweep');
+  assert.equal(verdict(reveal(0, 10)), 'sweep');
+  assert.equal(verdict(reveal(8, 0, 10)), 'win');
+  assert.equal(verdict(reveal(9, 1)), 'win');
+  assert.equal(verdict(reveal(3, 3)), 'tie');
+  assert.equal(verdict(reveal(0, 0, 3)), 'empty');
+  assert.equal(verdict({ ...reveal(3, 0), options: [{ won: true, votes: 0 }] }), 'solo');
+  assert.equal(verdict({ ...reveal(3, 0), round: 2 }), 'win');
+  assert.equal(verdict({ ...reveal(3, 0), phase: 'vote' }), '');
+});
+
+test('the announcer leaves room for discussion and skips repeated calls', () => {
+  assert.equal(announcement(reveal(1, 0)), 'one');
+  assert.equal(announcement(reveal(2, 0)), 'sweep');
+  assert.equal(announcement(reveal(1, 0), 'sweep'), undefined);
+  assert.equal(announcement(reveal(1, 1), 'tie'), undefined);
+  assert.equal(announcement({ phase: 'vote', round: 1, index: 2 }), undefined);
+  assert.equal(announcement({ phase: 'vote', round: 2, index: 0 }), 'final-vote');
+  assert.equal(announcement({ phase: 'end', winners: ['a', 'b'] }), 'shared');
+});
+
+test('countdowns only run for writing and voting, and submissions do not restart cues', () => {
+  const s = { code: 'ABCD', match: 'a', phase: 'write', turn: 1 };
+  assert.ok(timed(s));
+  assert.ok(timed({ phase: 'vote' }));
+  assert.ok(!timed({ phase: 'reveal' }));
+  assert.equal(stageKey(s), stageKey({ ...s, ready: ['a'], remaining: 12500 }));
+  assert.notEqual(stageKey(s), stageKey({ ...s, turn: 2 }));
+  assert.notEqual(stageKey(s), stageKey({ ...s, match: 'b' }));
+});
+
+test('the host rotates reactions independently of countdowns and other calls', () => {
+  const take = hostRotation();
+  assert.equal(take('sweep'), 'sweep');
+  assert.equal(take('ten'), 'ten');
+  assert.equal(take('sweep'), 'sweep-b');
+  assert.equal(take('ten'), 'ten-b');
+  assert.equal(take('sweep'), 'sweep-c');
+  assert.equal(take('sweep'), 'sweep');
+});

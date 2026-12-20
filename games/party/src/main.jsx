@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useState, useRef } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import { page, tv, game, base, info, Poster, Rules, Timer, own, nameOf, Scores, Entrance } from './common';
+import { timed } from './cues.mjs';
+import AudioControls from './audio';
 import Comedy from '../../quiplash/game';
 import Bureau from '../../secret-hitler/game';
 import Atlas from '../../dixit/game';
@@ -100,6 +102,7 @@ function Room() {
   const [ended, end] = useState(false);
   const [socket] = useState(() => window.io('/' + game, { autoConnect: false, transports: ['websocket', 'polling'], tryAllTransports: true }));
   const menu = useRef();
+  const sound = useRef();
   async function send(event, data = {}) {
     warn('');
     try {
@@ -170,7 +173,9 @@ function Room() {
       <>
         <header>
           <strong>{info.title}</strong><span className="room">{s.code}</span>
-          {s.remaining != null && <Timer key={s.turn} remaining={s.remaining} />}
+          {s.remaining != null && <Timer key={s.turn} remaining={s.remaining}
+            onSecond={game === 'quiplash' && timed(s) ? seconds => sound.current?.tick(s, seconds) : null} />}
+          {tv && <AudioControls s={online ? s : null} sound={sound} />}
           <Rules />
           {tv && <game-menu ref={menu} />}
         </header>
