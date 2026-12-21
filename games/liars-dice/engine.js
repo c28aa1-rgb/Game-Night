@@ -1,0 +1,61 @@
+'use strict';
+
+const { randomInt } = require('node:crypto');
+const { turn, finish } = require('../party/turn');
+const { minimum, matches, faces } = require('./rules');
+
+function roll(g) {
+  g.hands = Object.fromEntries(g.ids.map(id =>
+    [id, Array.from({ length: g.scores[id] }, () => randomInt(1, 7))]));
+  g.total = Object.values(g.scores).reduce((a, b) => a + b);
+  g.bid = g.result = null;
+  turn(g, 'bid');
+}
+
+function start(g) {
+  g.scores = Object.fromEntries(g.ids.map(id => [id, 5]));
+  g.active = g.ids[0];
+  roll(g);
+}
+
+function next(g, id) {
+  let i = g.ids.indexOf(id);
+  do { i = (i + 1) % g.ids.length; } while (!g.scores[g.ids[i]]);
+  return g.ids[i];
+}
+
+function submit(g, id, { action, face, qty }) {
+  if (g.phase !== 'bid' || id !== g.active) return 'Wait for your turn.';
+  if (action === 'bid') {
+    if (!faces.includes(face) || !Number.isInteger(qty) ||
+        qty < minimum(g.bid, face) || qty > g.total) return 'Choose a higher claim.';
+    g.bid = { id, face, qty };
+    g.active = next(g, id);
+    turn(g, 'bid');
+    return;
+  }
+  if (action !== 'liar' || !g.bid) return 'Make a claim first.';
+  const actual = Object.values(g.hands).flat().filter(d => matches(d, g.bid.face)).length;
+  const loser = actual >= g.bid.qty ? id : g.bid.id;
+  g.scores[loser]--;
+  g.result = { caller: id, loser, actual };
+  g.active = g.scores[loser] ? loser : next(g, loser);
+  turn(g, 'reveal', 10);
+}
+
+function advance(g) {
+  if (g.phase !== 'reveal') return;
+  if (Object.values(g.scores).filter(Boolean).length === 1) return finish(g);
+  g.round++;
+  roll(g);
+}
+
+function view(g, me) {
+  const { ids, active, total, bid, result } = g;
+  const visible = { ids, active, total, bid, result };
+  if (g.phase === 'reveal') visible.hands = g.hands;
+  else if (me && g.phase === 'bid') visible.hand = g.hands[me];
+  return visible;
+}
+
+module.exports = { min: 2, max: 10, start, submit, advance, view };

@@ -8,6 +8,12 @@ export const nameOf = (s, id) => s.players.find(p => p.id === id)?.name;
 export const own = s => s.host === s.me;
 
 const rules = {
+  'liars-dice': [
+    'Everyone rolls five hidden dice. Claim how many dice across the whole table show a face from 2 to 6. Ones are wild and count toward any claim.',
+    'Raise the quantity or keep it and pick a higher face. You can bluff!',
+    'Call “Liar!” to reveal all dice. If there are at least as many matches as claimed, you lose a die. Otherwise the last bidder loses one.',
+    'Roll again. The loser opens, or the next player if they’re out. Last player with dice wins.',
+  ],
   'quiplash': [
     'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',
     'Round 3 • All players answer the same new question. Vote for someone else’s answer.',

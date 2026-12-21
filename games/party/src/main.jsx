@@ -7,9 +7,10 @@ import { timed } from './cues.mjs';
 import AudioControls from './audio';
 import Comedy, { CurtainCall } from '../../quiplash/game';
 import Bureau from '../../secret-hitler/game';
+import Dice from '../../liars-dice/game';
 import Atlas from '../../dixit/game';
 
-const Game = { 'quiplash': Comedy, 'secret-hitler': Bureau, 'dixit': Atlas }[game];
+const Game = { 'liars-dice': Dice, 'quiplash': Comedy, 'secret-hitler': Bureau, 'dixit': Atlas }[game];
 const url = base + game + '/';
 const api = document.documentElement.dataset.backend || '';
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase() || '';
@@ -81,7 +82,7 @@ function Ending({ s, send }) {
   const title = bureau ? s.dark === 3 ? 'Blackout wins' : 'The Bureau wins' :
     names.length > 1 ? 'Shared victory' : names[0] + ' wins!';
   return <div className="ending">
-    {game === 'quiplash' ? <CurtainCall s={s} /> : <>
+    {game === 'liars-dice' ? <Dice s={s} /> : game === 'quiplash' ? <CurtainCall s={s} /> : <>
     <Entrance type="slam"><div className="eyebrow">{bureau ? 'Declassified' : 'Final scores'}</div>
       <h1>{title}</h1></Entrance>
     {bureau ? <>
