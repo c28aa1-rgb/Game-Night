@@ -152,3 +152,10 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .facts { font-size:min(4cqw,16px) }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important } }
+
+/* On phones the keyboard covers the lower half without resizing the page,
+   so a centred dialog ends up under it. Sit the join dialog near the top;
+   home.js also follows the visible area while the keyboard is up. */
+@media (pointer: coarse) and (max-height: 1000px) {
+  dialog#room { margin: calc(var(--keyboard-top, 0px) + max(20px, env(safe-area-inset-top))) auto auto; max-height: calc(var(--keyboard-room, 100vh) - 40px); overflow-y: auto; }
+}
