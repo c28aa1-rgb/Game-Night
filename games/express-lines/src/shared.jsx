@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { MAP } from './board';
 import { CARD, PLAYERS } from './palette';
 
@@ -200,7 +201,8 @@ export function describe(state, e) {
   const who = nameOf(state, e.player);
   const route = e.route && MAP.routes.find((r) => r.id === e.route);
   switch (e.kind) {
-    case 'claim': return `${who} claimed ${routeName(route)} for ${e.points} ${e.points === 1 ? 'point' : 'points'}`;
+    case 'claim': return `${who} claimed ${routeName(route)}`;
+    case 'ticket_scored': return `${who} connected a ticket for ${e.points} points`;
     case 'draw': return e.card ? `${who} took a face-up ${CARD[e.card].name} card` : `${who} drew from the pile`;
     case 'tickets_drawn': return `${who} is looking at new tickets`;
     case 'tickets_kept': return `${who} kept ${e.count} ${e.count === 1 ? 'ticket' : 'tickets'}`;
@@ -210,4 +212,49 @@ export function describe(state, e) {
     case 'first_turn': return `${who} goes first`;
     default: return '';
   }
+}
+
+// A ticket connecting: the ticket flies in, CONNECTED is stamped across it
+// and confetti bursts in the player's colour. Phones show the real ticket;
+// the TV shows a face-down one so nobody learns where it went.
+const BITS = Array.from({ length: 46 }, (_, i) => {
+  const angle = (i / 46) * Math.PI * 2 + Math.sin(i * 7.3) * 0.4;
+  const reach = 260 + ((i * 53) % 220);
+  return { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach * 0.75 - 80, spin: ((i * 97) % 720) - 360, tone: i % 3, w: 10 + (i % 4) * 4, delay: 0.42 + (i % 5) * 0.025 };
+});
+
+export function Celebration({ seat, title, sub, points, ticket = null }) {
+  const colours = [seat.fill, '#FFE7A8', '#FBF3DD'];
+  return (
+    <motion.div className="el-cheer" style={{ '--seat': seat.fill, '--seat-dark': seat.dark }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4 } }} role="status">
+      <div className="el-cheer__burst" aria-hidden="true">
+        {BITS.map((b, i) => (
+          <motion.i key={i} style={{ background: colours[b.tone], width: b.w, height: b.w * 0.45 }}
+            initial={{ x: 0, y: 0, rotate: 0, opacity: 0 }}
+            animate={{ x: b.x, y: [0, b.y, b.y + 320], rotate: b.spin, opacity: [0, 1, 1, 0] }}
+            transition={{ delay: b.delay, duration: 1.9, ease: 'easeOut', y: { delay: b.delay, duration: 1.9, times: [0, 0.35, 1], ease: ['easeOut', 'easeIn'] }, opacity: { delay: b.delay, duration: 1.9, times: [0, 0.05, 0.75, 1] } }} />
+        ))}
+      </div>
+      <motion.div className="el-cheer__ticket"
+        initial={{ y: 260, rotate: -14, scale: 0.7 }}
+        animate={{ y: 0, rotate: [-14, -3, -3, -1.5, -3], scale: 1, x: [0, 0, -7, 6, 0] }}
+        transition={{ type: 'spring', stiffness: 300, damping: 20, x: { delay: 0.42, duration: 0.22 }, rotate: { duration: 0.64, times: [0, 0.6, 0.66, 0.8, 1] } }}>
+        {ticket || (
+          <div className="el-cheer__face" aria-hidden="true">
+            <span>Destination ticket</span>
+            <svg viewBox="0 0 120 40"><path d="M6 30 Q40 4 60 20 T114 10" fill="none" stroke="#C8412F" strokeWidth="5" strokeDasharray="10 7" strokeLinecap="round" /><circle cx="6" cy="30" r="6" fill="#C8412F" /><circle cx="114" cy="10" r="6" fill="#C8412F" /></svg>
+          </div>
+        )}
+        <motion.b className="el-cheer__stamp" initial={{ scale: 3.2, opacity: 0, rotate: -4 }} animate={{ scale: 1, opacity: 1, rotate: -12 }}
+          transition={{ delay: 0.38, type: 'spring', stiffness: 700, damping: 26 }}>Connected</motion.b>
+      </motion.div>
+      <motion.div className="el-cheer__text" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6 }}>
+        <h2>{title}</h2>
+        {sub && <p>{sub}</p>}
+      </motion.div>
+      <motion.b className="el-cheer__points" initial={{ scale: 0, rotate: 20 }} animate={{ scale: [0, 1.35, 1], rotate: 0 }}
+        transition={{ delay: 0.75, duration: 0.5 }}>+{points}</motion.b>
+    </motion.div>
+  );
 }

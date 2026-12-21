@@ -64,7 +64,7 @@ function createGame(playerIds, seed = Date.now()) {
     ticketDeck: shuffle(Object.keys(TICKETS), random),
     players: playerIds.map((id) => ({
       id, hand: emptyHand(), tickets: [], offer: [], minKeep: 2,
-      cars: CARS, routePoints: 0, routes: [],
+      cars: CARS, score: 0, routes: [],
     })),
     claims: {},
     phase: 'setup',
@@ -150,6 +150,8 @@ function keepTickets(g, id, keep) {
   const setup = g.phase === 'setup';
   player.offer = [];
   event(g, { kind: 'tickets_kept', player: id, count: chosen.length });
+  // A new ticket can already be connected by routes you hold.
+  scoreTickets(g, playerIndex(g, id));
   if (setup) {
     if (g.players.every((p) => !p.offer.length)) {
       g.phase = 'play';
@@ -246,17 +248,25 @@ function claimRoute(g, id, routeId, colour) {
   g.claims[routeId] = index;
   player.routes.push(routeId);
   player.cars -= route.length;
-  player.routePoints += ROUTE_POINTS[route.length];
-  event(g, { kind: 'claim', player: id, route: routeId, points: ROUTE_POINTS[route.length], colour: option.colour });
-  // A claim can complete a ticket. Tell that player only.
+  event(g, { kind: 'claim', player: id, route: routeId, colour: option.colour });
+  scoreTickets(g, index);
+  refillMarket(g);
+  endTurn(g);
+}
+
+// House rule: routes score nothing on their own. A ticket pays its points the
+// moment it is connected. Everyone sees the points; only its owner sees which
+// ticket it was.
+function scoreTickets(g, index) {
+  const player = g.players[index];
   for (const ticket of player.tickets) {
     if (!player.done?.includes(ticket) && ticketComplete(g, index, ticket)) {
       player.done = [...(player.done || []), ticket];
-      event(g, { kind: 'ticket_done', player: id, ticket, private: true });
+      player.score += TICKETS[ticket].points;
+      event(g, { kind: 'ticket_done', player: player.id, ticket, private: true });
+      event(g, { kind: 'ticket_scored', player: player.id, points: TICKETS[ticket].points });
     }
   }
-  refillMarket(g);
-  endTurn(g);
 }
 
 function drawTickets(g, id) {
@@ -360,18 +370,19 @@ function finish(g) {
     const tickets = player.tickets.map((ticketId) => ({
       id: ticketId, ...TICKETS[ticketId], complete: ticketComplete(g, i, ticketId),
     }));
-    const ticketPoints = tickets.reduce((sum, t) => sum + (t.complete ? t.points : -t.points), 0);
+    const ticketPoints = tickets.reduce((sum, t) => sum + (t.complete ? t.points : 0), 0);
+    const missedPoints = tickets.reduce((sum, t) => sum + (t.complete ? 0 : t.points), 0);
     const bonus = longest > 0 && paths[i].length === longest ? LONGEST_BONUS : 0;
     return {
       id: player.id,
-      routePoints: player.routePoints,
       tickets,
       ticketPoints,
+      missedPoints,
       completed: tickets.filter((t) => t.complete).length,
       longest: paths[i].length,
       longestRoutes: paths[i].routes,
       bonus,
-      total: player.routePoints + ticketPoints + bonus,
+      total: ticketPoints - missedPoints + bonus,
     };
   });
   // Ties go to the most completed tickets, then to the longest route.
@@ -399,12 +410,12 @@ function publicView(g) {
     players: g.players.map((player) => ({
       id: player.id,
       cars: player.cars,
-      routePoints: player.routePoints,
+      score: player.score,
       cards: Object.values(player.hand).reduce((a, b) => a + b, 0),
       tickets: player.tickets.length,
       choosing: player.offer.length > 0,
     })),
-    events: g.events.filter((e) => !e.private).slice(-12),
+    events: g.events.filter((e) => !e.private).slice(-40),
     result: g.result,
   };
 }

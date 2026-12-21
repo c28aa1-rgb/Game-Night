@@ -114,3 +114,9 @@ html, body { height: 100%; overflow: hidden; background: var(--night); overscrol
 .ph-result dd { margin: 2px 0 0; font: 700 24px/1 var(--slab); }
 .ph-result .is-total { background: var(--signal); color: #fff; }
 .ph-result .is-total dt { color: rgba(255,255,255,.8); }
+
+.ph-game .el-cheer { position: fixed; }
+.ph-game .el-cheer__ticket .el-ticket { width: min(78vw, 300px); }
+.ph-game .el-cheer__stamp { font-size: 36px; }
+.ph-game .el-cheer__text h2 { font-size: 34px; }
+.ph-game .el-cheer__points { font-size: 40px; }

@@ -35,7 +35,9 @@ html, body { overflow: hidden; background: #0E181C; }
   font: 700 28px/1.2 var(--slab); box-shadow: 0 0 0 2px var(--ink), 0 8px 0 rgba(44,36,27,.25), 0 18px 40px rgba(0,0,0,.25);
 }
 .tv-toast__seat { flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--seat); box-shadow: inset 0 -5px 0 var(--seat-dark); }
-.tv-toast b { flex: none; margin-left: 6px; padding: 6px 14px 4px; border-radius: 99px; background: var(--ink); color: #FFE7A8; font: 800 26px/1 var(--sans); }
+.tv-toast .tv-toast__points { flex: none; margin-left: 6px; padding: 6px 14px 4px; border-radius: 99px; background: var(--ink); color: #FFE7A8; font: 800 26px/1 var(--sans); }
+.tv-toast__who { font-weight: 700; }
+.tv-toast .tv-swatch { font-size: 22px; }
 .tv-toast.is-alert { background: var(--signal); color: #fff; box-shadow: 0 0 0 2px #7E2418, 0 8px 0 #7E2418, 0 18px 40px rgba(0,0,0,.3); }
 
 /* Lobby */
@@ -90,9 +92,26 @@ html, body { overflow: hidden; background: #0E181C; }
 .tv-pile small { font: 700 15px/1.1 var(--sans); color: rgba(246,235,207,.65); max-width: 8ch; }
 .tv-pile__stack { width: 32px; height: 42px; border-radius: 5px; background: #2F62B0; box-shadow: 3px 3px 0 #FBF3DD, 6px 6px 0 #2F62B0, 6px 6px 0 2px #FBF3DD; border: 2px solid #FBF3DD; }
 .tv-pile.is-tickets .tv-pile__stack { width: 46px; height: 30px; background: #FBF3DD; box-shadow: 3px 3px 0 #C8412F, 6px 6px 0 #FBF3DD; border-color: #C8412F; }
-.tv-ticker { list-style: none; margin: auto 0 0; padding: 0; min-height: 96px; font-size: 17px; line-height: 1.3; color: rgba(246,235,207,.7); }
-.tv-ticker li { padding: 5px 0; border-top: 1px solid rgba(246,235,207,.1); overflow: hidden; }
-.tv-ticker li:first-child { color: var(--paper); }
+/* A card named in a sentence: a small painted chip with its colour name. */
+.tv-swatch { display: inline-flex; align-items: center; padding: 1px 9px 0; border-radius: 6px; background: var(--card); color: var(--card-ink);
+  font: 800 .82em/1.45 var(--sans); vertical-align: .08em; box-shadow: inset 0 -3px 0 rgba(0,0,0,.22); }
+.tv-swatch.is-express { background: conic-gradient(from 90deg, #D23B2E, #EE8A2A, #F2C53D, #4E9A3E, #219C99, #2F62B0, #7A4CA8, #D23B2E); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+
+.tv-turn__moves { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 20px; font-weight: 700; }
+.tv-turn__moves li::before { content: '✓'; margin-right: 8px; opacity: .8; }
+.tv-turn__moves li.is-next { opacity: .75; }
+.tv-turn__moves li.is-next::before { content: '…'; }
+
+.tv-recent { margin-top: auto; }
+.tv-recent h3 { margin: 0 0 6px; font: 700 15px/1 var(--sans); color: rgba(246,235,207,.55); }
+.tv-recent ul { list-style: none; margin: 0; padding: 0; }
+.tv-recent li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(246,235,207,.1);
+  font-size: 18px; line-height: 1.3; color: rgba(246,235,207,.72); }
+.tv-recent li:first-child { color: var(--paper); }
+.tv-recent li i { align-self: stretch; border-radius: 3px; background: var(--seat); box-shadow: inset 0 -3px 0 var(--seat-dark); }
+.tv-recent li b { font-weight: 800; color: var(--paper); }
+.tv-recent li em { font: 800 17px/1 var(--sans); font-style: normal; padding: 5px 10px 3px; border-radius: 99px; background: #FFE7A8; color: var(--ink); }
+.tv-recent li.is-empty { display: block; font-style: italic; color: rgba(246,235,207,.45); }
 
 /* Results */
 .tv-results { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center end; padding-right: 30px; pointer-events: none;
@@ -114,3 +133,5 @@ html, body { overflow: hidden; background: #0E181C; }
 .tv-results tr.is-winner { background: linear-gradient(90deg, color-mix(in srgb, var(--seat) 22%, transparent), transparent); }
 .tv-results tr.is-winner .tv-results__total { color: var(--signal); }
 .tv-results p { margin: 22px 0 0; font-size: 18px; color: var(--ink-soft); }
+.tv__camera { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.tv-turn__points { padding: 2px 9px 0; border-radius: 99px; background: #FBF3DD; color: var(--ink); font-weight: 800; }

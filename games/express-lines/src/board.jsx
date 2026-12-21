@@ -54,7 +54,7 @@ export function geometry(route) {
   };
 }
 
-const GEOMETRY = Object.fromEntries(MAP.routes.map((route) => [route.id, geometry(route)]));
+export const GEOMETRY = Object.fromEntries(MAP.routes.map((route) => [route.id, geometry(route)]));
 export const routeById = Object.fromEntries(MAP.routes.map((route) => [route.id, route]));
 
 const Terrain = memo(function Terrain() {
@@ -233,9 +233,9 @@ function Car({ x, y, w, angle, player, delay, animate }) {
   const ventW = Math.max(3, (L - 18 - (vents - 1) * 3) / vents);
   return (
     <motion.g
-      initial={animate ? { opacity: 0, scale: 1.7, y: -24 } : false}
+      initial={animate ? { opacity: 0, scale: 1.9, y: -46 } : false}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ type: 'spring', stiffness: 520, damping: 22, delay }}
+      transition={{ type: 'spring', stiffness: 560, damping: 19, delay }}
       style={{ transformOrigin: `${x}px ${y}px`, transformBox: 'view-box' }}
     >
       <g transform={`rotate(${angle} ${x} ${y})`}>
@@ -271,7 +271,7 @@ const RouteSlots = memo(function RouteSlots({ claimed }) {
 });
 
 export function Board({
-  claims = {}, fresh = null, highlight = null, focus = null, onSelect, selectable = null,
+  claims = {}, fresh = null, freshDelay = 0, highlight = null, focus = null, onSelect, selectable = null,
   ticketStops = null, className = '', blocked = null,
 }) {
   const reduced = useReducedMotion();
@@ -312,9 +312,24 @@ export function Board({
         if (!g) return null;
         const animate = !reduced && fresh === routeId;
         return (
-          <g key={routeId} filter="url(#el-shadow)">
-            {g.slots.map((s, i) => (
-              <Car key={i} x={s.x} y={s.y} w={g.slot} angle={g.angle} player={player} delay={animate ? 0.12 * i : 0} animate={animate} />
+          <g key={routeId}>
+            {animate && (
+              <motion.line x1={g.from.x} y1={g.from.y} x2={g.to.x} y2={g.to.y} stroke={(PLAYERS[player] || PLAYERS[0]).fill}
+                strokeWidth="26" strokeLinecap="round" fill="none" pointerEvents="none"
+                initial={{ pathLength: 0, opacity: 0.9 }} animate={{ pathLength: 1, opacity: [0.9, 0.9, 0] }}
+                transition={{ pathLength: { delay: freshDelay, duration: 0.14 * g.slots.length, ease: 'easeInOut' }, opacity: { delay: freshDelay, duration: 0.14 * g.slots.length + 0.9, times: [0, 0.6, 1] } }}
+                style={{ filter: 'blur(5px)' }} />
+            )}
+            <g filter="url(#el-shadow)">
+              {g.slots.map((s, i) => (
+                <Car key={i} x={s.x} y={s.y} w={g.slot} angle={g.angle} player={player} delay={animate ? freshDelay + 0.14 * i : 0} animate={animate} />
+              ))}
+            </g>
+            {animate && g.slots.map((s, i) => (
+              <motion.circle key={'p' + i} cx={s.x} cy={s.y} r="10" fill="none" stroke="#FFF7DC" strokeWidth="3" pointerEvents="none"
+                initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: [0.4, 2.2], opacity: [0, 0.9, 0] }}
+                transition={{ delay: freshDelay + 0.14 * i + 0.12, duration: 0.5 }}
+                style={{ transformOrigin: `${s.x}px ${s.y}px`, transformBox: 'view-box' }} />
             ))}
           </g>
         );

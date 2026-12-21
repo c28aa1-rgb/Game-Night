@@ -1,12 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Board, MAP, routeById } from './board';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { Board, GEOMETRY, MAP, routeById } from './board';
 import { CARD, PLAYERS } from './palette';
-import { Card, claimSeats, describe, nameOf, routeName, seatOf, useRoomSocket } from './shared';
+import { Card, Celebration, claimSeats, describe, nameOf, routeName, seatOf, useRoomSocket } from './shared';
 import * as sfx from './sfx';
 
 const CODE_KEY = 'express-lines.tv';
+
+// The board fills a 1424×1080 frame. The camera pushes in on a route as it
+// is claimed, then pulls back out.
+const FRAME = { w: 1424, h: 1080 };
+const ZOOM_IN = 0.65;
+function cameraOn(routeId) {
+  const g = GEOMETRY[routeId];
+  const route = routeById[routeId];
+  const s = Math.max(1.5, Math.min(2.3, 2.5 - route.length * 0.16));
+  const px = (g.mid.x / MAP.width) * FRAME.w;
+  const py = (g.mid.y / MAP.height) * FRAME.h;
+  const clamp = (v, size) => Math.min(0, Math.max(size - size * s, v));
+  return { scale: s, x: clamp(FRAME.w / 2 - px * s, FRAME.w), y: clamp(FRAME.h / 2 - py * s, FRAME.h) };
+}
 
 function useStageScale() {
   const [k, setK] = useState(1);
@@ -25,6 +39,9 @@ function App() {
   const [sound, setSound] = useState(false);
   const [toast, setToast] = useState(null);
   const [fresh, setFresh] = useState(null);
+  const [camera, setCamera] = useState(null);
+  const [celebrate, setCelebrate] = useState(null);
+  const reduced = useReducedMotion();
   const seen = useRef(0);
   const k = useStageScale();
 
@@ -71,13 +88,44 @@ function App() {
       const text = describe(state, e);
       if (e.kind === 'claim') {
         const route = routeById[e.route];
+        const zoom = reduced ? 0 : ZOOM_IN * 1000;
+        const landed = zoom + sfx.clackTime(route.length) * 1000;
+        const scored = fresh.filter((x) => x.kind === 'ticket_scored' && x.player === e.player);
         setFresh(e.route);
-        sfx.clacks(route.length);
-        setTimeout(() => sfx.chime(e.points), 140 * route.length + 120);
-        if (route.length >= 5) setTimeout(() => sfx.whistle(), 140 * route.length + 500);
-        setToast({ n: e.n, text, player: e.player, points: e.points });
+        if (!reduced) {
+          setCamera({ ...cameraOn(e.route), n: e.n });
+          setTimeout(() => setCamera((c) => (c?.n === e.n ? null : c)), landed + 1500);
+        }
+        setTimeout(() => sfx.clacks(route.length), zoom);
+        if (scored.length) {
+          setTimeout(() => setCelebrate({ n: e.n, player: e.player, points: scored.reduce((sum, x) => sum + x.points, 0), count: scored.length }), landed + 1300);
+        }
+        setTimeout(() => (scored.length ? sfx.ticketDone() : sfx.chime(route.length)), landed);
+        if (route.length >= 5) setTimeout(() => sfx.whistle(), landed + 700);
+        const { parts, points } = summarise([e, ...scored]);
+        setToast({ n: e.n, parts, player: e.player, points });
+      } else if (e.kind === 'ticket_scored') {
+        // A claim announces its own tickets; this is a ticket kept already connected.
+        if (!fresh.some((x) => x.kind === 'claim')) {
+          setCelebrate({ n: e.n, player: e.player, points: e.points, count: 1 });
+        }
+      } else if (e.kind === 'turn') {
+        // Say what the last player did, unless a claim already said it.
+        const turns = turnsOf(events.filter((x) => x.n <= e.n));
+        const done = turns.at(-2);
+        if (done && !done.moves.some((m) => m.kind === 'claim') && !fresh.some((x) => x.kind === 'last_round')) {
+          const { parts } = summarise(done.moves);
+          setToast({ n: e.n, parts, player: done.player });
+        }
+        // After a claim, wait for the train to arrive and the chime to ring.
+        const claim = fresh.find((x) => x.kind === 'claim');
+        const scoredToo = fresh.some((x) => x.kind === 'ticket_scored');
+        const wait = claim
+          ? (reduced ? 0 : ZOOM_IN * 1000) + sfx.clackTime(routeById[claim.route].length) * 1000 + (scoredToo ? 4200 : routeById[claim.route].length >= 5 ? 2400 : 1500)
+          : scoredToo ? 3200 : 350;
+        setTimeout(() => sfx.turnChange(), wait);
       } else if (e.kind === 'draw') {
-        sfx.flick();
+        sfx.flick(e.card);
       } else if (e.kind === 'tickets_drawn' || e.kind === 'tickets_kept') {
         sfx.paper(e.kind === 'tickets_drawn' ? 3 : 2);
       } else if (e.kind === 'last_round') {
@@ -94,6 +142,13 @@ function App() {
   }, [events.at(-1)?.n]);
 
   useEffect(() => {
+    if (!celebrate) return;
+    sfx.celebrate();
+    const t = setTimeout(() => setCelebrate(null), 3400);
+    return () => clearTimeout(t);
+  }, [celebrate?.n]);
+
+  useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), toast.alert ? 6000 : 4200);
     return () => clearTimeout(t);
@@ -108,15 +163,26 @@ function App() {
       <div className="tv" style={{ '--k': k }}>
         <div className="tv__stage">
           <div className="tv__board">
+            <motion.div className="tv__camera"
+              animate={camera ? { x: camera.x, y: camera.y, scale: camera.scale } : { x: 0, y: 0, scale: 1 }}
+              transition={{ duration: camera ? ZOOM_IN : 0.9, ease: [0.45, 0, 0.2, 1] }}>
             <Board
               claims={claims}
               fresh={fresh}
+              freshDelay={reduced ? 0 : ZOOM_IN}
               blocked={blocked}
-              focus={state?.preview?.route}
               highlight={result ? new Set(result.rows.filter((r) => r.bonus).flatMap((r) => r.longestRoutes)) : null}
             />
+            </motion.div>
             <AnimatePresence>
-              {toast && <Toast key={toast.n} toast={toast} state={state} />}
+              {toast && !celebrate && <Toast key={toast.n} toast={toast} state={state} />}
+            </AnimatePresence>
+            <AnimatePresence>
+              {celebrate && (
+                <Celebration key={celebrate.n} seat={seatOf(state.players.find((p) => p.id === celebrate.player))}
+                  title={`${nameOf(state, celebrate.player)} connected ${celebrate.count > 1 ? `${celebrate.count} tickets` : 'a ticket'}!`}
+                  points={celebrate.points} />
+              )}
             </AnimatePresence>
           </div>
           <aside className="tv__side">
@@ -144,6 +210,64 @@ function App() {
   );
 }
 
+// Group the move log into turns: each starts when a player is handed the
+// turn, and collects what they did with it.
+const MOVES = ['draw', 'claim', 'tickets_drawn', 'tickets_kept', 'ticket_scored'];
+function turnsOf(events) {
+  const turns = [];
+  let current = null;
+  for (const e of events) {
+    if (e.kind === 'first_turn' || e.kind === 'turn') {
+      current = { player: e.player, n: e.n, moves: [] };
+      turns.push(current);
+    } else if (current && MOVES.includes(e.kind) && e.player === current.player) {
+      current.moves.push(e);
+    }
+  }
+  return turns;
+}
+
+// A finished turn in a few words, with card swatches: "took Red and a pile card".
+function summarise(moves) {
+  const scored = moves.filter((m) => m.kind === 'ticket_scored');
+  const points = scored.reduce((sum, m) => sum + m.points, 0) || null;
+  const connected = scored.length ? ` and connected ${scored.length === 1 ? 'a ticket' : `${scored.length} tickets`}` : '';
+  const claim = moves.find((m) => m.kind === 'claim');
+  if (claim) {
+    const route = routeById[claim.route];
+    return { parts: ['claimed ', <b key="r">{routeName(route)}</b>, connected || ` with ${route.length} ${route.length === 1 ? 'car' : 'cars'}`], points };
+  }
+  const kept = moves.find((m) => m.kind === 'tickets_kept');
+  if (kept) return { parts: [`kept ${kept.count} new ${kept.count === 1 ? 'ticket' : 'tickets'}${connected}`], points };
+  if (moves.some((m) => m.kind === 'tickets_drawn')) return { parts: ['is choosing new tickets'] };
+  const draws = moves.filter((m) => m.kind === 'draw');
+  if (!draws.length) return { parts: ['passed'] };
+  const parts = ['took '];
+  const face = draws.filter((d) => d.card);
+  const blind = draws.length - face.length;
+  face.forEach((d, i) => {
+    if (i) parts.push(' and ');
+    parts.push(<Swatch key={d.n} colour={d.card} />);
+  });
+  if (blind) parts.push(`${face.length ? ' and ' : ''}${blind === 1 ? 'a card' : `${blind} cards`} from the pile`);
+  return { parts };
+}
+
+function Swatch({ colour }) {
+  const card = CARD[colour];
+  return <span className={`tv-swatch is-${colour}`} style={{ '--card': card.fill, '--card-ink': card.ink }}>{card.name}</span>;
+}
+
+// What the player on turn has done so far, line by line.
+function moveLine(e) {
+  if (e.kind === 'draw') return e.card ? <>Took <Swatch colour={e.card} /> from the row</> : <>Drew a card from the pile</>;
+  if (e.kind === 'tickets_drawn') return <>Looking at {e.count || 3} new tickets</>;
+  if (e.kind === 'tickets_kept') return <>Kept {e.count} {e.count === 1 ? 'ticket' : 'tickets'}</>;
+  if (e.kind === 'claim') return <>Claimed {routeName(routeById[e.route])}</>;
+  if (e.kind === 'ticket_scored') return <>Connected a ticket <b className="tv-turn__points">+{e.points}</b></>;
+  return null;
+}
+
 function Toast({ toast, state }) {
   const player = state.players.find((p) => p.id === toast.player);
   const seat = seatOf(player);
@@ -156,8 +280,8 @@ function Toast({ toast, state }) {
       role="status"
     >
       {player && <i className="tv-toast__seat" aria-hidden="true" />}
-      <span>{toast.text}</span>
-      {toast.points ? <b>+{toast.points}</b> : null}
+      <span>{toast.parts ? <><b className="tv-toast__who">{player?.name}</b> {toast.parts}</> : toast.text}</span>
+      {toast.points ? <b className="tv-toast__points">+{toast.points}</b> : null}
     </motion.div>
   );
 }
@@ -219,7 +343,9 @@ function Table({ state }) {
   const current = state.players.find((p) => p.id === g.turnPlayer);
   const seat = seatOf(current);
   const setup = g.phase === 'setup';
-  const ticker = g.events.filter((e) => ['claim', 'tickets_kept', 'last_round'].includes(e.kind)).slice(-5).reverse();
+  const turns = turnsOf(g.events);
+  const now = turns.at(-1)?.player === g.turnPlayer ? turns.at(-1).moves : [];
+  const recent = turns.slice(0, -1).filter((t) => t.moves.length).slice(-4).reverse();
   return (
     <div className="tv-table">
       {setup ? (
@@ -231,8 +357,17 @@ function Table({ state }) {
         <motion.div key={g.turnPlayer + (g.phase === 'over')} className="tv-turn" style={{ '--seat': seat.fill, '--seat-dark': seat.dark }}
           initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }}>
           <h2>{g.phase === 'over' ? 'End of the line' : `${current?.name || 'Someone'}’s turn`}</h2>
-          <p>{g.phase === 'over' ? 'Final scores are in.'
-            : g.drawn ? 'Taking a second card' : 'Draw two cards, claim a route or take tickets'}</p>
+          {g.phase === 'over' ? <p>Final scores are in.</p>
+            : now.length ? (
+              <ul className="tv-turn__moves">
+                <AnimatePresence initial={false}>
+                  {now.map((e) => (
+                    <motion.li key={e.n} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>{moveLine(e)}</motion.li>
+                  ))}
+                </AnimatePresence>
+                {g.drawn && <li className="is-next">Now taking a second card…</li>}
+              </ul>
+            ) : <p>Draw two cards, claim a route or take tickets</p>}
           {g.finalTurns !== null && g.phase !== 'over' && <span className="tv-turn__last">Last round · {g.finalTurns} {g.finalTurns === 1 ? 'turn' : 'turns'} left</span>}
         </motion.div>
       )}
@@ -245,7 +380,7 @@ function Table({ state }) {
             <motion.li key={p.id} layout className={`${active ? 'is-turn' : ''}${player?.connected ? '' : ' is-away'}`} style={{ '--seat': s.fill, '--seat-dark': s.dark, '--seat-light': s.light }}>
               <span className="tv-players__chip" aria-hidden="true" />
               <span className="tv-players__name">{player?.name || '—'}{!player?.connected && <small>away</small>}</span>
-              <motion.b className="tv-players__score" key={p.routePoints} initial={{ scale: 1.5 }} animate={{ scale: 1 }}>{p.routePoints}</motion.b>
+              <motion.b className="tv-players__score" key={p.score} initial={{ scale: 1.6, color: '#FFFFFF' }} animate={{ scale: 1, color: '#FFE7A8' }}>{p.score}</motion.b>
               <span className="tv-players__stats">
                 <span title="Cars left"><CarGlyph />{p.cars}</span>
                 <span title="Cards in hand"><CardGlyph />{p.cards}</span>
@@ -271,15 +406,27 @@ function Table({ state }) {
           <div className="tv-pile is-tickets"><span className="tv-pile__stack" />{g.ticketCount}<small>tickets left</small></div>
         </div>
       </section>
-      <ul className="tv-ticker" aria-label="Recent moves">
-        <AnimatePresence initial={false}>
-          {ticker.map((e) => (
-            <motion.li key={e.n} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0 }}>
-              {describe(state, e)}
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
+      <section className="tv-recent" aria-label="Recent turns">
+        <h3>Recent turns</h3>
+        <ul>
+          <AnimatePresence initial={false}>
+            {recent.map((t) => {
+              const who = state.players.find((p) => p.id === t.player);
+              const s = seatOf(who);
+              const { parts, points } = summarise(t.moves);
+              return (
+                <motion.li key={t.n} layout initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                  style={{ '--seat': s.fill, '--seat-dark': s.dark }}>
+                  <i aria-hidden="true" />
+                  <span><b>{who?.name || 'Someone'}</b> {parts}</span>
+                  {points ? <em>+{points}</em> : null}
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+          {!recent.length && <li className="is-empty">Each finished turn shows up here.</li>}
+        </ul>
+      </section>
     </div>
   );
 }
@@ -304,7 +451,7 @@ function Results({ state }) {
         <h2>{step >= 4 ? `${winnerNames} ${winners.length > 1 ? 'share the win' : 'wins'}` : 'Counting the tickets'}</h2>
         <table>
           <thead>
-            <tr><th scope="col">Player</th><th scope="col">Routes</th><th scope="col">Tickets</th><th scope="col">Longest line</th><th scope="col">Total</th></tr>
+            <tr><th scope="col">Player</th><th scope="col">Connected</th><th scope="col">Missed</th><th scope="col">Longest line</th><th scope="col">Total</th></tr>
           </thead>
           <tbody>
             {sorted.map((row) => {
@@ -314,11 +461,16 @@ function Results({ state }) {
               return (
                 <motion.tr key={row.id} layout className={win ? 'is-winner' : ''} style={{ '--seat': seat.fill, '--seat-dark': seat.dark }}>
                   <th scope="row"><i aria-hidden="true" />{player?.name}</th>
-                  <td>{step >= 1 ? row.routePoints : '·'}</td>
+                  <td>{step >= 1 ? (
+                    <span className="tv-results__tickets">
+                      <b>+{row.ticketPoints}</b>
+                      <small>{row.completed} of {row.tickets.length} tickets</small>
+                    </span>
+                  ) : '·'}</td>
                   <td>{step >= 2 ? (
                     <span className="tv-results__tickets">
-                      <b className={row.ticketPoints < 0 ? 'is-neg' : ''}>{row.ticketPoints > 0 ? '+' : ''}{row.ticketPoints}</b>
-                      <small>{row.completed} of {row.tickets.length} connected</small>
+                      <b className={row.missedPoints ? 'is-neg' : ''}>{row.missedPoints ? `−${row.missedPoints}` : '0'}</b>
+                      <small>{row.tickets.length - row.completed} unfinished</small>
                     </span>
                   ) : '·'}</td>
                   <td>{step >= 3 ? (row.bonus ? <span className="tv-results__bonus">+10 <small>{row.longest} cars</small></span> : <small>{row.longest} cars</small>) : '·'}</td>

@@ -4,7 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Board, routeById } from './board';
 import { CARD, COLORS, PLAYERS } from './palette';
 import {
-  Card, ROUTE_POINTS, SHARED_NAME, STORE_KEY, TicketCard, claimSeats, nameOf, routeName, seatOf, useRoomSocket,
+  Card, Celebration, SHARED_NAME, STORE_KEY, TicketCard, claimSeats, nameOf, routeName, seatOf, useRoomSocket,
 } from './shared';
 import * as sfx from './sfx';
 
@@ -162,6 +162,12 @@ function Game({ state, mine, player, emit }) {
   const [route, setRoute] = useState(null);
   const [error, setError] = useState(null);
   const [zoom, setZoom] = useState(2);
+  const [cheer, setCheer] = useState(null);
+  useEffect(() => {
+    if (!cheer) return;
+    const t = setTimeout(() => setCheer(null), 3000);
+    return () => clearTimeout(t);
+  }, [cheer?.n]);
   const lastTurn = useRef(view.myTurn);
   const seenPrivate = useRef(view.events.at(-1)?.n || 0);
 
@@ -174,7 +180,11 @@ function Game({ state, mine, player, emit }) {
   useEffect(() => {
     const fresh = view.events.filter((e) => e.n > seenPrivate.current);
     seenPrivate.current = view.events.at(-1)?.n || seenPrivate.current;
-    if (fresh.some((e) => e.kind === 'ticket_done')) { sfx.ticketDone(); buzz(80); }
+    const done = fresh.filter((e) => e.kind === 'ticket_done');
+    if (done.length) {
+      // Wait for the cars to land, then celebrate the ticket.
+      setTimeout(() => { setCheer({ n: done[0].n, ticket: done[0].ticket }); sfx.celebrate(); buzz([30, 60, 120]); }, 900);
+    }
   }, [view.events.at(-1)?.n]);
   useEffect(() => {
     if (!error) return;
@@ -191,11 +201,9 @@ function Game({ state, mine, player, emit }) {
   function pickRoute(id) {
     setRoute(id);
     sfx.flick();
-    emit('preview_route', { route: id });
   }
   function closeRoute() {
     setRoute(null);
-    emit('preview_route', { route: null });
   }
 
   const claims = useMemo(() => claimSeats(state), [g.claims, state.players]);
@@ -213,6 +221,16 @@ function Game({ state, mine, player, emit }) {
 
   return (
     <div className="ph-game">
+      <AnimatePresence>
+        {cheer && view.tickets.some((t) => t.id === cheer.ticket) && (() => {
+          const ticket = view.tickets.find((t) => t.id === cheer.ticket);
+          return (
+            <Celebration key={cheer.n} seat={seatOf(player)} title="Ticket connected!"
+              sub="Its points are on the board." points={ticket.points}
+              ticket={<TicketCard ticket={ticket} />} />
+          );
+        })()}
+      </AnimatePresence>
       <header className="ph-top">
         <span className="ph-top__chip" aria-hidden="true" />
         <div className="ph-top__who">
@@ -220,7 +238,7 @@ function Game({ state, mine, player, emit }) {
           <span className={view.myTurn ? 'is-turn' : ''}>{status}</span>
         </div>
         <dl className="ph-top__stats">
-          <div><dt>Points</dt><dd>{me.routePoints}</dd></div>
+          <div><dt>Points</dt><dd>{me.score}</dd></div>
           <div><dt>Cars</dt><dd>{me.cars}</dd></div>
         </dl>
         {player.isHost && <HostMenu state={state} emit={emit} setError={setError} />}
@@ -245,7 +263,7 @@ function Game({ state, mine, player, emit }) {
             {view.tickets.length ? view.tickets.slice().sort((a, b) => a.complete - b.complete || b.points - a.points)
               .map((t) => <TicketCard key={t.id} ticket={t} complete={t.complete} />)
               : <p className="ph-quiet">Your tickets appear here once you keep them.</p>}
-            <p className="ph-quiet">Connected tickets add their points at the end. Unfinished ones subtract them.</p>
+            <p className="ph-quiet">A ticket scores its points the moment you connect it. Unfinished tickets subtract theirs at the end.</p>
           </div>
         )}
       </main>
@@ -344,8 +362,7 @@ function MapView({ zoom, setZoom, focus, ...board }) {
 function describeRoute(route) {
   const cars = route.length === 1 ? 'car' : 'cars';
   const kind = route.color === 'gray' ? `${route.length} ${cars} of any one colour` : `${route.length} ${CARD[route.color].name.toLowerCase()} ${cars}`;
-  const points = ROUTE_POINTS[route.length];
-  return `${kind}${route.ferry ? ' across the water' : ''}, worth ${points} ${points === 1 ? 'point' : 'points'}`;
+  return `${kind}${route.ferry ? ' across the water' : ''}`;
 }
 
 function RouteSheet({ route, hand, carsLeft, onClose, onPay }) {
@@ -436,8 +453,8 @@ function MyResult({ state, id }) {
     <div className="ph-result">
       <h2>{winners.includes(id) ? 'You win!' : `You finished ${['first', 'second', 'third', 'fourth', 'fifth'][rank - 1]}`}</h2>
       <dl>
-        <div><dt>Routes</dt><dd>{row.routePoints}</dd></div>
-        <div><dt>Tickets</dt><dd>{row.ticketPoints > 0 ? '+' : ''}{row.ticketPoints}</dd></div>
+        <div><dt>Tickets connected</dt><dd>+{row.ticketPoints}</dd></div>
+        <div><dt>Tickets missed</dt><dd>{row.missedPoints ? `−${row.missedPoints}` : '0'}</dd></div>
         <div><dt>Longest line</dt><dd>{row.bonus ? '+10' : '—'}</dd></div>
         <div className="is-total"><dt>Total</dt><dd>{row.total}</dd></div>
       </dl>

@@ -53,7 +53,7 @@ test('drawing takes two cards, or one face-up Express card', () => {
   assert.throws(() => E.drawMarket(g, third, 2), /only draw/);
 });
 
-test('claiming a route pays cards, scores and spends cars', () => {
+test('claiming a route pays cards and spends cars, but scores nothing by itself', () => {
   const g = setup(2, 3);
   const p = g.players[g.turn];
   const route = E.MAP.routes.find((r) => r.length === 3 && r.color !== 'gray');
@@ -61,7 +61,7 @@ test('claiming a route pays cards, scores and spends cars', () => {
   p.hand.express = 1;
   assert.deepEqual(E.paymentOptions(g, p.id, route.id).map((o) => o.colour), [route.color]);
   E.claimRoute(g, p.id, route.id, route.color);
-  assert.equal(p.routePoints, 4);
+  assert.equal(p.score, 0);
   assert.equal(p.cars, 42);
   assert.equal(p.hand[route.color], 0);
   assert.equal(p.hand.express, 0);
@@ -131,11 +131,30 @@ test('random matches always end with consistent scores', () => {
     assert.equal(g.phase, 'over', 'seed ' + seed);
     for (const row of g.result.rows) {
       const p = g.players.find((x) => x.id === row.id);
-      assert.equal(row.routePoints, p.routes.reduce((s, r) => s + E.ROUTE_POINTS[E.ROUTES[r].length], 0));
+      // Only connected tickets score during play; unfinished ones cost at the end.
+      assert.equal(p.score, row.ticketPoints);
+      assert.equal(row.total, row.ticketPoints - row.missedPoints + row.bonus);
       assert.equal(p.cars, 45 - p.routes.reduce((s, r) => s + E.ROUTES[r].length, 0));
       assert.ok(p.cars >= 0);
     }
     assert.ok(g.result.winners.length >= 1);
     assert.ok(g.result.rows.some((row) => row.bonus === 10));
   }
+});
+
+test('connecting a ticket scores its points straight away, and tells the room only the points', () => {
+  const g = setup(2, 7);
+  const index = g.turn;
+  const p = g.players[index];
+  const direct = (t) => E.MAP.routes.find((r) => r.length <= 6 && ((r.a === t.a && r.b === t.b) || (r.a === t.b && r.b === t.a)));
+  const ticket = Object.values(E.TICKETS).find(direct);
+  assert.ok(ticket, 'some ticket has a direct route');
+  const route = direct(ticket);
+  p.tickets.push(ticket.id);
+  p.hand.express = 6;
+  E.claimRoute(g, p.id, route.id, 'express');
+  assert.equal(p.score, ticket.points);
+  const scored = E.publicView(g).events.find((e) => e.kind === 'ticket_scored');
+  assert.equal(scored.points, ticket.points);
+  assert.equal(scored.ticket, undefined);
 });
