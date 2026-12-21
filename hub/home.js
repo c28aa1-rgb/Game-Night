@@ -129,6 +129,112 @@
     resetJoin();
     code.select();
   });
+  // Read the room code from any game's QR on the TV. A home-screen web app
+  // can't receive links from the Camera app, so it scans here instead.
+  const scanner = byId('scanner');
+  const video = scanner.querySelector('video');
+  const scanHint = byId('scan-hint');
+  const cancel = byId('scan-cancel');
+  const pointAt = scanHint.textContent;
+  const valid = new RegExp('^' + code.pattern + '$');
+  let stopScan = null;
+  let reader;
+
+  function roomFromScan(text) {
+    const raw = String(text || '').trim();
+    if (valid.test(raw)) return raw.toUpperCase();
+    try {
+      const url = new URL(raw);
+      const param = url.searchParams.get('room') || url.searchParams.get('join');
+      if (param && valid.test(param)) return param.toUpperCase();
+      const short = url.pathname.match(/\/j\/([A-Za-z0-9]{2,8})\/?$/);
+      if (short) return short[1].toUpperCase();
+    } catch { /* not a link */ }
+    return null;
+  }
+
+  function loadReader() {
+    reader ||= new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/Game-Night/hub/vendor/jsqr.js';
+      script.onload = () => window.jsQR ? resolve(window.jsQR) : reject(new Error());
+      script.onerror = () => { reader = null; reject(new Error()); };
+      document.head.append(script);
+    });
+    return reader;
+  }
+
+  function cameraTrouble(message) {
+    scanHint.textContent = message;
+    cancel.textContent = 'Type the code';
+  }
+
+  async function startScan() {
+    scanHint.textContent = pointAt;
+    cancel.textContent = 'Cancel';
+    scanner.showModal();
+    let stopped = false;
+    let stream = null;
+    let frame = 0;
+    stopScan = () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      stream?.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+    };
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return cameraTrouble('This browser can’t use the camera. Type the code from the TV instead.');
+    }
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    try {
+      const [decode, media] = await Promise.all([
+        loadReader(),
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }),
+      ]);
+      stream = media;
+      if (stopped) return stopScan();
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      const tick = () => {
+        if (stopped) return;
+        if (video.readyState >= 2 && video.videoWidth) {
+          const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const image = context.getImageData(0, 0, canvas.width, canvas.height);
+          const found = decode(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' });
+          const value = found?.data && roomFromScan(found.data);
+          if (value) {
+            navigator.vibrate?.(30);
+            scanner.close();
+            code.value = value;
+            byId('join').click();
+            byId('entry').requestSubmit();
+            return;
+          }
+          if (found?.data) scanHint.textContent = 'That QR code isn’t a Game Night room. Point at the one on the TV.';
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    } catch (problem) {
+      if (stopped) return;
+      cameraTrouble(problem?.name === 'NotAllowedError'
+        ? 'Camera access is off. Allow it in Settings, or type the code from the TV.'
+        : 'The camera couldn’t start. Type the code from the TV instead.');
+    }
+  }
+
+  byId('scan').addEventListener('click', startScan);
+  scanner.addEventListener('close', () => stopScan?.());
+  cancel.addEventListener('click', () => {
+    const typeInstead = cancel.textContent !== 'Cancel';
+    scanner.close();
+    if (typeInstead) byId('join').click();
+  });
+
   const invite = new URLSearchParams(location.search).get('room');
   if (invite && new RegExp('^' + code.pattern + '$').test(invite)) {
     code.value = invite.toUpperCase();
