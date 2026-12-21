@@ -31,10 +31,13 @@
 <link rel="icon" type="image/svg+xml" href="/hub/favicon.svg" />
 <link rel="apple-touch-icon" sizes="180x180" href="/hub/apple-touch-icon.png" />
 <meta name="theme-color" content="#0c1420" />
+<link rel="manifest" href="/hub/manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Game Night" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <link rel="preload" href="/hub/fonts/bowlby.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="/hub/tv-guide/launcher.css" />
 <link rel="stylesheet" href="/hub/home.css" />
-<script defer src="/hub/tv-guide/launcher.js"></script>
 <script defer src="/hub/home.js"></script>
 </head>
 <body>
@@ -57,9 +60,9 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
           Join a room
         </button>
-        <button class="action secondary" type="button" data-tv-guide aria-haspopup="dialog">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13.5" rx="2.5"/><path d="M8 21h8M12 17.5V21"/></svg>
-          TV setup
+        <button class="action secondary" type="button" id="scan" aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 7h4v4H7zM13 13h4v4h-4zM13 7h4M7 13v4h4"/></svg>
+          Scan TV code
         </button>
       </div>
     </div>
@@ -95,6 +98,12 @@
       <p role="alert" id="error"></p>
       <button class="action" type="submit">Join game →</button>
     </form>
+  </dialog>
+  <dialog id="scanner" aria-label="Scan the QR code on the TV">
+    <video playsinline muted autoplay></video>
+    <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p id="scan-hint" role="status">Point your camera at the QR code on the TV.</p>
+    <button class="action" type="button" id="scan-cancel">Cancel</button>
   </dialog>
   <dialog id="choice" aria-labelledby="choice-title">
     <button class="close" type="button" aria-label="Close">×</button>
