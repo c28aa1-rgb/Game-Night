@@ -455,7 +455,10 @@ summary{cursor:pointer;font-weight:700}
 .ld-roster>div.current{border-color:var(--gold);background:#412d16;color:var(--gold)}
 .ld-roster>div.lost{background:#6d241b;border-color:var(--second)}
 .ld-roster>div>span{color:var(--gold);letter-spacing:.14em;font-size:.85em}
-.ld-roster .ld-row{font-size:min(2.75vw,5vh);margin-bottom:.12em;animation:ld-toss .47s .32s both}
+/* Size revealed dice to each player's box, so five always fit side by side. */
+.ld-roster>div{container-type:inline-size}
+.ld-roster .ld-row{font-size:min(15cqi,2.75vw,5vh);flex-wrap:wrap;margin-bottom:.12em;animation:ld-toss .47s .32s both}
+.ld-anyone{margin:.6em 0 0;color:var(--gold);font-weight:700}
 .ld-count{font:900 min(3.3vw,5vh)/1.4 DM;gap:.5em;color:var(--gold)}
 .ld-win{width:min(95%,900px);padding:6vh 3vw;background:radial-gradient(ellipse at top,#ad5829,#401d13 80%)}
 .ld-win .ld-row{font-size:min(11vw,14vh);color:var(--gold);gap:.6em;margin-bottom:.3em;animation:ld-toss .65s both}
@@ -466,7 +469,7 @@ summary{cursor:pointer;font-weight:700}
  [data-page=tv] .ld-roster{display:flex;flex-wrap:wrap;justify-content:center;font-size:min(1.8vw,3.1vh)}
  [data-page=tv] .ld-roster>div{width:19%}
 }
-@media(max-width:800px){.frontier{grid-template-columns:100%;gap:1.6rem}.ld-roster .ld-row{font-size:5vw}}
+@media(max-width:800px){.frontier{grid-template-columns:100%;gap:1.6rem}.ld-roster .ld-row{font-size:min(15cqi,5vw)}}
 [data-page=play] .ld-table{padding:1.25vh 0;box-shadow:none;border:none;width:min(100%,480px);gap:1.15vh}
 [data-page=play] .ld-table>.eyebrow{letter-spacing:.07em}
 [data-page=play] .ld-center{min-height:0;gap:5px}
@@ -512,3 +515,17 @@ summary{cursor:pointer;font-weight:700}
 [data-page=tv] .reveal .atlas .gallery{width:min(91vw,calc(var(--cols) * 32vh));gap:1.25vh}
 [data-page=tv] .reveal .art button{max-width:32vh;margin:auto}
 [data-page=tv] .reveal .atlas .gallery:has(>:nth-child(6)) .art button{max-width:19vh}
+/* Out of turn, the Liar button sits on its own above the table. */
+.ld-table>.ld-call{width:100%;min-height:56px;margin:.4em 0;font-size:1.2rem;font-weight:950;background:#af321e;border:1px solid #ff9573;color:#fff;border-radius:14px}
+/* Host settings in the lobby, such as starting dice. */
+.settings{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem}
+.stepper{display:flex;align-items:center;gap:.6rem;padding:.4rem .5rem .4rem .9rem;border-radius:99px;background:#0d0b14b0;border:1px solid #fff3;font-weight:700}
+.stepper button{width:2.4rem;height:2.4rem;min-height:0;padding:0;border-radius:50%;font-size:1.3rem;line-height:1}
+.stepper b{min-width:1.6em;text-align:center;font-size:1.3rem;color:var(--gold)}
+.setting{margin:0;color:var(--gold)}
+.setting b{color:inherit}
+/* The phone's dice tumble while they roll. */
+.ld-hand.rolling .ld-die,.ld-hand.rolling .ld-back{animation:ld-tumble 1s cubic-bezier(.2,.7,.3,1) both}
+.ld-hand.rolling .ld-die:nth-child(2n),.ld-hand.rolling .ld-back:nth-child(2n){animation-duration:.85s;animation-direction:reverse}
+@keyframes ld-tumble{0%{transform:translateY(-.5em) rotate(-200deg) scale(.7);opacity:.3}35%{transform:translateY(.1em) rotate(40deg)}55%{transform:translateY(-.15em) rotate(-15deg)}75%{transform:translateY(0) rotate(6deg)}100%{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.ld-hand.rolling .ld-die,.ld-hand.rolling .ld-back{animation:none}}
