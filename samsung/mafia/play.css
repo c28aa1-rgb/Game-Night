@@ -218,6 +218,7 @@ body.phone {
    -------------------------------------------------------------------------- */
 
 .hostpanel {
+  scroll-margin-top: 5rem;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -432,3 +433,8 @@ body.phone.is-night .card { background: #080C0E; }
   from { opacity: 0; transform: translate(-50%, 10px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+
+#mafia-count-label { margin: 0 0 .45rem; }
+#mafia-count button { flex: 1; min-height: 44px; padding: .5rem .2rem; font-size: 1rem; }
+#mafia-count button:first-child { flex: 1.6; }
+#mafia-count button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }

@@ -398,14 +398,29 @@ function renderHostPanel() {
     button.querySelector('.toggle__state').textContent = on ? 'On' : 'Off';
   }
 
-  // The Godfather takes a Mafia slot, and below seven players there is only one
-  // — turning the only Mafia into a Godfather would mean no scan could ever
-  // come back positive.
-  const godfatherUseless = pub.players.length < 7;
+  const counts = el('mafia-count');
+  el('mafia-count-panel').hidden = !pub.maxMafia;
+  if (pub.maxMafia && counts.childElementCount !== pub.maxMafia + 1) {
+    counts.replaceChildren();
+    for (let n = 0; n <= pub.maxMafia; n++) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = n || 'Auto';
+      button.addEventListener('click', () => send('set_config', { mafiaCount: n || null }));
+      counts.append(button);
+    }
+  }
+  Array.from(counts.children).forEach((button, n) => {
+    const selected = n === (config.mafiaCount ?? 0);
+    button.classList.toggle('is-on', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+
+  const godfatherUseless = pub.mafiaCount < 2;
   const godfather = panel.querySelector('.toggle[data-key="godfather"]');
   godfather.classList.toggle('is-muted', godfatherUseless);
   el('godfather-note').textContent = godfatherUseless
-    ? 'A Mafia member who reads innocent. Needs 7+ players — inactive at this size.'
+    ? 'A Mafia member who reads innocent. Inactive until there are at least 2 Mafia.'
     : 'A Mafia member who reads innocent. Takes one Mafia slot.';
 
   for (const button of panel.querySelectorAll('#setup-length button')) {
@@ -416,7 +431,7 @@ function renderHostPanel() {
   el('start-btn').disabled = !enough;
   el('setup-brief').textContent = enough
     ? `${pub.players.length} players · ${pub.mafiaCount} Mafia`
-    : `${pub.minPlayers - pub.players.length} more to begin`;
+    : `${pub.minPlayers - pub.players.length} more to begin · ${pub.mafiaCount} Mafia`;
 }
 
 function townRow(player, meta, extraClass = '') {
