@@ -11,7 +11,15 @@ function read() {
   }
 }
 
+// The name every Game Night game shares, so a phone only types it once.
+const SHARED_NAME = "arcade.name";
+
 let state = read();
+try {
+  if (!state.name) state.name = localStorage.getItem(SHARED_NAME) || "";
+} catch {
+  /* storage unavailable */
+}
 if (!state.deviceId) {
   state.deviceId = crypto.randomUUID?.() || `d-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   persist();
@@ -28,6 +36,13 @@ function persist() {
 function update(patch) {
   state = { ...state, ...patch };
   persist();
+  if (patch.name) {
+    try {
+      localStorage.setItem(SHARED_NAME, patch.name);
+    } catch {
+      /* storage unavailable */
+    }
+  }
   subs.forEach((f) => f());
 }
 

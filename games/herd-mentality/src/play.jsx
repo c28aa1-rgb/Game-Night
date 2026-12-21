@@ -6,6 +6,8 @@ import {
 import { createRoot } from 'react-dom/client';
 
 const PLAYER_NAME_KEY = 'herd-mentality.player-name';
+// Every Game Night game shares this one, so a phone only types its name once.
+const SHARED_NAME = 'arcade.name';
 
 function PhoneApp() {
   const initialCode = roomFromUrl();
@@ -57,6 +59,7 @@ function PhoneApp() {
     if (result.error) return setNotice(result.error);
     localStorage.setItem(seatKey(result.code), result.playerId);
     localStorage.setItem(PLAYER_NAME_KEY, playerName);
+    localStorage.setItem(SHARED_NAME, playerName);
     window.history.replaceState({}, '', `/herd-mentality/play?room=${result.code}`);
   }
 
@@ -95,7 +98,7 @@ function PhoneApp() {
 }
 
 function JoinScreen({ code: initialCode, connected, notice, onJoin }) {
-  const [name, setName] = useState(() => localStorage.getItem(PLAYER_NAME_KEY) || '');
+  const [name, setName] = useState(() => localStorage.getItem(SHARED_NAME) || localStorage.getItem(PLAYER_NAME_KEY) || '');
   const [code, setCode] = useState(initialCode);
   const [busy, setBusy] = useState(false);
 

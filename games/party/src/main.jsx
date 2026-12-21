@@ -18,6 +18,8 @@ const key = room => game + '.seat.' + room;
 const tvKey = game + '.screen';
 const root = document.getElementById('root');
 const lastName = 'party.player';
+// Every Game Night game shares this one, so a phone only types its name once.
+const sharedName = 'arcade.name';
 const toPlay = room => url + 'play/?room=' + encodeURIComponent(room);
 
 if (page === 'start' && api) {
@@ -35,9 +37,10 @@ function Join({ send }) {
       if (!result?.playerId) return;
       localStorage.setItem(key(result.code), result.playerId);
       localStorage.setItem(lastName, data.name.trim());
+      localStorage.setItem(sharedName, data.name.trim());
       history.replaceState(null, '', toPlay(result.code));
     }}>
-      <label>Your name<input name="name" required maxLength="18" autoComplete="name" placeholder="Your name" defaultValue={localStorage.getItem(lastName) || ''} /></label>
+      <label>Your name<input name="name" required maxLength="18" autoComplete="name" placeholder="Your name" defaultValue={localStorage.getItem(sharedName) || localStorage.getItem(lastName) || ''} /></label>
       <label>Room code<input name="code" required autoComplete="off" placeholder="ABCD" defaultValue={code} maxLength="4" pattern="[A-Za-z]{4}" /></label>
       <button className="primary">Join game</button>
     </form>
