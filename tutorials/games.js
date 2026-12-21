@@ -352,6 +352,49 @@ export const GAME_TUTORIALS = {
     ],
   },
 
+  'express-lines': {
+    name: 'Express Lines',
+    eyebrow: 'Lay track across the city.',
+    accent: '#C8412F',
+    accent2: '#F2C53D',
+    tvShot: shot('express-lines', 'tv'),
+    phoneShot: shot('express-lines', 'phone'),
+    slides: [
+      {
+        title: 'Keep the destination tickets you want to race for',
+        body: 'Each ticket names two stops on the map. Keep at least two of your first three. Your tickets are secret, so only your phone shows them.',
+        facts: ['A connected ticket adds its points at the end.', 'An unfinished ticket subtracts them.'],
+        scene: { layout: 'phone', phases: [
+          { label: 'Your phone deals three tickets', phone: shot('express-lines', 'phone', 'tickets'), tv: shot('express-lines', 'tv', 'tickets') },
+        ] },
+      },
+      {
+        title: 'On your turn, do one thing',
+        body: 'Take two train cards from the face-up row or the pile, claim one route, or draw three new tickets and keep at least one.',
+        facts: ['A face-up Express card counts as both of your draws.', 'Express cards are wild and pay for any colour.'],
+        scene: { layout: 'pair', phases: [
+          { label: 'The face-up row and the pile sit at your thumb' },
+          { label: 'The TV shows whose turn it is' },
+        ] },
+      },
+      {
+        title: 'Claim a route with matching cards',
+        body: 'Routes you can pay for light up on your phone. Tap one and pay with cards of its colour. Gray routes take any one colour. Longer routes are worth far more.',
+        facts: ['1, 2, 4, 7, 10 or 15 points for routes of 1 to 6 cars.', 'With two or three players only one track of a double route can be used.'],
+        scene: { layout: 'pair', phases: [
+          { label: 'Tap a lit route to see how to pay', phone: shot('express-lines', 'phone', 'claim'), tv: shot('express-lines', 'tv', 'claim') },
+        ] },
+      },
+      {
+        title: 'Run out of trains and the game ends',
+        body: 'When someone finishes a turn with two or fewer cars left, everyone gets one last turn. Then tickets are scored and the longest continuous line earns ten bonus points.',
+        facts: ['Ties go to the player who connected the most tickets.'],
+        scene: { layout: 'tv', phases: [
+          { label: 'Routes, tickets and the longest line add up', tv: shot('express-lines', 'tv', 'results') },
+        ] },
+      },
+    ],
+  },
   chameleon: {
     name: 'Chameleon',
     eyebrow: 'Know the word—or pretend you do.',

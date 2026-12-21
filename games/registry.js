@@ -150,6 +150,18 @@ module.exports = [
     status: 'draft',
   },
   {
+    id: 'express-lines',
+    name: 'Express Lines',
+    tagline: 'Lay track across the city. Connect your tickets before the cars run out.',
+    players: '2–5 players · TV + phones',
+    age: '8+',
+    time: '30–60 min',
+    accent: '#C8412F',
+    art: '/hub/art/express-lines.webp',
+    basePath: '/express-lines',
+    type: 'node',
+  },
+  {
     id: 'draft',
     name: 'Draft Night',
     tagline: 'Spin the wheel, split the room into two, three or four teams.',
