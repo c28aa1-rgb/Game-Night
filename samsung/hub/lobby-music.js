@@ -237,7 +237,7 @@ window.LobbyMusic = (() => {
     },
 
     /*
-     * EXPRESS LINES — #C8412F, signal red on a painted harbour map. A warm
+     * TICKET TO RIDE — #C8412F, signal red on a painted harbour map. A warm
      * D major with a steady, slightly quick pulse: the rhythm of rails under
      * a carriage, with room left for the claim chimes on top.
      */
