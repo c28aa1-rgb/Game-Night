@@ -161,6 +161,8 @@ module.exports = [
     basePath: '/express-lines',
     type: 'node',
   },
+  // Draft Night and Karaoke always stay the last two games on the hub.
+  // Add new games above this line. scripts/pages.test.cjs checks the order.
   {
     id: 'draft',
     name: 'Draft Night',
