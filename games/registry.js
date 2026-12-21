@@ -151,7 +151,7 @@ module.exports = [
   },
   {
     id: 'express-lines',
-    name: 'Express Lines',
+    name: 'Ticket to Ride',
     tagline: 'Lay track across the city. Connect your tickets before the cars run out.',
     players: '2–5 players · TV + phones',
     age: '8+',
@@ -171,6 +171,7 @@ module.exports = [
     time: '10–25 min',
     accent: '#FFB548',
     art: '/hub/art/liars-dice.webp',
+    status: 'draft',
     basePath: '/liars-dice',
     type: 'node',
   },

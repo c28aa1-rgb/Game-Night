@@ -143,7 +143,7 @@ function Cartouche() {
     <g transform="translate(44 40)" className="el-cartouche">
       <path d="M0 18Q0 0 18 0H352Q370 0 370 18V140Q370 158 352 158H18Q0 158 0 140Z" fill="#F6EBCF" stroke={INK} strokeWidth="2.5" />
       <path d="M10 24Q10 10 24 10H346Q360 10 360 24V134Q360 148 346 148H24Q10 148 10 134Z" fill="none" stroke={INK} strokeWidth="1" opacity=".55" />
-      <text x="185" y="72" textAnchor="middle" className="el-title">Express Lines</text>
+      <text x="185" y="72" textAnchor="middle" className="el-title">Ticket to Ride</text>
       <path d="M70 92H300" stroke="#C8412F" strokeWidth="2" />
       <path d="M180 92l5-5 5 5-5 5z" fill="#C8412F" />
       <text x="185" y="124" textAnchor="middle" className="el-subtitle">New York and its neighbours</text>
@@ -283,7 +283,7 @@ export function Board({
   const marked = new Set(ticketStops || []);
 
   return (
-    <svg className={`el-board ${className}`} viewBox={`0 0 ${MAP.width} ${MAP.height}`} role="img" aria-label="Express Lines map of New York City and its neighbours">
+    <svg className={`el-board ${className}`} viewBox={`0 0 ${MAP.width} ${MAP.height}`} role="img" aria-label="Ticket to Ride map of New York City and its neighbours">
       <defs>
         {PLAYERS.map((p) => (
           <linearGradient key={p.id} id={`el-car-${p.id}`} x1="0" y1="0" x2="0" y2="1">

@@ -1,4 +1,4 @@
-/* Build Express Lines's TV and phone React clients into game-local browser bundles. */
+/* Build the Ticket to Ride TV and phone React clients into game-local browser bundles. */
 const esbuild = require('esbuild');
 const path = require('path');
 

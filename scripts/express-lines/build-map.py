@@ -1,6 +1,6 @@
 """
 Builds games/express-lines/map.json: the painted land, the stops, the routes
-and the destination tickets for Express Lines.
+and the destination tickets for Ticket to Ride.
 
     pip install shapely
     python3 scripts/express-lines/build-map.py

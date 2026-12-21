@@ -353,7 +353,7 @@ export const GAME_TUTORIALS = {
   },
 
   'express-lines': {
-    name: 'Express Lines',
+    name: 'Ticket to Ride',
     eyebrow: 'Lay track across the city.',
     accent: '#C8412F',
     accent2: '#F2C53D',
