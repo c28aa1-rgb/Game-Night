@@ -158,6 +158,7 @@ module.exports = [
     time: '30–60 min',
     accent: '#C8412F',
     art: '/hub/art/express-lines.webp',
+    status: 'draft',
     basePath: '/express-lines',
     type: 'node',
   },
