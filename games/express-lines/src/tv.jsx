@@ -162,6 +162,17 @@ function Toast({ toast, state }) {
   );
 }
 
+// The short address players can type: the Game Night home page, where
+// Join a room takes any code.
+function siteOf(url) {
+  try {
+    const link = new URL(url);
+    return (link.host + link.pathname.replace(/\/(?:express-lines|j)\/.*$/, '')).replace(/\/$/, '');
+  } catch {
+    return 'the Game Night site';
+  }
+}
+
 function Lobby({ state, join }) {
   const players = state?.players || [];
   const host = players.find((p) => p.isHost);
@@ -171,12 +182,16 @@ function Lobby({ state, join }) {
       <p className="tv-lobby__lede">Claim rail lines across the city, connect your tickets and run the longest line.</p>
       <div className="tv-join">
         {join?.qr ? <img src={join.qr} alt="QR code to join on a phone" /> : <div className="tv-join__qr" />}
-        <div>
-          <p>Scan to join, or open</p>
-          <b className="tv-join__url">{join?.url?.replace(/^https?:\/\//, '').replace(/\?.*$/, '') || 'the Game Night site'}</b>
-          <p>and enter</p>
-          <b className="tv-join__code">{state?.code}</b>
-        </div>
+        {join ? (
+          <div className="tv-join__how">
+            <p>Scan to join, or go to</p>
+            <b className="tv-join__url">{siteOf(join.url).split(/(?=\/)/).map((part) => <span key={part}>{part}</span>)}</b>
+            <p>and enter the code</p>
+          </div>
+        ) : (
+          <p className="tv-join__how">Getting the join link ready…</p>
+        )}
+        <b className="tv-join__code">{state?.code}</b>
       </div>
       <ul className="tv-roster" aria-label="Players">
         {PLAYERS.map((seat) => {
