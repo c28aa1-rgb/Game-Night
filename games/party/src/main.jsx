@@ -71,12 +71,27 @@ function Lobby({ s, send }) {
           <b>{p.name}</b><em>{!p.connected ? 'Away' : s.host === p.id ? 'Host' : s.me === p.id ? 'You' : ''}</em>
         </Entrance>)}
       </div>
+      <Settings s={s} send={send} />
       {own(s) ? <>
         {offline && <p>Remove offline seats in Players or wait for them to return.</p>}
         <button className="primary" disabled={!!need} onClick={() => send('start')}>{need || 'Start game'}</button>
       </> : <p className="status">{need || (host ? host + ' starts the game' : 'Waiting for a host')}</p>}
     </section>
   </div>;
+}
+
+// Host settings such as starting dice: a stepper for the host, a note for everyone else.
+function Settings({ s, send }) {
+  if (!s.options) return null;
+  return <div className="settings">{Object.entries(s.options).map(([key, option]) => {
+    const value = s.settings?.[key] ?? option.value;
+    return own(s) ? <div className="stepper" key={key}>
+      <span>{option.label}</span>
+      <button aria-label={'Fewer ' + option.label.toLowerCase()} disabled={value <= option.min} onClick={() => send('settings', { [key]: value - 1 })}>−</button>
+      <b aria-live="polite">{value}</b>
+      <button aria-label={'More ' + option.label.toLowerCase()} disabled={value >= option.max} onClick={() => send('settings', { [key]: value + 1 })}>+</button>
+    </div> : <p className="setting" key={key}>{option.label}: <b>{value}</b></p>;
+  })}</div>;
 }
 
 function Ending({ s, send }) {

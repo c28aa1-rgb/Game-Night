@@ -12,8 +12,12 @@ function roll(g) {
   turn(g, 'bid');
 }
 
+// The host picks how many dice everyone starts with.
+const settings = { dice: { label: 'Starting dice', min: 1, max: 10, value: 5 } };
+
 function start(g) {
-  g.scores = Object.fromEntries(g.ids.map(id => [id, 5]));
+  const dice = g.settings?.dice || settings.dice.value;
+  g.scores = Object.fromEntries(g.ids.map(id => [id, dice]));
   g.active = g.ids[0];
   roll(g);
 }
@@ -25,21 +29,36 @@ function next(g, id) {
 }
 
 function submit(g, id, { action, face, qty }) {
-  if (g.phase !== 'bid' || id !== g.active) return 'Wait for your turn.';
+  if (g.phase !== 'bid') return 'Wait for the next round.';
+  // Anyone still holding dice can call Liar on the standing bid, except
+  // whoever made it. Bids still go round the table in turn.
+  if (action === 'liar') {
+    if (!g.bid) return 'Make a bid first.';
+    if (!g.scores[id]) return 'You’re out of dice.';
+    if (id === g.bid.id) return 'You can’t call Liar on your own bid.';
+    return challenge(g, id);
+  }
+  if (id !== g.active) return 'Wait for your turn.';
   if (action === 'bid') {
     if (!faces.includes(face) || !Number.isInteger(qty) ||
-        qty < minimum(g.bid, face) || qty > g.total) return 'Choose a higher claim.';
+        qty < minimum(g.bid, face) || qty > g.total) return 'Choose a higher bid.';
     g.bid = { id, face, qty };
     g.active = next(g, id);
     turn(g, 'bid');
     return;
   }
-  if (action !== 'liar' || !g.bid) return 'Make a claim first.';
+  return 'Make a bid or call Liar.';
+}
+
+function challenge(g, id) {
   const actual = Object.values(g.hands).flat().filter(d => matches(d, g.bid.face)).length;
-  const loser = actual >= g.bid.qty ? id : g.bid.id;
+  const right = actual < g.bid.qty;
+  const loser = right ? g.bid.id : id;
   g.scores[loser]--;
-  g.result = { caller: id, loser, actual };
-  g.active = g.scores[loser] ? loser : next(g, loser);
+  g.result = { caller: id, loser, actual, right };
+  // A caller who catches a liar always starts the next round. Otherwise the
+  // loser does, or the next player along if that cost them their last die.
+  g.active = right ? id : g.scores[loser] ? loser : next(g, loser);
   turn(g, 'reveal', 10);
 }
 
@@ -58,4 +77,4 @@ function view(g, me) {
   return visible;
 }
 
-module.exports = { min: 2, max: 10, start, submit, advance, view };
+module.exports = { min: 2, max: 10, settings, start, submit, advance, view };

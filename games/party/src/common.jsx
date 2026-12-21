@@ -9,10 +9,10 @@ export const own = s => s.host === s.me;
 
 const rules = {
   'liars-dice': [
-    'Everyone rolls five hidden dice. Claim how many dice across the whole table show a face from 2 to 6. Ones are wild and count toward any claim.',
-    'Raise the quantity or keep it and pick a higher face. You can bluff!',
-    'Call “Liar!” to reveal all dice. If there are at least as many matches as claimed, you lose a die. Otherwise the last bidder loses one.',
-    'Roll again. The loser opens, or the next player if they’re out. Last player with dice wins.',
+    'Everyone rolls hidden dice (five each, or however many the host picks). Bid how many dice across the whole table show a face from 2 to 6. Ones are wild and count toward any bid.',
+    'On your turn, raise the quantity or keep it and pick a higher face. You can bluff!',
+    'Anyone can call “Liar!” on the latest bid at any time, except the player who made it. All dice are revealed. If there are at least as many matches as bid, the caller loses a die. Otherwise the bidder loses one.',
+    'Roll again. A caller who catches a liar starts the next round; otherwise the loser does, or the next player if they’re out. Last player with dice wins.',
   ],
   'quiplash': [
     'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',

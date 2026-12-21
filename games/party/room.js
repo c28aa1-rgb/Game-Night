@@ -35,7 +35,9 @@ module.exports = function install(id, rules) {
     do {
       code = Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('');
     } while (!codes.claim(code, id, base + '/play'));
-    const room = { code, key: randomUUID(), tv, players: [], hostId: null, game: null };
+    // Games can offer host settings, like Liar's Dice's starting dice.
+    const settings = Object.fromEntries(Object.entries(rules.settings || {}).map(([k, o]) => [k, o.value]));
+    const room = { code, key: randomUUID(), tv, players: [], hostId: null, game: null, settings };
     rooms.set(code, room);
     return room;
   }
@@ -61,6 +63,7 @@ module.exports = function install(id, rules) {
       phase: game?.phase || 'lobby', turn: game?.turn || 0, match: game?.match,
       remaining: game?.deadline ? Math.max(0, game.deadline - Date.now()) : null,
       round: game?.round, scores: game?.scores, winners: game?.winners,
+      settings: room.settings, options: rules.settings,
     };
     // Build a separate projection for each recipient. Never send the game object.
     function send(socketId, me) {
@@ -183,9 +186,20 @@ module.exports = function install(id, rules) {
       if (room.players.length < rules.min) return 'More players needed.';
       if (room.players.some(p => !p.connected)) return 'Remove offline seats or wait for them to reconnect.';
       const ids = shuffle(room.players.map(p => p.id));
-      room.game = { match: randomUUID(), ids, turn: 0, round: 1 };
+      room.game = { match: randomUUID(), ids, turn: 0, round: 1, settings: { ...room.settings } };
       room.deck ??= rules.createDeck?.();
       rules.start(room.game, room.deck);
+      broadcast(room);
+    });
+
+    on('settings', data => {
+      if (!current() || seat()?.id !== room.hostId || room.game) return 'Only the host can change settings in the lobby.';
+      for (const [key, option] of Object.entries(rules.settings || {})) {
+        const value = data[key];
+        if (value === undefined) continue;
+        if (!Number.isInteger(value) || value < option.min || value > option.max) return 'Choose ' + option.min + ' to ' + option.max + '.';
+        room.settings[key] = value;
+      }
       broadcast(room);
     });
 

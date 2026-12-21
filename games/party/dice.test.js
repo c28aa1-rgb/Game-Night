@@ -45,7 +45,8 @@ test('ones count across hands, ties favor bidder, only reveal exposes all hands'
     const loser = qty > 4 ? 'p0' : 'p1';
     assert.equal(g.scores[loser], 4);
     advance(g);
-    assert.equal(g.active, loser);
+    // p1 called: a right caller starts, and a wrong caller lost, so p1 starts either way.
+    assert.equal(g.active, 'p1');
     assert.equal(g.hands[loser].length, 4);
     assert.equal(g.bid, null);
     assert.equal(view(g,null).hands, undefined);
@@ -74,4 +75,45 @@ test('complete games with 2–10 players skip eliminated seats and end with one 
     assert.equal(g.scores[g.winners[0]], remaining);
     assert.equal(g.deadline, null);
   }
+});
+
+test('anyone holding dice can call Liar at any time, except on their own claim', () => {
+  const g = match(4);
+  g.hands = { p0: [2,2,3,4,5], p1: [6,6,6,6,6], p2: [3,3,3,3,3], p3: [4,4,4,4,4] };
+  assert.equal(g.active, 'p0');
+  claim(g, 6, 2);
+  assert.equal(g.active, 'p1');
+  assert.ok(submit(g, 'p0', { action: 'liar' }), 'the bidder cannot call their own claim');
+  g.scores.p3 = 0;
+  assert.ok(submit(g, 'p3', { action: 'liar' }), 'a player with no dice cannot call');
+  g.scores.p3 = 5;
+  assert.ok(submit(g, 'p2', { action: 'bid', qty: 7, face: 2 }), 'claims still wait for your turn');
+  // p3 calls out of turn: only two 2s exist, so p0 lied and p3 starts next round.
+  assert.equal(submit(g, 'p3', { action: 'liar' }), undefined);
+  assert.equal(g.result.caller, 'p3');
+  assert.equal(g.result.loser, 'p0');
+  assert.equal(g.result.right, true);
+  assert.equal(g.scores.p0, 4);
+  assert.ok(submit(g, 'p2', { action: 'liar' }), 'only the first call counts');
+  advance(g);
+  assert.equal(g.active, 'p3');
+});
+
+test('a wrong call out of turn costs the caller, who then starts', () => {
+  const g = match(3);
+  g.hands = { p0: [2,2,2,1,5], p1: [6,6,6,6,6], p2: [3,3,3,3,3] };
+  claim(g, 3, 2);
+  assert.equal(submit(g, 'p2', { action: 'liar' }), undefined);
+  assert.equal(g.result.loser, 'p2');
+  assert.equal(g.result.right, false);
+  advance(g);
+  assert.equal(g.active, 'p2');
+});
+
+test('the host can choose how many dice everyone starts with', () => {
+  const g = { ids: ['p0', 'p1', 'p2'], round: 1, turn: 0, settings: { dice: 3 } };
+  start(g);
+  assert.deepEqual(Object.values(g.scores), [3, 3, 3]);
+  assert.equal(g.total, 9);
+  assert.ok(Object.values(g.hands).every(hand => hand.length === 3));
 });

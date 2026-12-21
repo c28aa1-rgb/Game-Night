@@ -165,7 +165,7 @@ module.exports = [
   {
     id: 'liars-dice',
     name: 'Liar’s Dice',
-    tagline: 'Shake your cup. Raise the claim. Catch a bluff.',
+    tagline: 'Shake your cup. Raise the bid. Catch a bluff.',
     players: '2–10 players · TV + phones',
     age: '8+',
     time: '10–25 min',
