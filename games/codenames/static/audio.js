@@ -268,16 +268,17 @@ function sceneOutput() {
   return output;
 }
 
-export function playAssassin(pan = 0) {
+export function playAssassin(pan, impact) {
   if (!ensureContext()) return;
   const output = sceneOutput();
-  // Paper rising, a downward minor chord, then the rubber stamp at 730ms.
-  burst({ output, duration: .52, from: 300, to: 2400, attack: .32, gain: .09, pan });
-  tone({ output, freq: 147, freqEnd: 73.4, type: "triangle", duration: 1.8, gain: .18, attack: .14 });
-  tone({ output, freq: 349, freqEnd: 293.7, duration: 1.3, delay: .24, gain: .075, attack: .16 });
-  burst({ output, type: "lowpass", duration: .15, from: 2300, to: 180, gain: .24, delay: .73 });
-  tone({ output, freq: 155, freqEnd: 55, duration: .37, gain: .27, delay: .73, attack: .003 });
-  tone({ output, freq: 110, type: "triangle", duration: 1.2, gain: .09, delay: .74 });
+  // Paper rising, a downward minor chord, then the rubber stamp at contact.
+  burst({ output, duration: .8, from: 300, to: 2400, attack: .46, gain: .09, pan });
+  tone({ output, freq: 147, freqEnd: 73.4, type: "triangle", duration: 2.5, gain: .18, attack: .14 });
+  tone({ output, freq: 349, freqEnd: 293.7, duration: 1.8, delay: .24, gain: .075, attack: .16 });
+  burst({ output, type: "lowpass", duration: .15, from: 2300, to: 180, gain: .24, delay: impact });
+  tone({ output, freq: 155, freqEnd: 55, duration: .37, gain: .27, delay: impact, attack: .003 });
+  tone({ output, freq: 110, type: "triangle", duration: 1.2, gain: .09, delay: impact + .01 });
+  burst({ output, duration: .42, from: 1900, to: 280, attack: .12, gain: .055, delay: 2.55, pan });
   return () => output.disconnect();
 }
 
