@@ -68,12 +68,11 @@ html, body { height: 100%; overflow: hidden; background: var(--night); overscrol
 .ph-tray { flex: none; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); background: var(--paper-deep); box-shadow: 0 -2px 0 rgba(44,36,27,.2), 0 -10px 24px rgba(0,0,0,.12); }
 .ph-hand { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; min-height: 86px; align-items: center; }
 .ph-hand { gap: 5px; }
-.ph-hand .el-card { --w: 40px; }
-.ph-hand .el-card__count { min-width: 18px; height: 18px; font-size: 12px; line-height: 14px; }
+.ph-hand { padding: 4px 6px 10px 2px; }
+.ph-hand .el-card { --w: 42px; flex: none; }
 .ph-moves { border-top: 2px dashed rgba(44,36,27,.18); padding-top: 10px; }
-.ph-market { display: grid; grid-template-columns: repeat(5, 1fr) 1.2fr; gap: 6px; align-items: center; }
-.ph-market .el-card { --w: 100%; aspect-ratio: 1; }
-.ph-market .el-card__car { width: 70%; }
+.ph-market { display: grid; grid-template-columns: repeat(5, minmax(0, 54px)) 1fr; gap: 6px; align-items: center; }
+.ph-market .el-card { --w: 100%; }
 .ph-deck { height: 100%; display: grid; place-items: center; gap: 4px; padding: 6px 4px; border: 0; border-radius: 9px; background: var(--night); color: var(--paper);
   font-size: 12px; font-weight: 800; line-height: 1.15; cursor: pointer; box-shadow: 0 3px 0 #0E181C; }
 .ph-deck span { width: 26px; height: 32px; border-radius: 4px; background: #2F62B0; border: 2px solid #FBF3DD; box-shadow: 3px 3px 0 #FBF3DD; }

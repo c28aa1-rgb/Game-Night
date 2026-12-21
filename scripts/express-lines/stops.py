@@ -37,7 +37,7 @@ STOPS = {
   'white-plains': ('White Plains', 41.034, -73.763, 'westchester'),
   'port-chester': ('Port Chester', 41.002, -73.666, 'westchester'),
   'greenwich': ('Greenwich', 41.030, -73.610, 'connecticut'),
-  'stamford': ('Stamford', 41.053, -73.540, 'connecticut'),
+  'stamford': ('Stamford', 41.035, -73.540, 'connecticut'),
   # Long Island
   'great-neck': ('Great Neck', 40.800, -73.728, 'long-island'),
   'mineola': ('Mineola', 40.749, -73.640, 'long-island'),
@@ -53,7 +53,6 @@ STOPS = {
   'newark': ('Newark', 40.736, -74.172, 'new-jersey'),
   'elizabeth': ('Elizabeth', 40.664, -74.211, 'new-jersey'),
   'secaucus': ('Secaucus', 40.789, -74.057, 'new-jersey'),
-  'fort-lee': ('Fort Lee', 40.851, -73.970, 'new-jersey'),
   'hackensack': ('Hackensack', 40.886, -74.043, 'new-jersey'),
   'paterson': ('Paterson', 40.917, -74.172, 'new-jersey'),
   'montclair': ('Montclair', 40.816, -74.209, 'new-jersey'),

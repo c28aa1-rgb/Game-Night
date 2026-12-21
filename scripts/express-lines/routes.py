@@ -7,7 +7,7 @@ washington-heights riverdale
 lower-manhattan jersey-city =
 midtown hoboken =
 midtown secaucus
-washington-heights fort-lee =
+hackensack washington-heights =
 lower-manhattan downtown-brooklyn =
 lower-manhattan williamsburg
 midtown long-island-city =
@@ -17,7 +17,6 @@ yankee-stadium fordham
 riverdale fordham
 riverdale yonkers =
 fordham hunts-point
-hunts-point yankee-stadium
 fordham pelham-bay
 hunts-point pelham-bay
 pelham-bay new-rochelle
@@ -78,7 +77,6 @@ bayonne elizabeth
 newark montclair
 montclair paterson
 paterson hackensack
-hackensack fort-lee
 montclair secaucus
 bay-ridge bayonne ~
 stamford oyster-bay ~

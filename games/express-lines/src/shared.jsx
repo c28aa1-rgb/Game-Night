@@ -67,50 +67,103 @@ export function claimSeats(state) {
   return out;
 }
 
-export function Mark({ kind, size = 22, color = 'currentColor' }) {
-  const s = size;
-  const paths = {
-    circle: <circle cx="12" cy="12" r="7" />,
-    triangle: <path d="M12 4l8 15H4z" />,
-    square: <rect x="5" y="5" width="14" height="14" rx="2" />,
-    leaf: <path d="M5 19C5 10 10 5 20 4c-1 10-6 15-15 15zM5 19l8-8" />,
-    wave: <path d="M3 10q4-5 9 0t9 0M3 16q4-5 9 0t9 0" fill="none" strokeWidth="2.6" />,
-    star: <path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16l-5.4 3.2 1.3-6-4.5-4 6-.6z" />,
-    moon: <path d="M15 3a9 9 0 1 0 6 12A7 7 0 0 1 15 3z" />,
-    bolt: <path d="M13 2L5 14h6l-1 8 8-12h-6z" />,
-    diamond: <path d="M12 2l9 10-9 10-9-10z" />,
-  };
+const MARK_PATHS = {
+  circle: <circle cx="12" cy="12" r="7" />,
+  triangle: <path d="M12 4l8 15H4z" />,
+  square: <rect x="5" y="5" width="14" height="14" rx="2" />,
+  leaf: <path d="M5 19C5 10 10 5 20 4c-1 10-6 15-15 15zM5 19l8-8" />,
+  wave: <path d="M3 10q4-5 9 0t9 0M3 16q4-5 9 0t9 0" fill="none" strokeWidth="2.6" />,
+  star: <path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16l-5.4 3.2 1.3-6-4.5-4 6-.6z" />,
+  moon: <path d="M15 3a9 9 0 1 0 6 12A7 7 0 0 1 15 3z" />,
+  bolt: <path d="M13 2L5 14h6l-1 8 8-12h-6z" />,
+  diamond: <path d="M12 2l9 10-9 10-9-10z" />,
+};
+
+function MarkShape({ kind, color }) {
   return (
-    <svg width={s} height={s} viewBox="0 0 24 24" fill={kind === 'wave' ? 'none' : color} stroke={color} strokeWidth="1.2" strokeLinejoin="round" aria-hidden="true">
-      {paths[kind]}
+    <g fill={kind === 'wave' ? 'none' : color} stroke={color} strokeWidth="1.2" strokeLinejoin="round">{MARK_PATHS[kind]}</g>
+  );
+}
+
+export function Mark({ kind, size = 22, color = 'currentColor' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><MarkShape kind={kind} color={color} /></svg>
+  );
+}
+
+// A train card, drawn as one SVG so it stays crisp from the phone hand to the TV.
+// The carriage is the same on every card; the colour, the corner mark and the
+// name tell them apart, so colour-blind players can still read a hand.
+const RAINBOW = ['#D23B2E', '#EE8A2A', '#F2C53D', '#4E9A3E', '#219C99', '#2F62B0', '#7A4CA8'];
+
+function CardArt({ colour, small }) {
+  const info = CARD[colour] || CARD.gray;
+  const express = colour === 'express';
+  const panel = express ? '#24232B' : info.fill;
+  const body = express ? '#F2C53D' : '#FBF3DD';
+  const glass = express ? '#24232B' : info.fill;
+  const text = express ? '#FBF3DD' : info.ink;
+  const id = `el-card-${colour}`;
+  const pip = express ? '#24232B' : colour === 'yellow' ? '#9A7410' : info.fill;
+  return (
+    <svg className="el-card__art" viewBox="0 0 100 140" aria-hidden="true">
+      <defs>
+        <radialGradient id={`${id}-sheen`} cx=".28" cy=".18" r=".9">
+          <stop offset="0" stopColor="#fff" stopOpacity=".38" />
+          <stop offset=".55" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity=".22" />
+        </radialGradient>
+        <clipPath id={`${id}-clip`}><rect x="6" y="6" width="88" height="85" rx="6" /></clipPath>
+      </defs>
+      <rect x="1" y="1" width="98" height="138" rx="10" fill="#FBF3DD" stroke="#2C241B" strokeWidth="2" />
+      <rect x="6" y="6" width="88" height="128" rx="6" fill={panel} />
+      {express && (
+        <g clipPath={`url(#${id}-clip)`}>
+          {[...RAINBOW, ...RAINBOW].map((c, i) => {
+            const a0 = (i / 14) * Math.PI * 2 - Math.PI / 2;
+            const a1 = a0 + (Math.PI * 2) / 14 + 0.01;
+            const p = (a) => `${50 + 120 * Math.cos(a)} ${70 + 120 * Math.sin(a)}`;
+            return <path key={i} d={`M50 70L${p(a0)}L${p(a1)}Z`} fill={c} />;
+          })}
+        </g>
+      )}
+      <rect x="6" y="6" width="88" height="128" rx="6" fill={`url(#${id}-sheen)`} />
+      {!small && <rect x="10.5" y="10.5" width="79" height="119" rx="4" fill="none" stroke={text} strokeOpacity=".4" strokeWidth="1" />}
+
+      <g transform={small ? 'translate(0 4)' : undefined}>
+        <line x1="12" y1="91" x2="88" y2="91" stroke={text} strokeOpacity=".55" strokeWidth="2" />
+        {[16, 26, 36, 46, 56, 66, 76].map((x) => <rect key={x} x={x} y="91" width="5" height="3" fill={text} opacity=".35" />)}
+        <rect x="12" y="74" width="4" height="5" rx="1" fill="#2C241B" />
+        <rect x="84" y="74" width="4" height="5" rx="1" fill="#2C241B" />
+        <rect x="18" y="50" width="64" height="7" rx="3.5" fill="#2C241B" opacity=".85" />
+        <rect x="15" y="55" width="70" height="30" rx="6" fill={body} stroke="#2C241B" strokeWidth="2" />
+        {[0, 1, 2, 3].map((i) => <rect key={i} x={20.5 + i * 15.5} y="60" width="11" height="10" rx="2" fill={glass} stroke="#2C241B" strokeWidth="1.2" />)}
+        <rect x="15" y="74" width="70" height="3.5" fill={express ? '#C8412F' : info.fill} />
+        {[26, 37, 63, 74].map((x) => <circle key={x} cx={x} cy="86" r="4.6" fill="#2C241B" stroke={body} strokeWidth="1.4" />)}
+      </g>
+
+      {(small ? [21] : [21, 79]).map((cx) => (
+        <g key={cx}>
+          <circle cx={cx} cy="21" r="10" fill="#FBF3DD" stroke="#2C241B" strokeWidth="1.4" />
+          <g transform={`translate(${cx - 8} 13) scale(.667)`}><MarkShape kind={info.mark} color={pip} /></g>
+        </g>
+      ))}
+      {!small && <text x="50" y="119" textAnchor="middle" className="el-card__name" fill={text}>{info.name}</text>}
     </svg>
   );
 }
 
-// A train card. The car drawing is the same on every card; the colour and the
-// mark tell them apart, so colour-blind players can still read a hand.
 export function Card({ colour, count, small = false, dim = false, onClick, disabled, label }) {
   const info = CARD[colour] || CARD.gray;
-  const express = colour === 'express';
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag
-      className={`el-card${small ? ' is-small' : ''}${dim ? ' is-dim' : ''}${express ? ' is-express' : ''}`}
-      style={{ '--fill': info.fill }}
+      className={`el-card${small ? ' is-small' : ''}${dim ? ' is-dim' : ''}${colour === 'express' ? ' is-express' : ''}`}
       onClick={onClick} disabled={disabled} type={onClick ? 'button' : undefined}
       aria-label={label || `${info.name} card${count ? `, ${count}` : ''}`}
     >
-      <span className="el-card__mark"><Mark kind={info.mark} size={small ? 16 : 22} color={info.ink} /></span>
-      <svg className="el-card__car" viewBox="0 0 80 40" aria-hidden="true">
-        <rect x="4" y="6" width="72" height="24" rx="5" fill={express ? '#2B2A2E' : 'rgba(0,0,0,.18)'} />
-        <rect x="9" y="11" width="14" height="9" rx="2" fill={express ? '#F2C53D' : 'rgba(255,255,255,.55)'} />
-        <rect x="27" y="11" width="14" height="9" rx="2" fill={express ? '#F2C53D' : 'rgba(255,255,255,.55)'} />
-        <rect x="45" y="11" width="14" height="9" rx="2" fill={express ? '#F2C53D' : 'rgba(255,255,255,.55)'} />
-        <circle cx="18" cy="33" r="4.5" fill="rgba(0,0,0,.45)" />
-        <circle cx="62" cy="33" r="4.5" fill="rgba(0,0,0,.45)" />
-      </svg>
+      <CardArt colour={colour} small={small} />
       {count !== undefined && <b className="el-card__count">{count}</b>}
-      {!small && <span className="el-card__name">{info.name}</span>}
     </Tag>
   );
 }

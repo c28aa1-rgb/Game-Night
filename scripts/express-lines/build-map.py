@@ -113,7 +113,7 @@ for sid, (name, lat, lon, region) in STOPS.items():
     x, y = project(lon, lat)
     stops[sid] = {'name': name, 'x': round(x, 1), 'y': round(y, 1), 'region': region}
 
-UNIT = 54  # board pixels per car
+UNIT = 58  # board pixels per car
 COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'black']
 rnd = random.Random(11)
 routes = []
@@ -131,7 +131,7 @@ for line in ROUTES.strip().splitlines():
         routes.append({'id': rid, 'a': a, 'b': b, 'length': length, 'lane': lane,
                        'pair': partner, 'ferry': kind == '~', 'color': 'gray' if kind == '~' else None})
 
-GRAY_SHARE = 0.24
+GRAY_SHARE = 0.40
 load_ = Counter(); at = defaultdict(set)
 grays = [r for r in routes if r['color'] == 'gray']
 target_gray = round(len(routes) * GRAY_SHARE)
@@ -143,7 +143,7 @@ for r in sorted([r for r in routes if not r['color']], key=lambda r: (-r['length
         if c in banned: continue
         if c == 'gray':
             if len(grays) >= target_gray or (partner and partner['color'] == 'gray'): continue
-            score = 18 + rnd.random() * 10
+            score = 6 + rnd.random() * 18
         else:
             clash = (c in at[r['a']]) + (c in at[r['b']])
             score = clash * 60 + load_[c] + rnd.random() * 3

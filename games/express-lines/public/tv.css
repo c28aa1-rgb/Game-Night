@@ -83,7 +83,6 @@ html, body { overflow: hidden; background: #0E181C; }
 .tv-market { padding: 16px; border-radius: 16px; background: rgba(0,0,0,.22); }
 .tv-market__row { display: flex; justify-content: space-between; perspective: 600px; }
 .tv-market .el-card { --w: 76px; }
-.tv-market .el-card__name { font-size: 11px; bottom: 5px; }
 .tv-market__piles { display: flex; gap: 14px; margin-top: 14px; }
 .tv-pile { flex: 1; display: flex; align-items: center; gap: 12px; font: 700 30px/1 var(--slab); color: #FFE7A8; }
 .tv-pile small { font: 700 15px/1.1 var(--sans); color: rgba(246,235,207,.65); max-width: 8ch; }

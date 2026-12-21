@@ -12,10 +12,11 @@ const GAP = 5;
 
 // Labels sit to the right of a stop unless a neighbour or the coast is there.
 const LABELS = {
+  'washington-heights': [-16, 16, 'end'], hackensack: [-16, -12, 'end'],
   'lower-manhattan': [-18, 6, 'end'], midtown: [-18, -10, 'end'], 'central-park': [-17, -4, 'end'],
-  harlem: [-17, 6, 'end'], 'washington-heights': [-10, -19, 'end'], riverdale: [-16, -10, 'end'],
+  harlem: [-17, 6, 'end'], riverdale: [-16, -10, 'end'],
   hoboken: [-17, -9, 'end'], 'jersey-city': [-17, 10, 'end'], bayonne: [-16, 12, 'end'],
-  'fort-lee': [-15, 17, 'end'], secaucus: [-16, -10, 'end'], hackensack: [-16, -10, 'end'],
+  secaucus: [-16, -10, 'end'],
   newark: [-17, -10, 'end'], elizabeth: [-16, 14, 'end'], montclair: [-16, -10, 'end'], paterson: [-16, -10, 'end'],
   'downtown-brooklyn': [-16, 14, 'end'], 'park-slope': [-17, 8, 'end'], 'bay-ridge': [-16, 12, 'end'],
   'coney-island': [0, 32, 'middle'], rockaway: [0, 32, 'middle'], 'long-beach': [0, 32, 'middle'],
@@ -115,10 +116,9 @@ const Terrain = memo(function Terrain() {
 
 function WaterLabels() {
   const items = [
-    ['Long Island Sound', 1090, 330, -12],
+    ['Long Island Sound', 1100, 335, -14],
     ['Atlantic Ocean', 1290, 1172, -3],
-    ['Hudson River', 545, 250, -68],
-    ['Jamaica Bay', 760, 1094, 0],
+    ['Hudson River', 592, 160, -64],
   ];
   return items.map(([text, x, y, rot]) => (
     <text key={text} x={x} y={y} transform={`rotate(${rot} ${x} ${y})`} className="el-water">{text}</text>
@@ -127,12 +127,12 @@ function WaterLabels() {
 
 function RegionLabels() {
   const items = [
-    ['New Jersey', 150, 690], ['Westchester', 700, 140], ['Connecticut', 1450, 130],
-    ['Long Island', 1380, 900], ['Brooklyn', 568, 1092], ['Queens', 990, 800],
-    ['The Bronx', 790, 432], ['Staten Island', 225, 1030],
+    ['New Jersey', 215, 420], ['Westchester', 760, 160, -10], ['Connecticut', 1450, 130],
+    ['Long Island', 1380, 910], ['Brooklyn', 610, 985], ['Queens', 748, 806],
+    ['The Bronx', 808, 352, -4, 26], ['Staten Island', 210, 1060],
   ];
-  return items.map(([text, x, y, rot = 0]) => (
-    <text key={text} x={x} y={y} transform={`rotate(${rot} ${x} ${y})`} className="el-region">{text}</text>
+  return items.map(([text, x, y, rot = 0, size]) => (
+    <text key={text} x={x} y={y} transform={`rotate(${rot} ${x} ${y})`} className="el-region" style={size ? { fontSize: size } : undefined}>{text}</text>
   ));
 }
 
@@ -180,7 +180,7 @@ function Landmarks() {
       <Icon x={1180} y={420} s={1.1}>
         <path d="M-16 8H16L11 15H-11Z" fill="#C8412F" /><path d="M0 8V-18L13 6Z" fill="#F6EBCF" /><path d="M-2 6L-12 6 -2-12Z" fill="#F6EBCF" />
       </Icon>
-      <Icon x={1010} y={240} s={0.9}>
+      <Icon x={1030} y={420} s={0.9}>
         <path d="M-16 8H16L11 15H-11Z" fill="#2F62B0" /><path d="M0 8V-18L13 6Z" fill="#F6EBCF" />
       </Icon>
       <Icon x={1420} y={1060} s={1.1}>
@@ -193,7 +193,7 @@ function Landmarks() {
         <path d="M-6-8H6L0-16Z" fill={INK} /><path d="M8-12L26-18M8-10L26-4" strokeWidth="1.2" opacity=".7" />
       </Icon>
       {/* Midtown skyline */}
-      <Icon x={560} y={700} s={0.8}>
+      <Icon x={594} y={626} s={0.7}>
         <path d="M-14 0V-26H-6V0M-4 0V-44L0-52 4-44V0M6 0V-20H14V0" fill="#F6EBCF" strokeWidth="1.6" />
       </Icon>
     </g>
@@ -225,23 +225,27 @@ function Slot({ x, y, w, angle, fill, stroke, dash }) {
 
 function Car({ x, y, w, angle, player, delay, animate }) {
   const p = PLAYERS[player] || PLAYERS[0];
-  const window = Math.max(4, (w - 14) / 3);
-  const H = SLOT_H + 5;
+  const H = SLOT_H + 2;
+  const L = w + 1;
+  const left = x - L / 2;
+  const top = y - H / 2;
+  const vents = L > 30 ? 3 : 2;
+  const ventW = Math.max(3, (L - 18 - (vents - 1) * 3) / vents);
   return (
     <motion.g
-      initial={animate ? { opacity: 0, scale: 1.8, y: -26 } : false}
+      initial={animate ? { opacity: 0, scale: 1.7, y: -24 } : false}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ type: 'spring', stiffness: 520, damping: 22, delay }}
       style={{ transformOrigin: `${x}px ${y}px`, transformBox: 'view-box' }}
     >
       <g transform={`rotate(${angle} ${x} ${y})`}>
-        {/* A raised piece: cream halo, a dark underside, then the painted car. */}
-        <rect x={x - w / 2 - 2.5} y={y - H / 2 - 2.5} width={w + 5} height={H + 7} rx="6" fill="#FBF3DD" />
-        <rect x={x - w / 2} y={y - H / 2 + 3} width={w} height={H} rx="4.5" fill={p.dark} />
-        <rect x={x - w / 2} y={y - H / 2} width={w} height={H} rx="4.5" fill={p.fill} stroke={p.dark} strokeWidth="1.5" />
-        <rect x={x - w / 2 + 3} y={y - H / 2 + 2} width={w - 6} height="4" rx="2" fill={p.light} opacity=".85" />
-        {[0, 1, 2].map((i) => (
-          <rect key={i} x={x - w / 2 + 5 + i * (window + 2)} y={y - 1} width={window} height="6" rx="1.2" fill="#FBF3DD" opacity=".9" />
+        <rect x={left + 1.5} y={top + 3.5} width={L} height={H} rx="5" fill="#2A1E12" opacity=".35" />
+        {/* buffers: they meet the next car's, so a route reads as one coupled train */}
+        <rect x={left - 2.5} y={y - 3.5} width={L + 5} height="7" rx="2" fill="#2C241B" />
+        <rect x={left} y={top} width={L} height={H} rx="5" fill={`url(#el-car-${p.id})`} stroke="#2C241B" strokeWidth="1.6" />
+        <rect x={left + 3} y={top + 2.6} width={L - 6} height="2" rx="1" fill="#FFFDF5" opacity=".55" />
+        {Array.from({ length: vents }, (_, i) => (
+          <rect key={i} x={left + 9 + i * (ventW + 3)} y={y - 2.5} width={ventW} height="5.5" rx="1.2" fill="#FFF3D6" stroke={p.dark} strokeWidth=".8" />
         ))}
       </g>
     </motion.g>
@@ -280,6 +284,15 @@ export function Board({
 
   return (
     <svg className={`el-board ${className}`} viewBox={`0 0 ${MAP.width} ${MAP.height}`} role="img" aria-label="Express Lines map of New York City and its neighbours">
+      <defs>
+        {PLAYERS.map((p) => (
+          <linearGradient key={p.id} id={`el-car-${p.id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={p.fill} />
+            <stop offset=".6" stopColor={p.fill} />
+            <stop offset="1" stopColor={p.dark} />
+          </linearGradient>
+        ))}
+      </defs>
       <Terrain />
       {selectable && (
         <g className="el-lit" pointerEvents="none">
