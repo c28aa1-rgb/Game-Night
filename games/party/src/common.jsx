@@ -27,8 +27,8 @@ const rules = {
   ],
   'dixit': [
     'Take turns as storyteller. Pick a painting and give it a clue. Earn 3 stars if some but not all guessers find it.',
-    'Everyone else plays a lookalike. A random painting called the mirage slips into the gallery too.',
-    'Find the story for 2 stars and the mirage for 1. Get 1 more for every guess your lookalike attracts. Most stars after everyone tells a story wins.',
+    'Everyone else plays a lookalike, then votes for the storyteller’s painting. You can’t vote for your own.',
+    'Find the story for 2 stars. Get 1 more for every guess your lookalike attracts. Most stars after everyone tells a story wins.',
   ],
 };
 

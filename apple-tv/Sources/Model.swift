@@ -136,7 +136,6 @@ struct Room: Decodable {
     let options: Ballot?
     let gallery: [Int]?
     let choices: [String: Int]?
-    let mirage: Int?
     let clue, teller: String?
     let director, `operator`, result: String?
     let light, dark: Int?

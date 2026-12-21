@@ -105,7 +105,7 @@ struct PartyBoard: View {
                         Media.artwork("Cards/\(card)").scaledToFit().frame(width: 238, height: 238)
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                             .overlay(RoundedRectangle(cornerRadius: 16).stroke(story ? Color.gold : Color.clear, lineWidth: 6))
-                        Text(label(card, index, owner, story)).display(25).lineLimit(1)
+                        Text(label(index, owner, story)).display(25).lineLimit(1)
                             .foregroundStyle(story ? Color.gold : Color.paper)
                     }
                 }
@@ -113,15 +113,14 @@ struct PartyBoard: View {
         }
         if !reveal {
             let selecting = room.phase == "guess"
-            Text(selecting ? "Find the story and the mirage." : room.phase == "decoy" ? "Pick a lookalike on your phone." : "The storyteller goes first.")
+            Text(selecting ? "Find the storyteller’s painting." : room.phase == "decoy" ? "Pick a lookalike on your phone." : "The storyteller goes first.")
             Tag("\(ready) / \(room.players.count - (selecting ? 1 : 0)) ready")
         } else {
             Text("★ Story   •   Round points beside each painter").font(.system(size: 26))
         }
     }
 
-    private func label(_ card: Int, _ index: Int, _ owner: String?, _ story: Bool) -> String {
-        if room.mirage == card { return "Mirage" }
+    private func label(_ index: Int, _ owner: String?, _ story: Bool) -> String {
         guard let owner else { return String(index + 1) }
         return (story ? "★ " : "") + room.name(owner) + "  +\(room.points?[owner] ?? 0)"
     }

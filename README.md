@@ -138,8 +138,8 @@ the start screen or during a round for the scoring and win conditions.
   movie-title encore based on a popular line.
 - Secret Hitler supports 5–10 agents. Elect an operator, route a private signal
   and debate a witness report. Three lit districts or three outages decide it.
-- Dixit supports 3–8 players. Each gallery includes one extra painting,
-  the mirage. Find the storyteller’s painting and spot the mirage.
+- Dixit supports 3–8 players. Each player contributes one painting. Everyone
+  except the storyteller votes for the painting that inspired the clue.
 
 The game folders contain server rules in `engine.js` and round views in
 `game.jsx`. Shared room code and React components live under `games/party/`.
