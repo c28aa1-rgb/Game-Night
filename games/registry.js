@@ -147,7 +147,6 @@ module.exports = [
     art: '/hub/art/dixit.webp',
     basePath: '/dixit',
     type: 'node',
-    status: 'draft',
   },
   {
     id: 'express-lines',
@@ -171,7 +170,6 @@ module.exports = [
     time: '10–25 min',
     accent: '#FFB548',
     art: '/hub/art/liars-dice.webp',
-    status: 'draft',
     basePath: '/liars-dice',
     type: 'node',
   },
