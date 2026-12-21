@@ -65,6 +65,13 @@ html[data-tv-guide-theme="herd-mentality"] .gn-tv-launcher {
   --gn-tv-accent: var(--hay, #f6c95d);
   --gn-tv-hover: var(--barn, #101b2a);
 }
+html[data-tv-guide-theme="express-lines"] .gn-tv-launcher {
+  --gn-tv-bg: var(--paper, #f6ebcf);
+  --gn-tv-text: var(--ink, #2c241b);
+  --gn-tv-border: var(--ink, #2c241b);
+  --gn-tv-accent: var(--signal, #c8412f);
+  --gn-tv-hover: var(--paper-deep, #e9d5a6);
+}
 html[data-tv-guide-theme="codenames"] .gn-tv-launcher {
   --gn-tv-bg: var(--table, #1b2530);
   --gn-tv-text: var(--film, #e9e5db);

@@ -1,0 +1,23 @@
+.start { position: relative; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); align-items: center; gap: 4vw;
+  padding: 6vh 6vw; background: var(--paper); overflow: hidden; }
+.start__map { position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 3px var(--ink), 0 12px 0 rgba(44,36,27,.25), 0 30px 60px rgba(0,0,0,.2); rotate: -1.2deg; }
+.start__map .el-board { height: auto; }
+.start .back { position: absolute; left: max(18px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); color: var(--ink-soft); font-weight: 800; text-decoration: none; }
+.start h1 { margin: 0; font: 700 clamp(48px, 6vw, 96px)/.92 var(--slab); }
+.start__lede { margin: 18px 0 28px; max-width: 34ch; font-size: clamp(17px, 1.3vw, 21px); line-height: 1.45; color: var(--ink-soft); }
+.start nav { display: grid; gap: 14px; }
+.start nav a { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 16px; text-decoration: none;
+  background: #FBF3DD; color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 0 5px 0 var(--ink); transition: transform .15s; }
+.start nav a:first-child { background: var(--signal); color: #fff; box-shadow: 0 0 0 2px #7E2418, 0 5px 0 #7E2418; }
+.start nav a:hover { transform: translateY(-3px); }
+.start nav strong { display: block; font: 700 26px/1.1 var(--slab); }
+.start nav span { font-weight: 700; font-size: 15px; }
+.start svg.icon { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.start__meta { margin: 22px 0 0; font-weight: 800; color: var(--ink-soft); }
+.start footer { display: flex; gap: 24px; margin-top: 18px; }
+.start footer button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 800; font-size: 15px; cursor: pointer; }
+.start footer svg { width: 20px; height: 20px; fill: none; stroke: var(--signal); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 860px) {
+  .start { grid-template-columns: 1fr; padding: 64px 20px 28px; gap: 28px; align-content: start; }
+  .start__map { order: 2; }
+}

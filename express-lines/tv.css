@@ -1,0 +1,114 @@
+/* The TV: a 1920×1080 stage scaled to the screen. The map is the table;
+   the right-hand rail is the station's departure board. */
+html, body { overflow: hidden; background: #0E181C; }
+.tv { position: fixed; inset: 0; overflow: hidden; }
+.tv__stage {
+  position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform: translate(-50%, -50%) scale(var(--k));
+  display: grid; grid-template-columns: 1424px 1fr; background: var(--night);
+}
+.tv__board { position: relative; height: 1080px; background: var(--sea); overflow: hidden; }
+.tv__side {
+  position: relative; display: flex; flex-direction: column; min-height: 0; padding: 26px 30px 24px;
+  color: var(--paper); background:
+    linear-gradient(180deg, rgba(255,255,255,.04), transparent 140px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 2px, transparent 2px 5px),
+    var(--night);
+  box-shadow: inset 8px 0 0 #0E181C, inset 11px 0 0 var(--brass);
+}
+.tv__bar { display: flex; align-items: center; justify-content: space-between; padding-left: 10px; }
+.tv__code { display: flex; align-items: baseline; gap: 12px; font: 700 40px/1 var(--slab); letter-spacing: .12em; color: #FFE7A8; }
+.tv__code small { font: 700 16px/1 var(--sans); letter-spacing: .02em; color: rgba(246,235,207,.6); }
+
+.tv__gate {
+  position: absolute; inset: 0; z-index: 50; display: grid; place-content: center; gap: 14px; text-align: center; border: 0; cursor: pointer;
+  background: radial-gradient(60% 60% at 50% 45%, rgba(23,37,43,.75), rgba(14,24,28,.96)); color: var(--paper);
+}
+.tv__gate span { font: 700 96px/1 var(--slab); color: #FFE7A8; }
+.tv__gate b { justify-self: center; padding: 18px 42px 15px; border-radius: 99px; background: var(--signal); font: 800 30px/1 var(--sans); box-shadow: 0 6px 0 #7E2418; }
+.tv__gate small { font-size: 22px; color: rgba(246,235,207,.7); }
+.tv__offline { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 40; padding: 12px 24px; border-radius: 99px; background: var(--signal); color: #fff; font-weight: 800; font-size: 22px; }
+
+/* Toasts float over the top of the map like a station announcement. */
+.tv-toast {
+  position: absolute; top: 26px; left: 50%; translate: -50% 0; z-index: 10; display: flex; align-items: center; gap: 16px;
+  max-width: 1100px; padding: 16px 28px 14px 18px; border-radius: 14px; background: #FBF3DD; color: var(--ink);
+  font: 700 28px/1.2 var(--slab); box-shadow: 0 0 0 2px var(--ink), 0 8px 0 rgba(44,36,27,.25), 0 18px 40px rgba(0,0,0,.25);
+}
+.tv-toast__seat { flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--seat); box-shadow: inset 0 -5px 0 var(--seat-dark); }
+.tv-toast b { flex: none; margin-left: 6px; padding: 6px 14px 4px; border-radius: 99px; background: var(--ink); color: #FFE7A8; font: 800 26px/1 var(--sans); }
+.tv-toast.is-alert { background: var(--signal); color: #fff; box-shadow: 0 0 0 2px #7E2418, 0 8px 0 #7E2418, 0 18px 40px rgba(0,0,0,.3); }
+
+/* Lobby */
+.tv-lobby { display: flex; flex-direction: column; flex: 1; padding: 30px 6px 0 10px; }
+.tv-lobby__title { margin: 0; font: 700 76px/.95 var(--slab); color: #FFE7A8; }
+.tv-lobby__lede { margin: 14px 0 26px; font-size: 22px; line-height: 1.4; color: rgba(246,235,207,.78); max-width: 26ch; }
+.tv-join { display: grid; grid-template-columns: 190px 1fr; gap: 22px; align-items: center; padding: 18px; border-radius: 16px; background: #FBF3DD; color: var(--ink); }
+.tv-join img, .tv-join__qr { width: 190px; height: 190px; border-radius: 8px; display: block; background: #EADDBB; }
+.tv-join p { margin: 0; font-size: 17px; color: var(--ink-soft); }
+.tv-join__url { display: block; margin: 2px 0 10px; font: 700 20px/1.2 var(--sans); word-break: break-all; }
+.tv-join__code { display: block; font: 700 64px/1 var(--slab); letter-spacing: .1em; color: var(--signal); }
+.tv-roster { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 10px; }
+.tv-roster li { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 14px; padding: 8px 14px; border-radius: 12px;
+  border: 2px dashed rgba(246,235,207,.18); color: rgba(246,235,207,.4); font: 700 24px/1 var(--slab); }
+.tv-roster li svg { width: 60px; fill: rgba(246,235,207,.15); }
+.tv-roster li.is-in { border: 2px solid transparent; background: rgba(255,255,255,.06); color: var(--paper); }
+.tv-roster li.is-in svg { fill: var(--seat); }
+.tv-roster small { font: 800 14px/1 var(--sans); padding: 5px 9px 3px; border-radius: 99px; background: var(--brass); color: var(--night); }
+.tv-lobby__hint { margin-top: auto; font-size: 19px; color: rgba(246,235,207,.65); }
+
+/* In play */
+.tv-table { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 18px; padding: 20px 0 0 10px; }
+.tv-turn { position: relative; padding: 18px 22px 16px; border-radius: 14px; background: var(--seat, var(--brass)); color: #fff;
+  box-shadow: inset 0 -6px 0 var(--seat-dark, #7A5718); }
+.tv-turn.is-setup { background: #24373E; box-shadow: inset 0 -6px 0 #0E181C; }
+.tv-turn h2 { margin: 0; font: 700 40px/1.05 var(--slab); text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.tv-turn p { margin: 6px 0 0; font-size: 19px; font-weight: 700; opacity: .9; }
+.tv-turn__last { display: inline-block; margin-top: 10px; padding: 6px 12px 4px; border-radius: 99px; background: #FBF3DD; color: var(--signal); font-weight: 800; font-size: 17px; }
+
+.tv-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tv-players li { position: relative; display: grid; grid-template-columns: 18px 1fr auto; grid-template-rows: auto auto; column-gap: 14px; row-gap: 6px;
+  padding: 12px 16px 14px 14px; border-radius: 12px; background: rgba(255,255,255,.05); overflow: hidden; transition: background .3s; }
+.tv-players li.is-turn { background: rgba(255,255,255,.13); box-shadow: inset 0 0 0 2px var(--seat-light); }
+.tv-players li.is-away { opacity: .55; }
+.tv-players__chip { grid-row: span 2; align-self: stretch; border-radius: 5px; background: var(--seat); box-shadow: inset 0 -4px 0 var(--seat-dark); }
+.tv-players__name { font: 700 26px/1.1 var(--slab); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-players__name small { margin-left: 10px; font: 700 14px var(--sans); color: #FFB3A8; }
+.tv-players__score { grid-row: span 2; align-self: center; font: 700 44px/1 var(--slab); color: #FFE7A8; min-width: 64px; text-align: right; }
+.tv-players__stats { display: flex; gap: 18px; font: 700 18px/1 var(--sans); color: rgba(246,235,207,.78); }
+.tv-players__stats span { display: inline-flex; align-items: center; gap: 6px; }
+.tv-players__stats svg { height: 16px; width: auto; fill: currentColor; opacity: .7; }
+.tv-players__cars { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.08); }
+.tv-players__cars i { display: block; height: 100%; background: var(--seat); transition: width .6s; }
+
+.tv-market { padding: 16px; border-radius: 16px; background: rgba(0,0,0,.22); }
+.tv-market__row { display: flex; justify-content: space-between; perspective: 600px; }
+.tv-market .el-card { --w: 76px; }
+.tv-market__piles { display: flex; gap: 14px; margin-top: 14px; }
+.tv-pile { flex: 1; display: flex; align-items: center; gap: 12px; font: 700 30px/1 var(--slab); color: #FFE7A8; }
+.tv-pile small { font: 700 15px/1.1 var(--sans); color: rgba(246,235,207,.65); max-width: 8ch; }
+.tv-pile__stack { width: 32px; height: 42px; border-radius: 5px; background: #2F62B0; box-shadow: 3px 3px 0 #FBF3DD, 6px 6px 0 #2F62B0, 6px 6px 0 2px #FBF3DD; border: 2px solid #FBF3DD; }
+.tv-pile.is-tickets .tv-pile__stack { width: 46px; height: 30px; background: #FBF3DD; box-shadow: 3px 3px 0 #C8412F, 6px 6px 0 #FBF3DD; border-color: #C8412F; }
+.tv-ticker { list-style: none; margin: auto 0 0; padding: 0; min-height: 96px; font-size: 17px; line-height: 1.3; color: rgba(246,235,207,.7); }
+.tv-ticker li { padding: 5px 0; border-top: 1px solid rgba(246,235,207,.1); overflow: hidden; }
+.tv-ticker li:first-child { color: var(--paper); }
+
+/* Results */
+.tv-results { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center end; padding-right: 30px; pointer-events: none;
+  background: linear-gradient(90deg, transparent 40%, rgba(14,24,28,.7) 62%); }
+.tv-results__card { pointer-events: auto; width: 960px; padding: 36px 40px 28px; border-radius: 22px; background: #FBF3DD; color: var(--ink);
+  box-shadow: 0 0 0 3px var(--ink), 0 14px 0 rgba(44,36,27,.3), 0 40px 80px rgba(0,0,0,.4); }
+.tv-results h2 { margin: 0 0 18px; font: 700 56px/1 var(--slab); }
+.tv-results table { width: 100%; border-collapse: collapse; font-size: 26px; }
+.tv-results th, .tv-results td { padding: 12px 10px; text-align: right; border-bottom: 2px dashed rgba(44,36,27,.18); }
+.tv-results thead th { font: 800 17px/1 var(--sans); color: var(--ink-soft); }
+.tv-results th[scope=row] { text-align: left; font: 700 32px/1 var(--slab); white-space: nowrap; }
+.tv-results th:first-child { text-align: left; }
+.tv-results th[scope=row] i { display: inline-block; width: 22px; height: 22px; margin-right: 14px; border-radius: 6px; vertical-align: -2px; background: var(--seat); box-shadow: inset 0 -4px 0 var(--seat-dark); }
+.tv-results td { font: 700 30px/1 var(--slab); }
+.tv-results td small { display: block; margin-top: 4px; font: 700 15px/1 var(--sans); color: var(--ink-soft); }
+.tv-results .is-neg { color: var(--signal); }
+.tv-results__bonus { color: #2F6B2A; }
+.tv-results__total { font-size: 44px !important; }
+.tv-results tr.is-winner { background: linear-gradient(90deg, color-mix(in srgb, var(--seat) 22%, transparent), transparent); }
+.tv-results tr.is-winner .tv-results__total { color: var(--signal); }
+.tv-results p { margin: 22px 0 0; font-size: 18px; color: var(--ink-soft); }

@@ -1,0 +1,81 @@
+@font-face { font-family: 'Overpass'; src: url('/Game-Night/express-lines/fonts/overpass.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Zilla Slab'; src: url('/Game-Night/express-lines/fonts/zilla-slab-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Zilla Slab'; src: url('/Game-Night/express-lines/fonts/zilla-slab-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+:root {
+  --ink: #2C241B;
+  --ink-soft: #6B5A45;
+  --paper: #F6EBCF;
+  --paper-deep: #E9D5A6;
+  --sea: #8DBBBF;
+  --sea-deep: #2F5660;
+  --signal: #C8412F;
+  --brass: #B8862F;
+  --night: #17252B;
+  --slab: 'Zilla Slab', 'Rockwell', Georgia, serif;
+  --sans: 'Overpass', system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--sans); color: var(--ink); background: var(--night); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+
+.el-board { display: block; width: 100%; height: 100%; user-select: none; }
+.el-label {
+  font: 600 17px/1 var(--slab); fill: var(--ink); letter-spacing: .01em;
+  paint-order: stroke; stroke: #FBF3DD; stroke-width: 5px; stroke-linejoin: round;
+}
+.el-region { font: italic 700 34px/1 var(--slab); fill: #6B5236; opacity: .28; letter-spacing: .14em; text-anchor: middle; }
+.el-water { font: italic 600 22px/1 var(--slab); fill: #2F5660; opacity: .6; letter-spacing: .2em; text-anchor: middle; }
+.el-compass-n { font: 700 22px/1 var(--slab); fill: var(--ink); }
+.el-stop.is-ticket .el-label { fill: var(--signal); }
+.el-hit { cursor: pointer; }
+.el-lit { animation: el-lit 1.6s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px rgba(255, 214, 102, .9)); }
+@keyframes el-lit { from { opacity: .55; } to { opacity: 1; } }
+.el-hit.is-open:hover { stroke: rgba(255, 247, 220, .35); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.el-title { font: 700 54px/1 var(--slab); fill: var(--ink); letter-spacing: .01em; }
+.el-subtitle { font: italic 600 21px/1 var(--slab); fill: #6B5236; letter-spacing: .04em; }
+
+/* Train cards: the art is one SVG; the frame only sizes it and carries the count. */
+.el-card {
+  --w: 112px;
+  position: relative; display: block; width: var(--w); aspect-ratio: 5 / 7; padding: 0; border: 0; background: none; color: inherit;
+  filter: drop-shadow(0 3px 0 rgba(44, 36, 27, .3)) drop-shadow(0 8px 10px rgba(0, 0, 0, .18));
+}
+.el-card__art { display: block; width: 100%; height: 100%; overflow: visible; }
+.el-card__name { font: 700 15px/1 var(--slab); letter-spacing: .02em; }
+.el-card__count { position: absolute; right: -4px; bottom: -4px; min-width: 26px; height: 26px; padding: 4px 6px 0; border-radius: 99px;
+  background: #2C241B; color: #FBF3DD; font: 800 15px/18px var(--sans); text-align: center; box-shadow: 0 0 0 2px #FBF3DD; }
+.el-card.is-small { --w: 56px; }
+.el-card.is-small .el-card__count { min-width: 20px; height: 20px; padding: 3px 4px 0; font-size: 12px; line-height: 14px; right: -3px; bottom: -3px; }
+.el-card.is-dim { opacity: .5; }
+.el-card.is-empty { border: 2px dashed rgba(251,243,221,.35); border-radius: 10px; filter: none; }
+button.el-card { cursor: pointer; transition: transform .15s; }
+button.el-card:active { transform: translateY(3px) scale(.97); }
+button.el-card:disabled { cursor: not-allowed; opacity: .45; }
+
+/* Destination tickets: a punched paper ticket with a thumbnail of the map. */
+.el-ticket {
+  position: relative; display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 12px; width: 100%;
+  padding: 8px 14px 8px 8px; text-align: left; border: 0; border-radius: 6px;
+  background: #FBF3DD; color: var(--ink);
+  box-shadow: 0 0 0 1.5px rgba(44,36,27,.35), 0 4px 0 rgba(44,36,27,.18);
+  -webkit-mask: radial-gradient(circle 8px at 0 50%, transparent 98%, #000) , radial-gradient(circle 8px at 100% 50%, transparent 98%, #000);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.el-ticket__map { width: 92px; height: auto; border-radius: 4px; display: block; }
+.el-ticket__stops { display: block; font: 700 18px/1.15 var(--slab); }
+.el-ticket__stops i { font-style: normal; color: var(--signal); }
+.el-ticket__state { display: block; margin-top: 4px; font: 700 12px/1 var(--sans); color: var(--ink-soft); }
+.el-ticket__points { font: 700 30px/1 var(--slab); color: var(--signal); padding-left: 12px; border-left: 2px dashed rgba(44,36,27,.25); min-width: 50px; text-align: center; }
+.el-ticket.is-complete { background: #E4EFD5; }
+.el-ticket.is-complete .el-ticket__state { color: #2F6B2A; }
+.el-ticket.is-complete .el-ticket__points { color: #2F6B2A; }
+button.el-ticket { cursor: pointer; transition: transform .15s, background .15s; }
+button.el-ticket:not(.is-selected) { background: #E4DCC6; color: rgba(44,36,27,.55); }
+button.el-ticket:not(.is-selected) .el-ticket__map { filter: grayscale(1) opacity(.55); }
+button.el-ticket:not(.is-selected) .el-ticket__points { color: rgba(44,36,27,.4); }
+button.el-ticket.is-selected { box-shadow: 0 0 0 3px var(--signal), 0 4px 0 rgba(44,36,27,.25); }

@@ -235,6 +235,25 @@ window.LobbyMusic = (() => {
       pulseMs: 2450,
       sparkleMs: 3300,
     },
+
+    /*
+     * EXPRESS LINES — #C8412F, signal red on a painted harbour map. A warm
+     * D major with a steady, slightly quick pulse: the rhythm of rails under
+     * a carriage, with room left for the claim chimes on top.
+     */
+    'express-lines': {
+      root: 73.42,                                   // D2
+      chords: [[0, 4, 7, 11], [5, 9, 12, 16], [2, 5, 9, 12], [7, 11, 14, 17]],
+      scale: [0, 2, 4, 7, 9],                        // D major pentatonic
+      pad: 'triangle',
+      colour: 1900,
+      level: 0.8,
+      pulseLevel: 0.9,
+      sparkleLevel: 0.7,
+      chordMs: 9600,
+      pulseMs: 1600,
+      sparkleMs: 3200,
+    },
   };
 
   /** The real characters, read off before any aliases are added. */
