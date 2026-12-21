@@ -493,7 +493,7 @@ function renderLobby() {
     ['Detective', config.detective],
     ['Doctor', config.doctor],
     ['Vigilante', config.vigilante],
-    ['Godfather', config.godfather && players.length >= 7],
+    ['Godfather', config.godfather && state.mafiaCount >= 2],
     ['Spotlight', config.spotlight],
   ];
 

@@ -11,8 +11,8 @@ import {
   updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import * as rawSfx from "./audio.js?v=agency2";
-import { deal, showAssassin } from "./motion.js";
+import * as rawSfx from "./audio.js?v=agency3";
+import { deal, showAssassin, assassinDuration } from "./motion.js?v=agency3";
 import { WORD_BANK } from "./words.js";
 
 // The spymaster's phone must never make sound — only the shared board does.
@@ -225,7 +225,6 @@ const anim = {
 
 // End any active presentation on reset, exit or a superseding move.
 let revealTimer;
-let cleanupTimer;
 let stopDeal;
 let stopAssassin;
 
@@ -236,7 +235,6 @@ function cancelDeal() {
 
 function clearBoardEffects() {
   clearTimeout(revealTimer);
-  clearTimeout(cleanupTimer);
   cancelDeal();
   stopAssassin?.();
   stopAssassin = null;
@@ -1650,15 +1648,10 @@ function exposeBoard(room, withSound) {
   if (index >= 0 && animate && view.screen === "spymaster") {
     const card = el.spymasterBoard.children[index];
     card?.animate?.([{ transform: "scale(.94)" }, { transform: "scale(1.05)" },
-      { transform: "scale(1)" }], { duration: 460, easing: "ease-out" });
+      { transform: "scale(1)" }], { duration: 740, easing: "ease-in-out" });
   }
   if (index >= 0 && animate && view.screen === "board") {
     stopAssassin = showAssassin(el.board, index, room.cards[index].word, COLUMNS, sfx);
-    // Let the furthest card finish turning before removing its stagger.
-    cleanupTimer = window.setTimeout(() => {
-      stopAssassin?.();
-      stopAssassin = null;
-    }, 3200);
   }
 
   // Not the spymaster's key board — it already shows every identity, so there
@@ -1678,7 +1671,7 @@ function exposeBoard(room, withSound) {
         celebrateVictory(room.gameResult.winner);
       }
     }
-  }, animate ? (stopAssassin ? 2030 : 820) : 0);
+  }, animate ? (stopAssassin ? assassinDuration : 820) : 0);
 }
 
 /** A team reveals all their own cards outright — the actual win condition,
