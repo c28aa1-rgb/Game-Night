@@ -171,6 +171,7 @@ module.exports = [
     time: '10–25 min',
     accent: '#FFB548',
     art: '/hub/art/liars-dice.webp',
+    status: 'draft',
     basePath: '/liars-dice',
     type: 'node',
   },

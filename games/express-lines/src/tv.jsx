@@ -86,6 +86,8 @@ function App() {
       } else if (e.kind === 'game_over') {
         setTimeout(() => sfx.fanfare(), 600);
       } else if (e.kind === 'market_reset' || e.kind === 'first_turn') {
+        if (e.kind === 'first_turn') sfx.whistle();
+        else sfx.paper(5);
         setToast({ n: e.n, text, player: e.player });
       }
     }
@@ -129,7 +131,7 @@ function App() {
           </aside>
           <AnimatePresence>{result && <Results key="results" state={state} />}</AnimatePresence>
           {!sound && (
-            <button className="tv__gate" type="button" onClick={() => { sfx.unlock(); setSound(true); }}>
+            <button className="tv__gate" type="button" onClick={() => { sfx.unlock(); sfx.chime(); setSound(true); }}>
               <span>Ticket to Ride</span>
               <b>Turn on sound</b>
               <small>The TV plays the station chimes and the train whistles.</small>
