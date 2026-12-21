@@ -10,3 +10,4 @@ node_modules/
 **/xcuserdata/
 
 /apple-tv/PrivateMusic/
+__pycache__/
