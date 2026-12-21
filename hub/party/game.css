@@ -490,3 +490,12 @@ summary{cursor:pointer;font-weight:700}
  [data-page=play] .ld-roster>div{padding:.22em;gap:.12em}
  [data-page=play] .ld-hand{padding:1vh 0 1.5vh}
 }
+
+/* Keep the vote and card lists in seat order without revealing anyone’s pick. */
+.story-status{display:grid;gap:.35em;text-align:left;background:#07132bd9;border:1px solid #ffda914d;border-radius:16px;padding:.65em 1em;max-width:92%;font-size:clamp(1rem,1.45vw,1.6rem)}
+.story-status>div{display:grid;grid-template-columns:9em minmax(0,1fr);gap:.6em}
+.story-status b{color:var(--second)}
+.story-status>div+div b{color:var(--gold)}
+[data-page=tv] .guess .gallery:has(>:nth-child(6)){width:min(85vw,calc(var(--cols) * 24vh))}
+[data-page=play] .story-status{font-size:.9rem;max-width:100%;width:100%}
+[data-page=play] .story-status>div{grid-template-columns:8em minmax(0,1fr)}
