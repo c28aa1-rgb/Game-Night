@@ -173,3 +173,7 @@ dialog#scanner[open] { display:grid; place-items:center }
 #scan-hint { position:absolute; top:max(28px, env(safe-area-inset-top)); left:24px; right:24px; margin:0; text-align:center; font-weight:700; font-size:18px; color:var(--paper); text-shadow:0 1px 3px #000 }
 #scan-cancel { position:absolute; bottom:max(32px, calc(env(safe-area-inset-bottom) + 16px)); left:50%; transform:translateX(-50%) }
 #scan-cancel:hover,#scan-cancel:active { transform:translateX(-50%) }
+
+/* Phones scan the TV's code; computers get the TV setup guide. */
+@media not (pointer: coarse) { #scan { display:none } }
+@media (pointer: coarse) { #tv-setup { display:none } }
