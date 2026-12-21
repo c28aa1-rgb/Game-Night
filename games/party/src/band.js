@@ -72,7 +72,35 @@ export function instruments(ctx, bus, game) {
       else hit(360, 0, .14, .16, 'sine', cue === 'join' ? 960 : 710);
       return;
     }
-    if (game === 'dixit') {
+    if (game === 'liars-dice') {
+      if (cue === 'roll') {
+        // Two shakes inside the cup, then progressively quieter bounces.
+        for (const start of [0, .19]) {
+          hit(780, start, .23, .23, 'noise', 4200);
+          for (let i = 0; i < 5; i++) hit(950 + Math.random() * 800, start + i * .026, .048, .08, 'triangle', 510);
+        }
+        stamp(.4);
+        for (let i = 0; i < 9; i++) {
+          const t = .44 + i * .052 + Math.random() * .035;
+          hit(2600, t, .063, .34 - i * .03, 'noise');
+          hit(620 + Math.random() * 480, t, .09, .14 - i * .014, 'triangle', 360);
+        }
+      } else if (cue === 'raise') {
+        click();
+        hit(280, .03, .22, .18, 'triangle', 560);
+        bells([74], .09);
+      } else if (cue === 'reveal') {
+        stamp(0);
+        hit(1040, .07, .56, .14, 'sine', 320);
+        for (let i = 0; i < 5; i++) click(.43 + i * .065);
+        stamp(.82);
+        bells([57, 64, 69], .84);
+      } else if (cue === 'end') {
+        stamp(0);
+        fanfare(.12);
+        bells([77, 81, 84, 89], .82);
+      }
+    } else if (game === 'dixit') {
       // Flutter of paper, then a glassy chord as each group of cards turns.
       hit(2300, 0, .42, .11, 'noise', 630);
       bells(({ clue: [62, 69, 76], decoy: [69, 73], guess: [66, 71, 74],

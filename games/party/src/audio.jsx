@@ -139,7 +139,8 @@ function mixer(ctx, initial, onFailure) {
       return;
     }
     const result = comedy && verdict(s);
-    const cue = result || (s.phase === 'report' ? s.result :
+    const cue = game === 'liars-dice' && s.phase === 'bid' ? (s.bid ? 'raise' : 'roll') :
+      result || (s.phase === 'report' ? s.result :
       game === 'secret-hitler' && s.phase === 'end' ? (s.dark === 3 ? 'dark' : 'light') : s.phase);
     if (options.effects) scene.sound(cue);
     if (!comedy) return;

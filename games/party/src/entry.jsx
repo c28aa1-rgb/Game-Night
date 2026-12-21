@@ -1,6 +1,7 @@
 import { base, game, info, Poster, Rules } from './common';
 
 const themes = {
+  'liars-dice': { room: 'Around the table', seat: 'You’re in!', loading: 'Shaking the cups…', host: 'Open the table' },
   quiplash: { room: 'Tonight’s lineup', seat: 'You’re on the bill!', loading: 'Testing the mics…', host: 'Host the show' },
   'secret-hitler': { room: 'Personnel roster', seat: 'Access granted', loading: 'Connecting to the Bureau…', host: 'Open control room' },
   dixit: { room: 'The storytellers', seat: 'Your seat is ready', loading: 'Hanging the paintings…', host: 'Open the gallery' },
@@ -32,7 +33,10 @@ export function Landing({ url, toPlay }) {
   return <main className="landing">
     <a className="back" href={base}>← Game Night</a>
     <h1 className="sr">{info.title}</h1>
-    {game === 'quiplash' ? <div className="marquee">
+    {game === 'liars-dice' ? <div className="frontier">
+      <Poster />
+      <section className="ticket"><h2>Call their bluff</h2><p>{info.tagline}</p>{facts}{actions}</section>
+    </div> : game === 'quiplash' ? <div className="marquee">
       <Poster />
       <section className="ticket"><div className="eyebrow">Admit one group</div>{facts}{actions}</section>
     </div> : game === 'secret-hitler' ? <div className="dispatch">
@@ -46,6 +50,7 @@ export function Landing({ url, toPlay }) {
 }
 
 export function PhonePass() {
+  if (game === 'liars-dice') return <><Poster /><h2>Join the table</h2></>;
   if (game === 'dixit') return <><Paintings /><h2>Join the gallery</h2></>;
   if (game === 'secret-hitler') return <><div className="eyebrow">Bureau of Power &nbsp; // &nbsp; ID check</div><Poster /></>;
   return <><Poster /><h2>Get on the bill</h2></>;
@@ -53,7 +58,7 @@ export function PhonePass() {
 
 export function Opening({ message }) {
   return <main className="opening">
-    {game === 'dixit' ? <Paintings /> : game === 'quiplash' ? <><Poster /><Signal /></> :
+    {game === 'liars-dice' ? <Poster /> : game === 'dixit' ? <Paintings /> : game === 'quiplash' ? <><Poster /><Signal /></> :
       <div className="scanner"><div className="eyebrow">Bureau relay &nbsp; // &nbsp; {info.title}</div><Signal /></div>}
     <h2>{theme.loading}</h2>
     <p role="status">{message || 'Opening a room for your group…'}</p>

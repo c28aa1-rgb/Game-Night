@@ -161,6 +161,18 @@ module.exports = [
     basePath: '/express-lines',
     type: 'node',
   },
+  {
+    id: 'liars-dice',
+    name: 'Liar’s Dice',
+    tagline: 'Shake your cup. Raise the claim. Catch a bluff.',
+    players: '2–10 players · TV + phones',
+    age: '8+',
+    time: '10–25 min',
+    accent: '#FFB548',
+    art: '/hub/art/liars-dice.webp',
+    basePath: '/liars-dice',
+    type: 'node',
+  },
   // Draft Night and Karaoke always stay the last two games on the hub.
   // Add new games above this line. scripts/pages.test.cjs checks the order.
   {
