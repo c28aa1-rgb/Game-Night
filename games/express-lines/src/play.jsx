@@ -7,6 +7,7 @@ import {
   Card, ROUTE_POINTS, SHARED_NAME, STORE_KEY, TicketCard, claimSeats, nameOf, routeName, seatOf, useRoomSocket,
 } from './shared';
 import * as sfx from './sfx';
+import { Scanner } from './scanner';
 
 const HAND_ORDER = [...COLORS, 'express'];
 
@@ -89,19 +90,24 @@ function App() {
   );
 }
 
+const canScan = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+
 function Join({ onJoin, notice, initialCode, waiting }) {
   const [name, setName] = useState(() => localStorage.getItem(SHARED_NAME) || '');
   const [code, setCode] = useState(initialCode.toUpperCase());
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   if (waiting) return <div className="ph-center"><p className="ph-quiet">Finding your seat…</p></div>;
+
+  async function submit(nextCode = code) {
+    setBusy(true);
+    setError(await onJoin(name.trim(), nextCode.trim()));
+    setBusy(false);
+  }
+
   return (
-    <form className="ph-join" onSubmit={async (event) => {
-      event.preventDefault();
-      setBusy(true);
-      setError(await onJoin(name.trim(), code.trim()));
-      setBusy(false);
-    }}>
+    <form className="ph-join" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <a className="ph-back" href="/">← Game Night</a>
       <svg className="ph-join__art" viewBox="0 0 220 70" aria-hidden="true">
         <path d="M6 52 Q60 10 110 36 T214 20" fill="none" stroke="#2C241B" strokeWidth="3" strokeDasharray="14 6" />
@@ -112,8 +118,25 @@ function Join({ onJoin, notice, initialCode, waiting }) {
       {notice && <p className="ph-note" role="status">{notice}</p>}
       <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoComplete="nickname" required /></label>
       <label>Room code<input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} autoCapitalize="characters" autoComplete="off" required /></label>
+      {canScan && (
+        <button type="button" className={`ph-btn${code.trim() ? '' : ' is-primary'} ph-scanbtn`} onClick={() => { sfx.unlock(); setScanning(true); }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M8 12h8" /></svg>
+          Scan the code on the TV
+        </button>
+      )}
       {error && <p className="ph-error" role="alert">{error}</p>}
-      <button className="ph-btn is-primary" disabled={busy || !name.trim() || !code.trim()}>{busy ? 'Joining…' : 'Join the game'}</button>
+      <button className={`ph-btn${code.trim() ? ' is-primary' : ''}`} disabled={busy || !name.trim() || !code.trim()}>{busy ? 'Joining…' : 'Join the game'}</button>
+      {scanning && (
+        <Scanner
+          onClose={() => setScanning(false)}
+          onCode={(room) => {
+            setScanning(false);
+            setCode(room);
+            buzz(30);
+            if (name.trim()) submit(room);
+          }}
+        />
+      )}
     </form>
   );
 }

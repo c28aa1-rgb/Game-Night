@@ -58,6 +58,17 @@
     code.select();
   });
   room.addEventListener('close', resetJoin);
+  // Keep the join dialog inside the part of the screen the keyboard leaves.
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const follow = () => {
+      document.documentElement.style.setProperty('--keyboard-top', viewport.offsetTop + 'px');
+      document.documentElement.style.setProperty('--keyboard-room', viewport.height + 'px');
+    };
+    viewport.addEventListener('resize', follow);
+    viewport.addEventListener('scroll', follow);
+    follow();
+  }
   window.addEventListener('pageshow', event => {
     if (event.persisted) resetJoin();
   });
