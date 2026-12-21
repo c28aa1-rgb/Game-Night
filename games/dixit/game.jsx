@@ -37,13 +37,16 @@ function Gallery({ s, act, teller }) {
       {s.gallery.map((card,i) => {
         const author = reveal && Object.keys(s.choices).find(id => s.choices[id] === card);
         const correct = reveal && card === story;
-        const label = reveal ? correct ? '✦ Story' : nameOf(s,author) :
+        const label = reveal ? correct ? '✦ ' + nameOf(s,author) : nameOf(s,author) :
           card === s.own ? 'Yours' : card === chosen ? 'Your vote' : null;
-        const hits = reveal && Object.values(s.votes).filter(v => v.guess === card).length;
+        const voters = reveal && s.players.filter(p => s.votes[p.id]?.guess === card);
         return <Art key={card} i={i} card={card} label={label}
           selected={reveal ? correct : card === chosen}
           disabled={!canPick || card === s.own} choose={() => setPick(card)}>
-          {reveal && <small>{hits} {hits === 1 ? 'guess' : 'guesses'}</small>}
+          {reveal && <div className="story-votes">
+            <strong>{correct && '✦ Story · '}{voters.length || 'No'} {voters.length === 1 ? 'vote' : 'votes'}</strong>
+            {voters.length > 0 && <div>{voters.map(p => p.id === s.me ? 'You' : p.name).join(', ')}</div>}
+          </div>}
         </Art>;
       })}
     </div>
