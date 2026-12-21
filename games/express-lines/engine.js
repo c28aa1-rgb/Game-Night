@@ -1,6 +1,6 @@
 'use strict';
 
-// Rules for Express Lines. Pure functions over a plain state object, so the
+// Rules for Ticket to Ride. Pure functions over a plain state object, so the
 // server can own the room and the tests can drive a whole match.
 
 const MAP = require('./map.json');
@@ -49,8 +49,8 @@ function emptyHand() {
 }
 
 function createGame(playerIds, seed = Date.now()) {
-  if (playerIds.length < MIN_PLAYERS) fail(`Express Lines needs at least ${MIN_PLAYERS} players.`);
-  if (playerIds.length > MAX_PLAYERS) fail(`Express Lines seats at most ${MAX_PLAYERS} players.`);
+  if (playerIds.length < MIN_PLAYERS) fail(`Ticket to Ride needs at least ${MIN_PLAYERS} players.`);
+  if (playerIds.length > MAX_PLAYERS) fail(`Ticket to Ride seats at most ${MAX_PLAYERS} players.`);
   const random = rng(seed);
   const cards = [];
   for (const colour of COLORS) for (let i = 0; i < PER_COLOR; i++) cards.push(colour);

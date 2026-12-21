@@ -107,7 +107,7 @@ function Join({ onJoin, notice, initialCode, waiting }) {
         <path d="M6 52 Q60 10 110 36 T214 20" fill="none" stroke="#2C241B" strokeWidth="3" strokeDasharray="14 6" />
         {[[6, 52], [110, 36], [214, 20]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="6" fill="#F6EBCF" stroke="#2C241B" strokeWidth="3" />)}
       </svg>
-      <h1>Express Lines</h1>
+      <h1>Ticket to Ride</h1>
       <p className="ph-join__lede">Join the game on the TV.</p>
       {notice && <p className="ph-note" role="status">{notice}</p>}
       <label>Your name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={16} autoComplete="nickname" required /></label>

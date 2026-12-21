@@ -185,7 +185,7 @@ nsp.on('connection', (socket) => {
     const code = String(payload.code || '').trim().toUpperCase();
     if (!name) return ack?.({ error: 'Enter your name.' });
     const room = rooms.get(code);
-    if (!room) return ack?.({ error: `No Express Lines game found with code ${code || '—'}.` });
+    if (!room) return ack?.({ error: `No Ticket to Ride game found with code ${code || '—'}.` });
     const returning = room.players.find((player) => player.name.toLowerCase() === name.toLowerCase());
     if (returning) {
       if (returning.connected) return ack?.({ error: `${returning.name} is already here.` });
@@ -328,7 +328,7 @@ module.exports = {
   onListen() {
     const lan = joinCodes.lanAddress();
     console.log('');
-    console.log('  EXPRESS LINES');
+    console.log('  TICKET TO RIDE');
     console.log(`  TV screen     http://127.0.0.1:${PORT}${BASE}/tv`);
     console.log(`  Phones        ${lan ? `http://${lan}:${PORT}${BASE}` : `http://127.0.0.1:${PORT}${BASE}`}`);
     console.log('');

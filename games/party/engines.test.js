@@ -14,7 +14,7 @@ function setup(engine, count) {
 test('only the new games have an In progress badge', () => {
   const cards = renderHub('http://localhost').split('<a class="card"').slice(1);
   assert.deepEqual(cards.filter(html => html.includes('class="badge"')).map(html => html.match(/alt="([^"]+)"/)[1]),
-    ['Quiplash', 'Secret Hitler', 'Dixit', 'Express Lines']);
+    ['Quiplash', 'Secret Hitler', 'Dixit', 'Ticket to Ride']);
 });
 
 test('comedy writing is private, each prompt goes to two writers and one vote per judge', () => {

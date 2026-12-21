@@ -130,7 +130,7 @@ function App() {
           <AnimatePresence>{result && <Results key="results" state={state} />}</AnimatePresence>
           {!sound && (
             <button className="tv__gate" type="button" onClick={() => { sfx.unlock(); setSound(true); }}>
-              <span>Express Lines</span>
+              <span>Ticket to Ride</span>
               <b>Turn on sound</b>
               <small>The TV plays the station chimes and the train whistles.</small>
             </button>
