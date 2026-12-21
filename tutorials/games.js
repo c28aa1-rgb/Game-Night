@@ -149,7 +149,7 @@ export const GAME_TUTORIALS = {
       {
         title: 'Join the room and deal secret roles',
         body: 'Five to twelve players join on phones. The host chooses optional roles, then starts the game. The TV becomes the moderator.',
-        facts: ['The game automatically chooses one to three Mafia.', 'Detective, Doctor, Vigilante, Godfather, and Spotlight are optional.'],
+        facts: ['The host can choose the Mafia count or leave it on Auto. Mafia must start with fewer players than the town.', 'Detective, Doctor, Vigilante, Godfather, and Spotlight are optional.'],
         scene: { layout: 'pair', action: 'mafia-deal', phases: [
           { label: 'The host starts the table' },
           { label: 'Every phone receives one secret role' },

@@ -75,6 +75,10 @@
       <!-- Host only. The first person to join runs the game. -->
       <div class="hostpanel" id="hostpanel" hidden>
         <p class="readout hostpanel__brief" id="setup-brief">5 players minimum</p>
+        <div id="mafia-count-panel" hidden>
+          <p class="readout" id="mafia-count-label">Mafia members</p>
+          <div class="segmented" id="mafia-count" role="group" aria-labelledby="mafia-count-label"></div>
+        </div>
         <button class="btn btn--alert btn--block" id="start-btn" type="button" disabled>Start game</button>
         <p class="readout">House rules</p>
 
@@ -96,7 +100,7 @@
           </button>
           <button class="toggle" data-key="godfather" type="button">
             <span class="toggle__name">Godfather</span>
-            <span class="toggle__note" id="godfather-note">A Mafia member who reads innocent. Needs 7+ players.</span>
+            <span class="toggle__note" id="godfather-note">A Mafia member who reads innocent. Needs at least 2 Mafia.</span>
             <span class="toggle__state readout">Off</span>
           </button>
           <button class="toggle" data-key="spotlight" type="button">

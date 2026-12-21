@@ -162,10 +162,19 @@ const ROLE_INFO = {
 const isMafia = (role) => role === ROLES.MAFIA || role === ROLES.GODFATHER;
 
 /** More at the table, more of them are family â€” the ratio the genre settled on. */
-function mafiaCount(playerCount) {
+function automaticMafiaCount(playerCount) {
   if (playerCount <= 6) return 1;
   if (playerCount <= 9) return 2;
   return 3;
+}
+
+// At parity Mafia already wins. Before the table fills, offer the five-seat options.
+function maxMafia(room) {
+  return Math.floor((Math.max(room.players.length, MIN_PLAYERS) - 1) / 2);
+}
+
+function mafiaCount(room) {
+  return room.config.mafiaCount ?? automaticMafiaCount(room.players.length);
 }
 
 const PHASES = {
@@ -233,6 +242,7 @@ function createRoom() {
     /** Which night/day we are on. Shown as "Cycle 3". */
     cycle: 0,
     config: {
+      mafiaCount: null, // Auto
       detective: true,
       doctor: true,
       vigilante: false,
@@ -445,7 +455,8 @@ function publicState(room) {
     beat: room.beat,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    mafiaCount: mafiaCount(Math.max(room.players.length, MIN_PLAYERS)),
+    mafiaCount: room.dealtMafiaCount ?? mafiaCount(room),
+    maxMafia: maxMafia(room),
     aliveCount: alive,
     /** What it takes to eject somebody: a strict majority of the living. */
     voteNeeded: Math.floor(alive / 2) + 1,
@@ -544,6 +555,7 @@ function playerRemovalNotice(room) {
 function removePlayer(room, player) {
   const { id } = player;
   room.players.splice(room.players.indexOf(player), 1);
+  if (room.config.mafiaCount > maxMafia(room)) room.config.mafiaCount = maxMafia(room);
   if (room.phase === PHASES.LOBBY) return broadcast(room);
   if (room.phase === PHASES.INTRO) {
     if (room.players.length < MIN_PLAYERS) return resetToLobby(room);
@@ -625,7 +637,8 @@ function casualty(player, method) {
 
 function dealRoles(room) {
   const order = shuffle(room.players);
-  const mafiaSlots = mafiaCount(order.length);
+  const mafiaSlots = mafiaCount(room);
+  room.dealtMafiaCount = mafiaSlots;
 
   for (const player of order) {
     player.role = ROLES.TOWN;
@@ -643,8 +656,7 @@ function dealRoles(room) {
    * team, so the count table above stays true. It needs a slot to take: with a
    * single mafia, turning one into a Godfather would mean no scan in the game
    * could ever return "Mafia", which quietly deletes the Detective instead of
-   * making it unreliable. Below 7 players the toggle therefore does nothing,
-   * and the setup screen says so.
+   * making it unreliable.
    */
   if (room.config.godfather && mafia.length >= 2) {
     mafia[mafia.length - 1].role = ROLES.GODFATHER;
@@ -1044,12 +1056,13 @@ function startGame(room) {
 function dealRoom(room) {
   dealRoles(room);
   room.phase = PHASES.NIGHT_INTRO;
-  setBeat(room, 'game_start', { mafia: mafiaCount(room.players.length) });
+  setBeat(room, 'game_start', { mafia: room.dealtMafiaCount });
   startClock(room, ROLE_DEAL_MS, () => beginNight(room));
   broadcast(room);
 }
 
 function resetToLobby(room) {
+  room.dealtMafiaCount = null;
   clearClock(room);
   room.phase = PHASES.LOBBY;
   room.cycle = 0;
@@ -1234,6 +1247,13 @@ nsp.on('connection', (socket) => {
     if (target.phase !== PHASES.LOBBY) return ack?.({ error: 'The game is already running.' });
 
     const config = target.config;
+    if (payload?.mafiaCount !== undefined) {
+      const count = payload.mafiaCount;
+      if (count !== null && (!Number.isInteger(count) || count < 1 || count > maxMafia(target))) {
+        return ack?.({ error: `Choose Auto or 1–${maxMafia(target)} Mafia.` });
+      }
+      config.mafiaCount = count;
+    }
     for (const key of ['detective', 'doctor', 'vigilante', 'godfather', 'spotlight']) {
       if (typeof payload[key] === 'boolean') config[key] = payload[key];
     }
@@ -1549,7 +1569,7 @@ setInterval(() => {
       dropRoom(code);
     }
   }
-}, 10 * 60 * 1000);
+}, 10 * 60 * 1000).unref();
 
 module.exports.onListen = () => {
   const lan = lanAddress();
