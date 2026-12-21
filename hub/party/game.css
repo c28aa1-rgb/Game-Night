@@ -423,3 +423,70 @@ summary{cursor:pointer;font-weight:700}
 .prompt-tools button{font:800 .88rem DM,sans-serif;background:#f5dfbc;border:1px solid #8f602955;color:#681328;border-radius:10px;padding:.6em .85em}
 .host-cue{color:var(--gold);font-weight:800}
 .host-cue.needs-input{color:var(--ink);background:var(--gold);border:2px solid #fff2aa}
+
+/* Liar’s Dice • brass, felt and ivory */
+[data-game=liars-dice]{--ink:#061c1f;--tone:#113f3d;--gold:#ffca66;--second:#ff8051;--radius:13px}
+[data-game=liars-dice] body:before{background:
+ repeating-linear-gradient(45deg,#0001 0 1px,transparent 1px 4px),
+ radial-gradient(ellipse at 50% 35%,#1c6657,#073738 60%,#04171f)}
+.frontier{display:grid;grid-template-columns:1.4fr 1fr;align-items:center;gap:4vw}
+.frontier .poster,[data-game=liars-dice] .roll{outline:2px solid #db9f54;outline-offset:4px}
+.frontier .ticket{background:#051f21cc;border-color:#d9a96788}
+[data-game=liars-dice] .opening .poster{max-width:min(82vw,420px);margin:auto}
+.ld-table,.ld-center,.ld-controls,.ld-hand,.ld-win{display:grid;justify-items:center;gap:1.6vh}
+.ld-table,.ld-win{position:relative;padding:3vh 2vw;border:1px solid #edc17b8c;border-radius:32px;box-shadow:0 0 0 6px #03191b,0 0 0 8px #b77e46,inset 0 0 5vw #00171b88;margin:auto;max-width:1500px}
+.ld-table>.eyebrow:before,.ld-table>.eyebrow:after{content:"✦";padding:0 1em}
+.ld-row,.ld-claim,.ld-roster>div{display:flex;align-items:center;justify-content:center;gap:.18em}
+.ld-die,.ld-back{width:1em;height:1em;border-radius:20%;display:grid;background:linear-gradient(145deg,#fffdf7,#ffebc3);box-shadow:0 .075em #c48a51,0 .15em .2em #0005}
+.ld-die{padding:.105em;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;color:var(--ink)}
+.ld-die i{width:75%;height:75%;border-radius:100%;background:currentColor}
+.ld-die.wild i{color:#d5381f;transform:scale(1.45)}
+.ld-die.dim{opacity:.32;box-shadow:none}
+.ld-center{align-content:center;min-height:27vh}
+.ld-claim{font:400 min(11vw,16vh)/1 var(--font);gap:.32em;text-shadow:0 .05em #70381d}
+.ld-claim .ld-die{transform:rotate(7deg);animation:ld-toss .45s both}
+.ld-turn{color:var(--ink);background:var(--gold);padding:.36em 1.5em;border-radius:4em;font-size:clamp(1rem,2.15vw,3rem);margin:1vh auto;font-weight:950}
+.ld-roster{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55em}
+.ld-roster>div{background:#031c20bd;flex-direction:column;border:1px solid #fff2;padding:.5em;border-radius:12px;min-width:0;gap:.28em}
+.ld-roster strong{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ld-roster>div.current{border-color:var(--gold);background:#412d16;color:var(--gold)}
+.ld-roster>div.lost{background:#6d241b;border-color:var(--second)}
+.ld-roster>div>span{color:var(--gold);letter-spacing:.14em;font-size:.85em}
+.ld-roster .ld-row{font-size:min(2.75vw,5vh);margin-bottom:.12em;animation:ld-toss .47s .32s both}
+.ld-count{font:900 min(3.3vw,5vh)/1.4 DM;gap:.5em;color:var(--gold)}
+.ld-win{width:min(95%,900px);padding:6vh 3vw;background:radial-gradient(ellipse at top,#ad5829,#401d13 80%)}
+.ld-win .ld-row{font-size:min(11vw,14vh);color:var(--gold);gap:.6em;margin-bottom:.3em;animation:ld-toss .65s both}
+.ld-win .ld-die:first-child{transform:rotate(-14deg)}
+.ld-win .ld-die:last-child{transform:rotate(14deg)}
+@keyframes ld-toss{from{opacity:0;transform:translateY(-20px) rotate(-18deg) scale(.7)}70%{opacity:1;transform:translateY(3px) rotate(3deg)}}
+@media(min-width:801px){
+ [data-page=tv] .ld-roster{display:flex;flex-wrap:wrap;justify-content:center;font-size:min(1.8vw,3.1vh)}
+ [data-page=tv] .ld-roster>div{width:19%}
+}
+@media(max-width:800px){.frontier{grid-template-columns:100%;gap:1.6rem}.ld-roster .ld-row{font-size:5vw}}
+[data-page=play] .ld-table{padding:1.25vh 0;box-shadow:none;border:none;width:min(100%,480px);gap:1.15vh}
+[data-page=play] .ld-table>.eyebrow{letter-spacing:.07em}
+[data-page=play] .ld-center{min-height:0;gap:5px}
+[data-page=play] .ld-claim{font-size:clamp(36px,6vh,54px)}
+[data-page=play] .ld-turn{margin:.4vh auto}
+[data-page=play] .ld-count{font-size:1.18rem}
+.ld-hand,.ld-controls{width:100%;gap:1.35vh}
+.ld-hand{background:#031b1dda;border:1px solid #f1c17888;padding:1.4vh 0 2vh}
+.ld-hand .ld-row{font-size:min(13vw,7vh,65px)}
+.ld-back{background:#246055;color:var(--gold);box-shadow:inset 0 0 0 2px #dda15e;line-height:1}
+.ld-controls>.ld-row{gap:min(2vw,10px)}
+.ld-controls button{padding:0;background:#062124;color:var(--cream);min-width:46px}
+.ld-controls button:disabled{opacity:.32}
+.ld-controls button[aria-pressed]{font-size:min(11vw,6vh,56px);padding:.115em .1em .18em}
+.ld-controls button[aria-pressed=true]{background:var(--gold);outline:2px solid var(--gold);transform:translateY(-3px)}
+.ld-step b{min-width:7em;font-size:1.2rem}
+.ld-step button{font-size:1.55rem}
+.ld-controls .primary,.ld-controls .ld-call{width:100%;min-height:50px;font-size:1.17rem;font-weight:950}
+.ld-controls .primary{background:var(--gold);color:var(--ink)}
+.ld-controls .ld-call{background:#af321e;border:1px solid #ff9573}
+@media(max-height:760px){
+ [data-game=liars-dice][data-page=play] main.phase{padding:.6rem 0}
+ [data-page=play] .ld-roster{gap:.28em}
+ [data-page=play] .ld-roster>div{padding:.22em;gap:.12em}
+ [data-page=play] .ld-hand{padding:1vh 0 1.5vh}
+}
