@@ -529,3 +529,11 @@ summary{cursor:pointer;font-weight:700}
 .ld-hand.rolling .ld-die:nth-child(2n),.ld-hand.rolling .ld-back:nth-child(2n){animation-duration:.85s;animation-direction:reverse}
 @keyframes ld-tumble{0%{transform:translateY(-.5em) rotate(-200deg) scale(.7);opacity:.3}35%{transform:translateY(.1em) rotate(40deg)}55%{transform:translateY(-.15em) rotate(-15deg)}75%{transform:translateY(0) rotate(6deg)}100%{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.ld-hand.rolling .ld-die,.ld-hand.rolling .ld-back{animation:none}}
+/* A longer roll: face-down dice rattle in the cup, then tumble out on the slam. */
+.ld-hand.is-shake .ld-back{animation:ld-rattle .37s ease-in-out infinite}
+.ld-hand.is-shake .ld-back:nth-child(2n){animation-delay:-.12s}
+.ld-hand.is-shake .ld-back:nth-child(3n){animation-delay:-.24s}
+@keyframes ld-rattle{0%,100%{transform:translate(0,0) rotate(0)}20%{transform:translate(-.14em,-.1em) rotate(-14deg)}45%{transform:translate(.16em,.06em) rotate(12deg)}70%{transform:translate(-.08em,.1em) rotate(-8deg)}}
+.ld-hand.is-land .ld-die{animation:ld-tumble .95s cubic-bezier(.2,.7,.3,1) both}
+.ld-hand.is-land .ld-die:nth-child(2n){animation-duration:.8s;animation-direction:reverse}
+@media(prefers-reduced-motion:reduce){.ld-hand.is-shake .ld-back,.ld-hand.is-land .ld-die{animation:none}}

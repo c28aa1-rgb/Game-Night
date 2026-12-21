@@ -4,8 +4,7 @@ import { faces, minimum, matches } from './rules';
 import { instruments } from '../party/src/band';
 
 // Phones roll their own dice: the cup rattle from the TV, and a buzz that
-// lasts as long as the roll. The sound needs one tap first (browser rule),
-// and the buzz only works where the browser allows it (not on iPhone).
+// follows the roll. The sound needs one tap on the page first (a browser rule).
 let phoneAudio = null;
 function unlockPhoneAudio() {
   if (tv || phoneAudio) return;
@@ -20,11 +19,52 @@ function unlockPhoneAudio() {
 if (typeof window !== 'undefined' && !tv) {
   for (const type of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(type, unlockPhoneAudio, { once: true, capture: true });
 }
-const ROLL_MS = 1000;
-// Rattle in the cup, then the bounces settling: matched to the roll sound.
-const ROLL_BUZZ = [90, 40, 90, 60, 45, 25, 40, 25, 35, 30, 30, 35, 25, 40, 20, 45, 15];
+
+// The roll, matched to the sound: four shakes, the slam, then the dice settling.
+const ROLL_MS = 2500;
+const SLAM_MS = 1550;
+const SHAKES = [0, 370, 740, 1110];
+const BOUNCES = [1600, 1650, 1710, 1780, 1860, 1950, 2050, 2160, 2280];
+
+// Android: one continuous pattern of buzzes and gaps.
+function buzzPattern() {
+  const pulses = [...SHAKES.map(at => [at, 190]), [SLAM_MS, 110], ...BOUNCES.map((at, i) => [at, Math.max(14, 40 - i * 3)])];
+  // Vibrate and pause alternate, starting with a zero-length vibrate.
+  const pattern = [0];
+  let now = 0;
+  for (const [at, length] of pulses) {
+    pattern.push(Math.max(0, at - now), length);
+    now = at + length;
+  }
+  return pattern;
+}
+
+// iPhone: Safari ignores navigator.vibrate, but since iOS 18 toggling a
+// switch control gives a light tap. Tap rapidly through each shake.
+let haptic = null;
+function tapHaptic() {
+  if (!haptic) {
+    const label = document.createElement('label');
+    label.setAttribute('aria-hidden', 'true');
+    label.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    input.tabIndex = -1;
+    label.append(input);
+    document.body.append(label);
+    haptic = label;
+  }
+  haptic.click();
+}
 function rollFeel() {
-  try { navigator.vibrate?.(ROLL_BUZZ); } catch { /* not supported */ }
+  try {
+    if (navigator.vibrate) navigator.vibrate(buzzPattern());
+  } catch { /* not supported */ }
+  if (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) {
+    const taps = [...SHAKES.flatMap(at => [0, 45, 90, 135].map(d => at + d)), SLAM_MS, ...BOUNCES.slice(0, 6)];
+    taps.forEach(at => setTimeout(tapHaptic, at));
+  }
   if (phoneAudio) {
     phoneAudio.ctx.resume?.();
     phoneAudio.play('roll');
@@ -85,12 +125,12 @@ function Controls({ s, act }) {
 
 function Hand({ hand, rolling }) {
   const [hidden, hide] = useState(() => sessionStorage.getItem('ld-hidden') === 'yes');
-  return <button className={'ld-hand' + (rolling ? ' rolling' : '')} onClick={() => {
+  return <button className={'ld-hand' + (rolling ? ' is-' + rolling : '')} onClick={() => {
     sessionStorage.setItem('ld-hidden', hidden ? 'no' : 'yes');
     hide(!hidden);
   }}>
-    <small>Your dice · Tap to {hidden ? 'peek' : 'hide'}</small>
-    <span className="ld-row">{hand.map((d,i) => hidden ? <span className="ld-back" key={i}>★</span> : <Die value={d} key={i}/>)}</span>
+    <small>{rolling === 'shake' ? 'Shaking your cup…' : 'Your dice · Tap to ' + (hidden ? 'peek' : 'hide')}</small>
+    <span className="ld-row">{hand.map((d,i) => hidden || rolling === 'shake' ? <span className="ld-back" key={i}>★</span> : <Die value={d} key={i}/>)}</span>
   </button>;
 }
 
@@ -108,13 +148,15 @@ export default function Dice({ s, act }) {
   const mine = s.me === active;
   // Every fresh hand rolls on the phone.
   const rollKey = s.phase === 'bid' && !s.bid ? s.match + ':' + round : null;
-  const [rolling, setRolling] = useState(false);
+  // 'shake' while the cup rattles, 'land' as the dice tumble out, then done.
+  const [rolling, setRolling] = useState(null);
   useEffect(() => {
     if (tv || !rollKey || !s.hand?.length) return;
     rollFeel();
-    setRolling(true);
-    const t = setTimeout(() => setRolling(false), ROLL_MS);
-    return () => clearTimeout(t);
+    setRolling('shake');
+    const land = setTimeout(() => setRolling('land'), SLAM_MS);
+    const done = setTimeout(() => setRolling(null), ROLL_MS);
+    return () => { clearTimeout(land); clearTimeout(done); };
   }, [rollKey]);
   const offline = !s.players.find(p => p.id === active)?.connected;
   const final = Object.values(scores).filter(Boolean).length === 1;

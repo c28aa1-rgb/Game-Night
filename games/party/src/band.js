@@ -59,6 +59,36 @@ export function instruments(ctx, bus, game) {
     bells([69, 72, 77, 81], t + .29, .04);
   }
 
+  // A die striking a die: two bright, inharmonic partials that die in a few
+  // milliseconds, plus a sharp tick. On wood it also knocks the table.
+  function clack(t, level, wood = false) {
+    const base = 1900 + Math.random() * 1700;
+    hit(base, t, .022, level * .55);
+    hit(base * 1.53, t, .014, level * .3);
+    hit(5200, t, .009, level * .5, 'noise', 7000);
+    if (wood) hit(260 + Math.random() * 160, t, .07, level * .7, 'triangle', 150);
+  }
+  // Dice in a cup: four shakes, the cup slammed down, then the dice tumbling
+  // out across the table and settling. About two and a half seconds.
+  function roll() {
+    for (let shake = 0; shake < 4; shake++) {
+      const at = shake * .37;
+      hit(230, at, .09, .13, 'triangle', 150);
+      hit(700, at, .08, .1, 'noise', 520);
+      for (let i = 0; i < 9; i++) clack(at + .012 + i * .019 + Math.random() * .012, .26 - i * .012);
+      for (let i = 0; i < 4; i++) clack(at + .2 + i * .03 + Math.random() * .01, .12);
+    }
+    const slam = 1.55;
+    hit(135, slam, .26, .5, 'sine', 46);
+    hit(420, slam, .09, .26, 'noise', 180);
+    let t = slam + .05;
+    for (let i = 0; i < 15; i++) {
+      clack(t, .3 * (1 - i / 17), true);
+      if (i % 3 === 1) clack(t + .011, .14 * (1 - i / 17), true);
+      t += .028 + i * .0055 + Math.random() * .018;
+    }
+  }
+
   return function play(cue) {
     if (cue === 'tick' || cue === 'last') {
       const pitch = cue === 'last' ? 1280 : 810;
@@ -74,17 +104,7 @@ export function instruments(ctx, bus, game) {
     }
     if (game === 'liars-dice') {
       if (cue === 'roll') {
-        // Two shakes inside the cup, then progressively quieter bounces.
-        for (const start of [0, .19]) {
-          hit(780, start, .23, .23, 'noise', 4200);
-          for (let i = 0; i < 5; i++) hit(950 + Math.random() * 800, start + i * .026, .048, .08, 'triangle', 510);
-        }
-        stamp(.4);
-        for (let i = 0; i < 9; i++) {
-          const t = .44 + i * .052 + Math.random() * .035;
-          hit(2600, t, .063, .34 - i * .03, 'noise');
-          hit(620 + Math.random() * 480, t, .09, .14 - i * .014, 'triangle', 360);
-        }
+        roll();
       } else if (cue === 'raise') {
         click();
         hit(280, .03, .22, .18, 'triangle', 560);
