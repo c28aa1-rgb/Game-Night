@@ -127,7 +127,7 @@ test('two rejected elections trigger an outage and three outages end the match',
   assert.deepEqual([...g.winners].sort(), [...g.spies].sort());
 });
 
-test('gallery keeps private hands, no card reuse, validates both guesses and tallies every story', () => {
+test('gallery keeps private hands, no card reuse, validates one vote per guesser and tallies every story', () => {
   for (let n = atlas.min; n <= atlas.max; n++) {
     const g = setup(atlas,n);
     const used = new Set();
@@ -139,24 +139,34 @@ test('gallery keeps private hands, no card reuse, validates both guesses and tal
       assert.ok(atlas.submit(g,others[0],{card:lure,clue:'Hi'}));
       assert.ok(atlas.submit(g,teller,{card:lure,clue:'Hi'}));
       assert.equal(atlas.submit(g,teller,{card:real,clue:'A long way home'}),undefined);
-      for (const id of others) atlas.submit(g,id,{card:g.hands[id][0]});
+      for (const id of others) {
+        assert.equal(atlas.view(g,null).ready.includes(id),false);
+        atlas.submit(g,id,{card:g.hands[id][0]});
+        if (g.phase === 'decoy') assert.ok(atlas.view(g,null).ready.includes(id));
+      }
       const screen = atlas.view(g,null);
       assert.equal(screen.choices,undefined);
-      assert.equal(screen.mirage,undefined);
       assert.equal(screen.hand,undefined);
-      assert.equal(screen.gallery.length,n+1);
+      assert.equal(screen.gallery.length,n);
+      assert.deepEqual(new Set(screen.gallery),new Set(Object.values(g.choices)));
+      assert.deepEqual(screen.ready,[]);
+      assert.ok(atlas.submit(g,teller,{guess:lure}));
       for (const card of screen.gallery) {
         assert.ok(Number.isInteger(card) && !used.has(card));
         used.add(card);
       }
       for (const id of others) {
-        assert.ok(atlas.submit(g,id,{guess:real,mirage:real}));
-        assert.ok(atlas.submit(g,id,{guess:g.choices[id],mirage:g.mirage}));
-        assert.equal(atlas.submit(g,id,{guess:id === others[0] ? real : lure,mirage:g.mirage}),undefined);
+        assert.ok(atlas.submit(g,id,{guess:-1}));
+        assert.ok(atlas.submit(g,id,{guess:g.choices[id]}));
+        assert.equal(atlas.submit(g,id,{guess:id === others[0] ? real : lure}),undefined);
+        assert.ok(atlas.submit(g,id,{guess:real}));
+        const status = atlas.view(g,null);
+        assert.ok(status.ready.includes(id));
+        if (g.phase === 'guess') assert.equal(status.votes,undefined);
       }
       assert.equal(g.points[teller],3);
-      assert.equal(g.points[others[0]],3+n-2);
-      assert.equal(g.points[others[1]],1);
+      assert.equal(g.points[others[0]],2+n-2);
+      assert.equal(g.points[others[1]],0);
       atlas.advance(g);
     }
     assert.equal(g.phase,'end');

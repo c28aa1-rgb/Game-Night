@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Advance, Entrance, Progress, Scores, tv, base, nameOf } from '../party/src/common';
+import { Advance, Entrance, Scores, tv, base, nameOf } from '../party/src/common';
 
 const src = card => base + 'dixit/cards/' + card + '.webp';
 function Art({ card, i, label, selected, disabled, choose, children }) {
@@ -25,40 +25,47 @@ function Hand({ s, act, teller }) {
 }
 
 function Gallery({ s, act, teller }) {
-  const [picks, set] = useState([]);
+  const [pick, setPick] = useState(null);
   const reveal = s.phase === 'reveal';
   const canPick = !tv && !teller && !s.vote && !reveal;
   const story = s.choices?.[s.teller];
-  const chosen = s.vote ? [s.vote.guess,s.vote.mirage] : picks;
-  function choose(card) {
-    if (picks.includes(card)) set(picks.slice(0,picks.indexOf(card)));
-    else if (picks.length < 2) set([...picks,card]);
-    else set([picks[0],card]);
-  }
+  const chosen = s.vote?.guess ?? pick;
   return <>
-    {!reveal && <p>{canPick ? ['First, find the storyteller’s painting.', 'Now pick the mirage, the painting nobody played.', 'Tap a pick to undo it.'][picks.length] :
-      s.vote ? 'Guesses locked in' : 'Find the story and the mirage on your phone.'}</p>}
+    {!reveal && <p>{s.vote ? 'Vote locked in' : teller ? 'The others are finding your painting.' :
+      tv ? 'Find the storyteller’s painting on your phone.' : 'Which painting belongs to the storyteller?'}</p>}
     <div className="paintings gallery" style={{'--cols': s.gallery.length > 5 ? Math.ceil(s.gallery.length/2) : s.gallery.length}}>
       {s.gallery.map((card,i) => {
         const author = reveal && Object.keys(s.choices).find(id => s.choices[id] === card);
         const correct = reveal && card === story;
-        const random = reveal && card === s.mirage;
-        const label = reveal ? correct ? '✦ Story' : random ? 'Mirage' : nameOf(s,author) :
-          card === s.own ? 'Yours' : ['Story', 'Mirage'][chosen.indexOf(card)];
+        const label = reveal ? correct ? '✦ Story' : nameOf(s,author) :
+          card === s.own ? 'Yours' : card === chosen ? 'Your vote' : null;
         const hits = reveal && Object.values(s.votes).filter(v => v.guess === card).length;
         return <Art key={card} i={i} card={card} label={label}
-          selected={reveal ? correct : chosen.includes(card)}
-          disabled={!canPick || card === s.own} choose={() => choose(card)}>
+          selected={reveal ? correct : card === chosen}
+          disabled={!canPick || card === s.own} choose={() => setPick(card)}>
           {reveal && <small>{hits} {hits === 1 ? 'guess' : 'guesses'}</small>}
         </Art>;
       })}
     </div>
-    {canPick && <button className="primary" disabled={picks.length !== 2} onClick={() => act({ guess: picks[0], mirage: picks[1] })}>Lock both guesses</button>}
+    {canPick && <button className="primary" disabled={pick == null} onClick={() => act({ guess: pick })}>Lock in vote</button>}
     {reveal && <>
-      {!tv && <p>You earned {s.points[s.me]} ★ {s.vote && '· Story ' + (s.vote.guess === story ? '✓' : '✕') + ' · Mirage ' + (s.vote.mirage === s.mirage ? '✓' : '✕')}</p>}
+      {!tv && <p>You earned {s.points[s.me]} ★ {s.vote && (s.vote.guess === story ? '· Correct guess' : '· Missed the story')}</p>}
       <Scores s={s} />
     </>}
   </>;
+}
+
+function RoundStatus({ s }) {
+  const voting = s.phase === 'guess';
+  const players = s.players.filter(p => p.id !== s.teller);
+  const ready = players.filter(p => s.ready.includes(p.id));
+  const waiting = players.filter(p => !s.ready.includes(p.id));
+  return <div className="story-status" role="status">
+    <div><b>✓ {voting ? 'Voted' : 'Card in'} · {ready.length}/{players.length}</b>
+      <span>{ready.map(p => p.name).join(', ') || 'Nobody yet'}</span></div>
+    {waiting.length > 0 && <div><b>◷ Waiting on</b>
+      <span>{waiting.map(p => p.name + (p.connected ? '' : ' (offline)')).join(', ')}</span></div>}
+  </div>;
 }
 
 export default function Atlas({ s, act }) {
@@ -74,7 +81,7 @@ export default function Atlas({ s, act }) {
       <div className="fan">{[0,1,2].map(i => <Entrance i={i} key={i}><div>✦</div></Entrance>)}</div>
       <p>{first ? nameOf(s,s.teller) + ' is choosing a painting and a clue.' : tv ? 'Choose a lookalike from your hand.' : 'Your painting is in. Keep it secret.'}</p>
     </>}
-    {!first && !reveal && <Progress s={s} outOf={s.players.length-1} label={gallery ? 'guesses' : 'lookalikes'} offset={gallery ? 0 : 1} />}
+    {!first && !reveal && <RoundStatus s={s} />}
     <Advance s={s} act={act} label={reveal ? s.round === s.players.length ? 'Final standings' : 'Next storyteller' : 'Move on early'}
       warning={!reveal && (first ? 'Skip this storyteller?' : gallery ? 'Only submitted guesses will count.' : 'Play the first painting for everyone still choosing?')} />
   </div>;
