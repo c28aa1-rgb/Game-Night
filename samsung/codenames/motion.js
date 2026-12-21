@@ -76,6 +76,11 @@ export function deal(board, nodes, columns, sfx, onComplete) {
   };
 }
 
+// One timeline for the stamp impact, exit and subsequent card wave.
+export const assassinDuration = 3100;
+const waveStep = 120;
+const stampAt = assassinDuration * .36;
+
 // The dossier takes off from the chosen card and folds back onto it. The
 // board stays mounted and its controls stay usable throughout the sequence.
 export function showAssassin(board, index, word, columns, sfx) {
@@ -85,6 +90,8 @@ export function showAssassin(board, index, word, columns, sfx) {
   if (!table.width || !table.height) return;
   const dx = origin.left + origin.width / 2 - table.left - table.width / 2;
   const dy = origin.top + origin.height / 2 - table.top - table.height / 2;
+  scene.style.setProperty("--case-time", assassinDuration + "ms");
+  scene.style.setProperty("--stamp-delay", (stampAt - 150) + "ms");
   scene.style.setProperty("--from-x", dx + "px");
   scene.style.setProperty("--from-y", dy + "px");
   scene.style.setProperty("--lean", dx > 0 ? "8deg" : "-8deg");
@@ -93,15 +100,22 @@ export function showAssassin(board, index, word, columns, sfx) {
   scene.hidden = false;
 
   const cards = Array.from(board.children);
+  let lastDelay = 0;
   cards.forEach((card, i) => {
     const distance = Math.hypot(i % columns - index % columns,
       Math.floor(i / columns) - Math.floor(index / columns));
-    card.style.setProperty("--wave-delay", Math.round(distance * 90) + "ms");
+    const delay = Math.round(distance * waveStep);
+    lastDelay = Math.max(lastDelay, delay);
+    card.style.setProperty("--wave-delay", delay + "ms");
   });
-  const stopSound = sfx.playAssassin(dx / table.width);
-  return () => {
+  const stopSound = sfx.playAssassin(dx / table.width, stampAt / 1000);
+  // Keep the stagger until the last 480ms flip has finished.
+  const cleanup = setTimeout(() => stop(), assassinDuration + lastDelay + 600);
+  function stop() {
+    clearTimeout(cleanup);
     scene.hidden = true;
     cards.forEach(card => card.style.removeProperty("--wave-delay"));
     stopSound?.();
-  };
+  }
+  return stop;
 }
