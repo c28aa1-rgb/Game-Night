@@ -499,3 +499,13 @@ summary{cursor:pointer;font-weight:700}
 [data-page=tv] .guess .gallery:has(>:nth-child(6)){width:min(85vw,calc(var(--cols) * 24vh))}
 [data-page=play] .story-status{font-size:.9rem;max-width:100%;width:100%}
 [data-page=play] .story-status>div{grid-template-columns:8em minmax(0,1fr)}
+.story-votes{margin-top:.55em;color:var(--cream);font-size:clamp(.85rem,1.2vw,1.4rem);font-weight:700;line-height:1.26;text-shadow:0 1px 3px #000}
+.story-votes strong{display:block;color:var(--gold)}
+.selected .story-votes strong{color:var(--second)}
+[data-page=play] .reveal .atlas .gallery{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:1rem}
+[data-page=tv][data-game=dixit] .phase.reveal{padding:1vh 0}
+[data-page=tv] .reveal .atlas{gap:1.3vh}
+[data-page=tv] .reveal .atlas h2{font-size:min(3vw,4.6vh)}
+[data-page=tv] .reveal .atlas .gallery{width:min(91vw,calc(var(--cols) * 32vh));gap:1.25vh}
+[data-page=tv] .reveal .art button{max-width:32vh;margin:auto}
+[data-page=tv] .reveal .atlas .gallery:has(>:nth-child(6)) .art button{max-width:19vh}
