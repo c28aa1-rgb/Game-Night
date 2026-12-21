@@ -66,6 +66,34 @@ function rememberName(name) {
   }
 }
 
+const palette = [
+  ['Cherry', 350], ['Tangerine', 22], ['Gold', 46], ['Lime', 88], ['Emerald', 145],
+  ['Lagoon', 177], ['Sky', 201], ['Indigo', 232], ['Violet', 269], ['Bubblegum', 317],
+];
+let chosenHue;
+function chooseColor(hue) {
+  const choice = palette.find(([, value]) => value === hue);
+  if (!choice) return;
+  chosenHue = hue;
+  document.documentElement.style.setProperty('--hue', hue);
+  document.querySelector('meta[name="theme-color"]').content = 'hsl(' + hue + ', 64%, 12%)';
+  el('color-name').textContent = choice[0];
+  for (const button of el('swatches').children) {
+    button.setAttribute('aria-pressed', String(Number(button.value) === hue));
+  }
+}
+for (const [label, hue] of palette) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-label', label);
+  button.style.setProperty('--swatch', hue);
+  button.value = hue;
+  button.addEventListener('click', () => chooseColor(hue));
+  el('swatches').append(button);
+}
+chooseColor(readIdentity()?.hue ?? Number(localStorage.getItem('hitster.hue')));
+if (chosenHue == null) chooseColor(palette[Math.floor(Math.random() * palette.length)][1]);
+
 (function prefill() {
   const saved = readIdentity();
   const roomParam = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
@@ -106,14 +134,16 @@ function join() {
   }
 
   el('join-btn').disabled = true;
-  socket.emit('join_game', { name, code }, (res) => {
+  const hue = chosenHue;
+  socket.emit('join_game', { name, code, hue }, (res) => {
     el('join-btn').disabled = false;
     if (res?.error) {
       el('join-error').textContent = res.error;
       return;
     }
     el('join-error').textContent = '';
-    saveIdentity({ playerId: res.playerId, code: res.code, name });
+    saveIdentity({ playerId: res.playerId, code: res.code, name, hue });
+    localStorage.setItem('hitster.hue', String(hue));
     // Only persist a name after the room accepts it. A rejected duplicate or
     // malformed name should not replace the one used in every other game.
     rememberName(name);
@@ -138,8 +168,26 @@ el('steal-btn').addEventListener('click', () => {
   el('steal-btn').disabled = true;
   send('attempt_steal');
 });
-el('skip-btn').addEventListener('click', () => send('skip_song'));
-el('skip-btn-2').addEventListener('click', () => send('skip_song'));
+for (const suffix of ['', '-2']) {
+  for (const action of ['skip', 'retry']) {
+    const button = el(action + '-btn' + suffix);
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      socket.timeout(5000).emit(action + '_song', {}, (error, result) => {
+        button.disabled = false;
+        if (error) return toast('No response. Check the TV connection and try again.');
+        if (result?.error) return toast(result.error);
+        toast(action === 'retry' ? 'Reconnecting Spotify on the TV…' : 'Loading a different song…');
+      });
+    });
+  }
+}
+
+function rescue(suffix, visible) {
+  el('rescue' + suffix).hidden = !visible;
+  el('skip-btn' + suffix).hidden = !visible;
+  el('retry-btn' + suffix).hidden = !visible || !state.canRetry;
+}
 
 el('place-btn').addEventListener('click', () => {
   el('place-btn').disabled = true;
@@ -178,6 +226,8 @@ el('wheel-scroll').addEventListener('keydown', (e) => {
 socket.on('game_state', (next) => {
   state = next;
   me = state.players.find((p) => p.id === readIdentity()?.playerId) || null;
+
+  if (me?.hue != null && me.hue !== chosenHue) chooseColor(me.hue);
 
   // Clear stale choices once this steal is no longer live, so the next one
   // never flashes an old question before its own steal_choices arrives.
@@ -251,6 +301,7 @@ function renderLobby() {
     const item = document.createElement('li');
     item.className = `roster__item${p.id === me.id ? ' roster__item--you' : ''}${p.connected ? '' : ' roster__item--offline'}`;
     item.innerHTML = `<span>${escapeHtml(p.name)}</span>`;
+    if (p.hue != null) item.style.borderLeft = `5px solid hsl(${p.hue}, 88%, 68%)`;
 
     if (p.isHost) {
       item.insertAdjacentHTML('beforeend', '<span class="roster__tag">host</span>');
@@ -310,15 +361,21 @@ function renderWaiting() {
         : (stealerName ? `${stealerName} is picking their answer.` : 'The table is sorting something out.');
   }
 
+  if (playing && state.playbackFailed) {
+    el('waiting-eyebrow').textContent = 'Playback paused';
+    el('waiting-note').textContent = me.isHost
+      ? state.canRetry ? 'Retry reconnects Spotify and keeps this song.' : 'Skip this song to keep playing.'
+      : 'Waiting for the host to fix the music.';
+  }
   const wave = el('waiting-wave');
   if (!wave.childElementCount) buildWave(wave, 28);
-  wave.classList.toggle('is-idle', !playing);
+  wave.classList.toggle('is-idle', !playing || state.playbackFailed);
 
   renderVerticalTimeline(el('waiting-timeline'));
   renderStealButton(playing);
 
   // Not a Hitster rule — only offered when a track has actually failed to play.
-  el('skip-btn').hidden = !me.isHost || !playing || !state.playbackFailed;
+  rescue('', me.isHost && playing && state.playbackFailed);
 }
 
 /**
@@ -406,7 +463,7 @@ function renderPlace() {
   el('place-btn').disabled = !state.stealClockStarted;
   el('place-btn').textContent = state.stealClockStarted ? 'Place it here' : state.playbackFailed ? 'Playback failed' : state.sets?.active?.some(set => set.id === 'catalog')
     ? 'Open guesses on the TV' : 'Waiting for music…';
-  el('skip-btn-2').hidden = !me.isHost || !state.playbackFailed;
+  rescue('-2', me.isHost && state.playbackFailed);
 
   const timeline = me.timeline;
   // cardsLeft ticks down once per turn, so a wrong guess — which leaves the

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { base, game } from './common';
+import { clipUrl, readingFor } from './recordings';
+import { game } from './common';
 import { instruments } from './band';
 import { announcement, hostRotation, stageKey, timed, verdict } from './cues.mjs';
 
@@ -13,9 +14,9 @@ function load() {
 
 // A TV owns one mixer. Every turn gets a new bus so even late downloads
 // and scheduled sounds from the previous turn can be discarded safely.
-function mixer(ctx, initial) {
+function mixer(ctx, initial, onFailure) {
   const assets = new Map();
-  let options = initial, scene, lastReveal, previousTime, lastStage;
+  let options = initial, scene, lastReveal, previousTime, lastStage, introduced;
   const takeFor = hostRotation();
   const bus = destination => {
     const gain = ctx.createGain();
@@ -38,7 +39,7 @@ function mixer(ctx, initial) {
   }
   function clip(name) {
     if (!assets.has(name)) {
-      assets.set(name, fetch(base + 'hub/party/audio/' + name + '.mp3')
+      assets.set(name, fetch(clipUrl(name))
         .then(res => {
           if (!res.ok) throw new Error('Audio unavailable');
           return res.arrayBuffer();
@@ -68,14 +69,17 @@ function mixer(ctx, initial) {
     scene.voice.gain.setTargetAtTime(options.voice ? .88 : 0, now, .02);
     scene.effects.gain.setTargetAtTime(options.effects ? .8 : 0, now, .02);
   }
-  async function play(name, delay = 0) {
+  async function play(name, delay = 0, follow) {
     const target = scene;
     if (!target || !options.voice) return;
     const start = ctx.currentTime;
     const take = ++target.take;
-    const data = await clip(name);
+    let data = await clip(name);
+    if (!data && target === scene && take === target.take) data = await clip(name);
     if (name.startsWith('cards/')) assets.delete(name);
-    if (!data || target !== scene || take !== target.take || ctx.currentTime - start > 5 || !options.voice) return;
+    if (target !== scene || take !== target.take || !options.voice) return;
+    onFailure(!data);
+    if (!data) return;
     const source = ctx.createBufferSource();
     source.buffer = data;
     source.connect(target.voice);
@@ -86,11 +90,15 @@ function mixer(ctx, initial) {
     source.onended = () => {
       target.sources.delete(source);
       if (target.speaking === source) { target.speaking = null; setLevels(); }
+      if (follow && scene === target && take === target.take && target.key === lastStage && !target.revealed) {
+        play(follow, .22);
+      }
     };
     source.start(Math.max(ctx.currentTime, start + delay));
   }
   function update(s) {
     if (!s || ctx.state !== 'running' || document.hidden) return stop();
+    if (comedy && !s.reading && s.prompt) s = { ...s, reading: readingFor(s.prompt) };
     const count = s.phase === 'lobby' ? s.players.length : s.ready?.length || 0;
     const key = stageKey(s);
     if (scene?.key === key) {
@@ -102,6 +110,7 @@ function mixer(ctx, initial) {
     // over the reveal when that vote arrives immediately.
     if (s.phase === 'reveal' && s.reading && scene?.reading === s.reading &&
         (scene.speaking || scene.pending)) {
+      scene.revealed = true;
       scene.key = key;
       scene.count = count;
       lastStage = key;
@@ -118,10 +127,15 @@ function mixer(ctx, initial) {
       sound: instruments(ctx, effects, game), sources: new Set() };
     startMusic();
     setLevels();
-    if (key === lastStage) return;
+    if (key === lastStage && !scene.reading) return;
+    onFailure(false);
     lastStage = key;
     if (s.phase === 'lobby') {
       lastReveal = null;
+      if (comedy && options.voice) {
+        clip('intro1');
+        play('soundcheck', .25);
+      }
       return;
     }
     const result = comedy && verdict(s);
@@ -129,18 +143,31 @@ function mixer(ctx, initial) {
       game === 'secret-hitler' && s.phase === 'end' ? (s.dark === 3 ? 'dark' : 'light') : s.phase);
     if (options.effects) scene.sound(cue);
     if (!comedy) return;
-    const line = announcement(s, lastReveal);
+    let line = announcement(s, lastReveal);
+    if (s.phase === 'intro') introduced = s.match;
+    // Still explain the game if the TV joins after the intro or the server
+    // was on an earlier release when this room opened.
+    if (s.phase === 'write' && s.round === 1 && introduced !== s.match) {
+      line = 'intro1';
+      introduced = s.match;
+    }
     if (result) lastReveal = result;
-    if (s.reading && (s.phase === 'vote' || s.phase === 'write' || skippedVote) && s.remaining > 5500) {
+    if (s.reading && (s.phase === 'vote' || s.phase === 'write' || skippedVote)) {
       const target = scene;
       target.pending = true;
-      play(s.reading, .28).finally(() => { target.pending = false; });
-    } else if (line && options.voice && (s.remaining == null || s.remaining > (s.phase === 'intro' ? 9000 : 5500))) {
+      const follow = s.phase === 'vote' && s.index === 0 ? (s.round === 3 ? 'ballot3' : 'ballot') : null;
+      play(s.reading, .28, follow).finally(() => { target.pending = false; });
+    } else if (line && options.voice && (s.remaining == null || s.remaining > 1800)) {
       play(takeFor(line), result ? 1.15 : .27);
     }
   }
+  function replay(s) {
+    if (!s || !scene) return;
+    const line = announcement(s);
+    play(scene.reading || (line ? takeFor(line) : 'soundcheck'));
+  }
   return {
-    stop, update,
+    stop, update, replay,
     tick(s, seconds) {
       if (!scene || scene.key !== stageKey(s) || !timed(s) || seconds === previousTime) return;
       previousTime = seconds;
@@ -155,7 +182,7 @@ function mixer(ctx, initial) {
       if (changed === 'voice') {
         scene.take++;
         scene.speaking?.stop();
-        if (next.voice) play('soundcheck');
+        if (next.voice) replay(s);
       }
       if (changed === 'effects' && next.effects) scene.sound('join');
       if (changed === 'music' && next.music) startMusic();
@@ -165,6 +192,7 @@ function mixer(ctx, initial) {
 
 export default function AudioControls({ s, sound }) {
   const [prefs, setPrefs] = useState(load);
+  const [failed, setFailed] = useState(false);
   const [locked, setLocked] = useState(true);
   const [unsupported, setUnsupported] = useState(false);
   const dialog = useRef();
@@ -177,7 +205,7 @@ export default function AudioControls({ s, sound }) {
     if (!Audio) { setUnsupported(true); return; }
     let ctx;
     try { ctx = new Audio(); } catch { setUnsupported(true); return; }
-    const mix = sound.current = mixer(ctx, prefs);
+    const mix = sound.current = mixer(ctx, prefs, setFailed);
     const sync = () => {
       setLocked(ctx.state !== 'running');
       const { state, received } = current.current || {};
@@ -200,7 +228,7 @@ export default function AudioControls({ s, sound }) {
     };
   }, []);
   useEffect(() => { sound.current?.update(s); }, [s]);
-  if (unsupported) return null;
+  if (unsupported) return comedy ? <small>Audio unavailable</small> : null;
   function toggle(key) {
     const next = { ...prefs, [key]: !prefs[key] };
     setPrefs(next);
@@ -210,8 +238,14 @@ export default function AudioControls({ s, sound }) {
   const channels = comedy ? { music: 'Background music', effects: 'Sound effects', voice: 'Announcer' } : { effects: 'Sound effects' };
   const enabled = Object.keys(channels).some(k => prefs[k]);
   return <>
+    {comedy && prefs.voice && s && (locked || failed || s.prompt || s.phase === 'intro' || s.phase === 'lobby') &&
+      <button className={'minor host-cue' + (locked || failed ? ' needs-input' : '')}
+        onClick={() => { if (!locked) sound.current?.replay(s); }}>
+        {locked ? '▶ Enable host audio' : failed ? 'Retry host audio' : s.prompt ? '▶ Read again' :
+          s.phase === 'intro' ? '▶ Replay rules' : '▶ Test host'}
+      </button>}
     <button className="minor audio-control" onClick={() => dialog.current.showModal()} aria-haspopup="dialog">
-      {locked && enabled ? 'Enable sound' : enabled ? 'Sound' : 'Sound off'}
+      {comedy && !prefs.voice ? 'Host muted' : locked && enabled ? 'Enable sound' : enabled ? 'Sound' : 'Sound off'}
     </button>
     <dialog className="mixer" ref={dialog} aria-label="TV sound">
       <h2>TV sound</h2>

@@ -24,6 +24,7 @@ async function run(browser) {
   await tv.route('https://sdk.scdn.co/**', r => r.fulfill(script(
     'window.Spotify={Player:class {' +
     ' addListener(name, fn){this[name]=fn} connect(){this.ready({device_id:"fake"})}' +
+    ' disconnect(){window.disconnects++} ' +
     ' async setVolume(){} async activateElement(){} async pause(){}' +
     ' async seek(ms){window.seekLog.push([window.uri,ms]);window.started=performance.now()}' +
     ' async getCurrentState(){return window.uri && !window.lost ? {' +
@@ -34,14 +35,15 @@ async function run(browser) {
   const headers = {'access-control-allow-origin':'*','access-control-allow-methods':'GET,PUT,POST','access-control-allow-headers':'*'};
   // First command fails, then an old recording lingers and the new one
   // appears at a cached offset. Only seek once the SDK has switched URIs.
-  let plays = 0;
-  await tv.addInitScript(() => { window.seekLog = []; });
+  let plays = 0, rejectSong = false;
+  await tv.addInitScript(() => { window.seekLog = []; window.disconnects = 0; delete AbortSignal.prototype.throwIfAborted; });
   await tv.route('https://api.spotify.com/**', async r => {
     const req = r.request();
     if (req.method() === 'PUT' && req.url().includes('/me/player/play?')) {
       const data = req.postDataJSON();
       if (data.uris?.length === 1) {
         assert.equal(data.position_ms, 0);
+        if (rejectSong) return r.fulfill({headers, status:503, json:{}});
         if (++plays === 1) return r.fulfill({headers, status:503, json:{}});
         await tv.evaluate(uri => {
           window.uri = 'outgoing';
@@ -67,6 +69,7 @@ async function run(browser) {
     await phone.goto(origin + '/hitster/play');
     await phone.fill('#name-input',name);
     await phone.fill('#code-input',code);
+    if (i === 9) await phone.getByRole('button', {name: 'Violet'}).click();
     await phone.click('#join-btn');
     if (i < 10) await phone.waitForSelector('#screen-lobby');
     return phone;
@@ -142,6 +145,8 @@ async function run(browser) {
   await tv.waitForSelector('.singing:text("First")');
   await phones[9].reload();
   await phones[9].waitForSelector('#screen-reveal');
+  assert.equal(await phones[9].evaluate(() => document.documentElement.style.getPropertyValue('--hue')), '269');
+  assert.equal(await tv.evaluate(() => state.players.find(p => p.name === 'Phoenix').hue), 269);
   assert.ok(await phones[9].locator('.nextbar i').evaluate(el => parseFloat(el.style.animationDelay) < 0));
   await phase('turn_intro');
   const elapsed = Date.now()-started;
@@ -219,6 +224,27 @@ async function run(browser) {
   assert.equal(await third.isDisabled('#steal-btn'), true);
   assert.equal(plays, 4, 'steals keep the same track playing');
   console.log('Separate four-second timeouts and successful steal passed');
+  rejectSong = true;
+  await tv.evaluate(() => playTrack(expectedTrackUri));
+  await tv.waitForFunction(() => state.playbackFailed);
+  const retry = host.locator('[id^=retry-btn]:visible');
+  await retry.click();
+  await tv.waitForFunction(() => !state.playbackFailed);
+  await tv.waitForFunction(() => state.playbackFailed);
+  assert.equal(await tv.evaluate(() => window.disconnects), 1);
+  rejectSong = false;
+  await retry.click();
+  await tv.waitForFunction(() => reportedPlaybackUri && !state.playbackFailed);
+  assert.equal(await tv.evaluate(() => reportedPlaybackUri), uri);
+  assert.equal(await placer(), current);
+  rejectSong = true;
+  await tv.evaluate(() => playTrack(expectedTrackUri));
+  await tv.waitForFunction(() => state.playbackFailed);
+  rejectSong = false;
+  await host.locator('[id^=skip-btn]:visible').click();
+  await phase('turn_intro');
+  await tv.waitForFunction(() => state.stealClockStarted && reportedPlaybackUri);
+  assert.notEqual(await tv.evaluate(() => reportedPlaybackUri), uri);
   assert.deepEqual(errors,[]);
   console.log('Host skip passed, all ten phones advanced');
 }

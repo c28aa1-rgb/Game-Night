@@ -24,7 +24,7 @@ VOICE = 18  # am_puck
 NUMBERS = {'206': 'two oh six', '100': 'a hundred', '4': 'four', '12': 'twelve'}
 FX = ('adelay=80,apad=pad_dur=0.3,highpass=f=90,equalizer=f=250:t=q:w=1:g=-2,'
       'equalizer=f=3500:t=q:w=1:g=3,acompressor=threshold=-20dB:ratio=4:attack=5:release=80:makeup=4,'
-      'aecho=0.8:0.5:28|47:0.12|0.08,loudnorm=I=-17:TP=-1.5,aresample=24000')
+      'aecho=0.8:0.5:28|47:0.12|0.08,loudnorm=I=-15:TP=-1.5,aresample=24000')
 
 
 def norm(text):
