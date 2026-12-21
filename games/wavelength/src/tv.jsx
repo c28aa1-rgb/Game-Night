@@ -2,6 +2,17 @@ import { useScreenSound } from '../../party/src/useScreenSound';
 import { React, AnimatePresence, motion, SpectrumArc, useRoomSocket, readRoomFromUrl, scoreWords, teamName, useEffect, useRef, useState } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
 
+// Show only the Game Night home address: its Join a room takes any code.
+function siteOf(url) {
+  try {
+    const link = new URL(url);
+    return (link.host + link.pathname.replace(/\/(?:wavelength|j)(?:\/.*)?$/, '')).replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
+
 const CONFETTI = Array.from({ length: 72 }, (_, index) => ({
   id: index,
   left: (index * 37) % 100,
@@ -122,7 +133,7 @@ function Lobby({ state, join, notice }) {
       <div className="team-lights">{state.teams.flatMap((team, index) => [<span key={`${index}-clue`} className={team.clueConnected ? 'ready' : ''}>{teamName(index)} CLUE {team.clueConnected ? 'READY' : 'WAITING'}</span>, <span key={`${index}-guess`} className={team.guessConnected ? 'ready' : ''}>{teamName(index)} GUESS {team.guessConnected ? 'READY' : 'WAITING'}</span>])}</div>
     </div>
     <div className="qr-panel">{join?.qr ? <img src={join.qr} alt={`QR code to join room ${state.code}`} /> : <div className="qr-placeholder" />}
-      <strong>{state.code}</strong>{join?.url && <span><em>{join.url.split('://').at(-1)}</em></span>}<small>{notice}</small></div>
+      <strong>{state.code}</strong>{join?.url && <span><em>{siteOf(join.url)}</em></span>}<small>{notice}</small></div>
   </div>;
 }
 

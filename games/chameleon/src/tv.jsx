@@ -6,6 +6,17 @@ import {
 } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
 
+// Show only the Game Night home address: its Join a room takes any code.
+function siteOf(url) {
+  try {
+    const link = new URL(url);
+    return (link.host + link.pathname.replace(/\/(?:chameleon|j)(?:\/.*)?$/, '')).replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
+
 function TV() {
   const [state, setState] = useState(null);
   const [join, setJoin] = useState(null);
@@ -86,7 +97,7 @@ function Lobby({ state, join, notice }) {
       <h1 className="poster" aria-label="Chameleon" />
       <div className="lobby__join">
         <div className="qrframe">{join?.qr && <img src={join.qr} alt={`Join room ${state.code}`} />}</div>
-        <div><span className="utility">Scan to join on your phone</span><strong className="roomcode">{state.code}</strong><small>{join?.url?.split('://').at(-1) || notice}</small></div>
+        <div><span className="utility">Scan to join on your phone</span><strong className="roomcode">{state.code}</strong><small>{join?.url ? `or go to ${siteOf(join.url)}` : notice}</small></div>
       </div>
     </div>
     <div className="lobby__roster">

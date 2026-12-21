@@ -1,4 +1,14 @@
-﻿/**
+// Show only the Game Night home address: its Join a room takes any code.
+const siteOf = (url) => {
+  try {
+    const link = new URL(url);
+    return (link.host + link.pathname.replace(/\/(?:mafia|j)(?:\/.*)?$/, '')).replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+};
+
+/**
  * MAFIA — the TV.
  *
  * A thin client with one job the phones do not have: performing. It renders
@@ -59,7 +69,7 @@ async function loadJoinInfo(code) {
     const res = await fetch(`/mafia/api/join-info?code=${encodeURIComponent(code)}`);
     const info = await res.json();
     if (info.qr) el('join-qr').src = info.qr;
-    el('join-url').textContent = info.url.replace(/^https?:\/\//, '');
+    el('join-url').textContent = 'or go to ' + siteOf(info.url);
   } catch {
     el('join-url').textContent = '';
   }

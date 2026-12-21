@@ -6,6 +6,17 @@ import {
 } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
 
+// Show only the Game Night home address: its Join a room takes any code.
+function siteOf(url) {
+  try {
+    const link = new URL(url);
+    return (link.host + link.pathname.replace(/\/(?:herd-mentality|j)(?:\/.*)?$/, '')).replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+}
+
+
 function TVApp() {
   const [state, setState] = useState(null);
   const [join, setJoin] = useState(null);
@@ -88,7 +99,7 @@ function Lobby({ state, join, notice }) {
       <p>Pick the most popular answer to earn a cow. First to {state.targetScore} wins, unless they’re holding the Pink Cow.</p>
       <div className="joinblock">
         <div className="qrframe">{join?.qr ? <img src={join.qr} alt={`Join room ${state.code}`} /> : <span />}</div>
-        <div><small>Scan to join</small><b>{state.code}</b><p>{join?.url || notice}</p></div>
+        <div><small>Scan to join</small><b>{state.code}</b><p>{join?.url ? `or go to ${siteOf(join.url)}` : notice}</p></div>
       </div>
     </div>
     <div className="tvlobby__pen">

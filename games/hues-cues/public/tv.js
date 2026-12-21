@@ -1,3 +1,13 @@
+// Show only the Game Night home address: its Join a room takes any code.
+const siteOf = (url) => {
+  try {
+    const link = new URL(url);
+    return (link.host + link.pathname.replace(/\/(?:hues-cues|j)(?:\/.*)?$/, '')).replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+};
+
 /**
  * HUES & CUES — the TV.
  *
@@ -988,7 +998,7 @@
     try {
       const res = await fetch(`/hues-cues/api/join-info?code=${encodeURIComponent(code)}`);
       const info = await res.json();
-      el('joinUrl').textContent = info.url.replace(/^https?:\/\//, '');
+      el('joinUrl').textContent = 'or go to ' + siteOf(info.url);
       if (info.qr) el('qr').innerHTML = `<img src="${info.qr}" alt="Join code" />`;
     } catch {
       el('joinUrl').textContent = 'Open this page on your phone to join';

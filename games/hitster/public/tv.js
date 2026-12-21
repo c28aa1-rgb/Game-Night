@@ -1,3 +1,13 @@
+// Show only the Game Night home address: its Join a room takes any code.
+const siteOf = (url) => {
+  try {
+    const link = new URL(url);
+    return (link.host + link.pathname.replace(/\/(?:hitster|j)(?:\/.*)?$/, '')).replace(/\/$/, '');
+  } catch {
+    return '';
+  }
+};
+
 // Only the SDK knows the current recording before the game reveals it.
 const demoMode = new URLSearchParams(location.search).get('demo') === '1';
 const socket = io({ autoConnect: !demoMode });
@@ -1146,7 +1156,7 @@ async function loadJoinInfo(code) {
   try {
     const res = await fetch(`/api/join-info?code=${code}`);
     const { url, qr } = await res.json();
-    el('lobby-url').textContent = url.replace(/^https?:\/\//, '');
+    el('lobby-url').textContent = 'or go to ' + siteOf(url);
     if (qr) el('lobby-qr').src = qr;
   } catch {
     el('lobby-url').textContent = 'Open this server’s address on your phone.';

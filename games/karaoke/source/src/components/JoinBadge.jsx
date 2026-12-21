@@ -17,7 +17,8 @@ export default function JoinBadge({ compact = false, actions }) {
       .catch(() => setSvg(""));
   }, [url]);
 
-  const site = `${location.host}${location.pathname}`.replace(/\/$/, "");
+  // The Game Night home address: its Join a room takes any code.
+  const site = `${location.host}${location.pathname.replace(/\/karaoke(?:\/.*)?$/, "")}`.replace(/\/$/, "");
   const phones = state?.phones ?? 0;
 
   return (
