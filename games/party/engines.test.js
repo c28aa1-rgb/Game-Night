@@ -173,3 +173,31 @@ test('gallery keeps private hands, no card reuse, validates one vote per guesser
     assert.ok(g.winners.length);
   }
 });
+
+test('Quiplash sends whatever is typed when time runs out, and shows who voted', () => {
+  const g = { ids: ['a', 'b', 'c'], round: 1, turn: 0 };
+  comedy.start(g);
+  comedy.advance(g); // intro -> write
+  const tasks = comedy.view(g, 'a').tasks;
+  assert.deepEqual(comedy.submit(g, 'a', { draft: ['typed but never sent', ''] }), { quiet: true });
+  assert.deepEqual(comedy.view(g, 'a').draft, ['typed but never sent', '']);
+  comedy.advance(g); // the buzzer
+  const sent = g.sets.find(set => set.prompt === tasks[0]);
+  assert.equal(sent.lines.a, 'typed but never sent');
+  assert.ok(!('a' in g.sets.find(set => set.prompt === tasks[1]).lines), 'an empty box sends nothing');
+  // Drafts after the buzzer change nothing.
+  comedy.submit(g, 'b', { draft: ['too late', 'too late'] });
+  assert.ok(g.sets.every(set => !Object.values(set.lines).includes('too late')));
+});
+
+test('Quiplash reveals the names of each line’s voters', () => {
+  const g = { ids: ['a', 'b', 'c'], round: 1, turn: 0 };
+  comedy.start(g);
+  comedy.advance(g);
+  for (const id of g.ids) comedy.submit(g, id, { lines: ['one ' + id, 'two ' + id] });
+  const voter = g.eligible[0];
+  comedy.submit(g, voter, { pick: 0 });
+  const shown = comedy.view(g, 'a').options;
+  assert.deepEqual(shown[0].voters, [voter]);
+  assert.deepEqual(shown[1].voters, []);
+});

@@ -46,6 +46,7 @@ function intro(g) {
 
 function write(g) {
   g.submitted = {};
+  g.drafts = {};
   g.index = 0;
   const finale = g.round === 3;
   const order = shuffle(g.ids);
@@ -68,6 +69,18 @@ function assignments(g, id) {
   return g.sets.filter(set => set.writers.includes(id));
 }
 
+// When time runs out (or the host closes early), whatever is typed in a
+// player's boxes goes in, even if they never pressed Send.
+function collect(g) {
+  for (const id of g.ids) {
+    if (g.submitted[id] || !g.drafts?.[id]) continue;
+    assignments(g, id).forEach((set, i) => {
+      const line = text(g.drafts[id][i], 76);
+      if (line) set.lines[id] = line;
+    });
+  }
+}
+
 function vote(g) {
   const set = g.sets[g.index];
   g.options = shuffle(Object.entries(set.lines).map(([author, line]) => ({ author, line })));
@@ -79,7 +92,8 @@ function vote(g) {
 
 function reveal(g) {
   for (const [i, option] of g.options.entries()) {
-    option.votes = Object.values(g.votes).filter(n => n === i).length;
+    option.voters = Object.keys(g.votes).filter(id => g.votes[id] === i);
+    option.votes = option.voters.length;
   }
   const best = Math.max(...g.options.map(o => o.votes));
   const unique = g.options.filter(o => o.votes === best).length === 1;
@@ -93,7 +107,7 @@ function reveal(g) {
 
 function advance(g) {
   if (g.phase === 'intro') return write(g);
-  if (g.phase === 'write') return vote(g);
+  if (g.phase === 'write') { collect(g); return vote(g); }
   if (g.phase === 'vote') return reveal(g);
   if (g.phase === 'tally') {
     if (g.round === 3) return finish(g);
@@ -106,7 +120,14 @@ function advance(g) {
   turn(g, 'tally', 15);
 }
 
-function submit(g, id, { lines, pick }) {
+function submit(g, id, { lines, pick, draft }) {
+  // Drafts are saved quietly as players type; nobody else needs an update.
+  if (draft !== undefined) {
+    if (g.phase === 'write' && !g.submitted[id] && Array.isArray(draft)) {
+      g.drafts[id] = draft.slice(0, 2).map(line => typeof line === 'string' ? line.slice(0, 200) : '');
+    }
+    return { quiet: true };
+  }
   if (g.phase === 'write' && !g.submitted[id]) {
     const sets = assignments(g, id);
     const entries = sets.map((_, i) => text(lines?.[i], 76));
@@ -129,6 +150,7 @@ function view(g, me) {
     index: g.index, count: g.sets.length, prompt,
     reading: prompt && 'cards/' + createHash('sha256').update(prompt).digest('hex').slice(0, 12),
     tasks: writing && me ? assignments(g, me).map(s => s.prompt) : undefined,
+    draft: writing && me ? g.drafts?.[me] : undefined,
     ready: Object.keys(writing ? g.submitted : g.votes),
     total: writing ? g.ids.length : g.eligible.length,
     canVote: g.phase === 'vote' && g.eligible.includes(me) && !(me in g.votes),

@@ -4,8 +4,38 @@ import { clipUrl, readingFor } from '../party/src/recordings';
 import { verdict } from '../party/src/cues.mjs';
 import { Advance, Progress, tv, nameOf } from '../party/src/common';
 
+// A big countdown for writing and voting. The last ten seconds turn red,
+// pulse and glow round the edge of the screen so nobody misses them.
+function Countdown({ s }) {
+  const [seconds, set] = useState(() => Math.ceil((s.remaining || 0) / 1000));
+  useEffect(() => {
+    if (s.remaining == null) return;
+    const end = Date.now() + s.remaining;
+    const tick = () => set(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 200);
+    return () => clearInterval(timer);
+  }, [s.remaining]);
+  if (s.remaining == null) return null;
+  const level = seconds <= 5 ? ' final' : seconds <= 10 ? ' hurry' : '';
+  return <>
+    <div className={'countdown' + level} role="timer" aria-live={seconds <= 10 ? 'assertive' : 'off'}>
+      <b>{seconds}</b><span>{seconds <= 10 ? (seconds === 1 ? 'second left!' : 'seconds left!') : 'seconds'}</span>
+    </div>
+    {level && createPortal(<div className={'hurry-glow' + level} aria-hidden="true" />, document.body)}
+  </>;
+}
+
 function Writer({ s, act }) {
-  const [lines, set] = useState(s.tasks.map(() => ''));
+  const [lines, setLines] = useState(() => s.tasks.map((_, i) => s.draft?.[i] || ''));
+  // Save what's typed as it's typed: it goes in automatically at the buzzer.
+  const saving = useRef();
+  function set(next) {
+    setLines(next);
+    clearTimeout(saving.current);
+    saving.current = setTimeout(() => act({ draft: next }), 250);
+  }
+  useEffect(() => () => clearTimeout(saving.current), []);
   const limit = 76;
   const audio = useRef();
   const [reading, setReading] = useState(null);
@@ -24,7 +54,8 @@ function Writer({ s, act }) {
       if (audio.current === clip) { setReading(null); setFailed(prompt); }
     });
   }
-  return <form className="writer" onSubmit={e => { e.preventDefault(); act({ lines }); }}>
+  return <form className="writer" onSubmit={e => { e.preventDefault(); clearTimeout(saving.current); act({ lines }); }}>
+    <Countdown s={s} />
     {s.tasks.map((prompt, i) => <div className="prompt-paper" key={prompt}>
       <label htmlFor={'line-' + i}><strong>{prompt}</strong></label>
       <textarea id={'line-' + i} required rows="2" maxLength={limit} value={lines[i]} placeholder={'Your punchline…'}
@@ -37,6 +68,7 @@ function Writer({ s, act }) {
       </div>
     </div>)}
     <button className="primary" disabled={lines.some(t => !t.trim())}>Send to the stage</button>
+    <p className="autosend">Whatever you’ve typed is sent automatically when time runs out.</p>
   </form>;
 }
 
@@ -67,19 +99,18 @@ function Board({ s, act, sent }) {
   };
   return <>
     <h2>{s.prompt}</h2>
+    {!reveal && <Countdown s={s} />}
     {!reveal && <p role="status" className={'ballot-hint' + (sent ? ' locked' : '')}>{sent && '✓ '}{status}</p>}
     <div className={'lines ' + (encore ? 'encore' : match ? 'duel' : 'solo')}>
       {s.options.map((o, i) => {
         const picked = s.pick === i;
         const mine = o.mine || (reveal && s.me === o.author);
-        const letter = String.fromCharCode(65 + i);
         const caption = mine ? 'Your answer' : picked ? 'Your pick' : '';
         return <div className={'entry' + (o.won ? ' winner' : '')} key={i} style={{ '--n': i }}>
           <button disabled={!s.canVote || mine} aria-pressed={picked}
             className={'joke' + (picked ? ' picked' : '') + (mine ? ' mine' : '')}
             onClick={() => act({ pick: i })}>
             <span className="line-label">
-              <b>{letter}</b>
               {caption && <small>{picked && '✓ '}{caption}</small>}
               {o.won && <em>★ {results[outcome]}</em>}
             </span>
@@ -87,6 +118,8 @@ function Board({ s, act, sent }) {
             {reveal && <div className="tally">
               <div className="vote-track"><i style={{ transform: 'scaleX(' + o.votes / Math.max(1, votes) + ')' }} /></div>
               <div className="credit"><b>{nameOf(s, o.author)}</b><span>{o.votes} {o.votes === 1 ? 'vote' : 'votes'}</span><em>+{o.points}</em></div>
+              {o.voters?.length > 0 && <div className="voters">{o.voters.map((id, k) =>
+                <span key={id} style={{ '--k': k }}>{nameOf(s, id)}</span>)}</div>}
             </div>}
           </button>
         </div>;
@@ -172,6 +205,7 @@ export default function Comedy({ s, act }) {
       {!tv && !sent ? <Writer s={s} act={act} /> : <>
         <h1>{sent ? 'You’re on the bill!' : encore ? s.prompt : 'Write two punchlines'}</h1>
         <p>{sent ? 'Keep your answers secret.' : 'Check your phone. Make the room laugh.'}</p>
+        <Countdown s={s} />
         <div className="comics">{s.players.map(p => <span key={p.id} className={s.ready.includes(p.id) ? 'done' : ''}>
           {s.ready.includes(p.id) && '✓ '}{p.name}</span>)}</div>
       </>}

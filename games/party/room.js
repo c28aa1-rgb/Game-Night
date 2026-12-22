@@ -212,8 +212,9 @@ module.exports = function install(id, rules) {
         if (room.hostId !== player.id) return 'Only the host can advance.';
         rules.advance(g);
       } else {
-        const error = rules.submit(g, player.id, data);
-        if (error) return error;
+        const result = rules.submit(g, player.id, data);
+        if (typeof result === 'string') return result;
+        if (result?.quiet) return;
       }
       broadcast(room);
     });
