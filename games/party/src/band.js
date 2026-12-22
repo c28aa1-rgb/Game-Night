@@ -1,6 +1,9 @@
 // Short, original Web Audio cues. All nodes feed the current turn's gain,
 // including scheduled notes, so a skip or mute can cut off a whole cue.
+import { comedySounds } from './comedy-sfx.js';
+
 export function instruments(ctx, bus, game) {
+  if (game === 'quiplash') return comedySounds(ctx, bus);
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const samples = noise.getChannelData(0);
   for (let n = 0; n < samples.length; n++) samples[n] = 2 * Math.random() - 1;

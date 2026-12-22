@@ -102,7 +102,7 @@ function mixer(ctx, initial, onFailure) {
     const count = s.phase === 'lobby' ? s.players.length : s.ready?.length || 0;
     const key = stageKey(s);
     if (scene?.key === key) {
-      if (count > scene.count && options.effects) scene.sound(s.phase === 'lobby' ? 'join' : 'ready');
+      if (count > scene.count && options.effects) scene.sound(s.phase === 'lobby' ? 'join' : 'ready', s);
       scene.count = count;
       return;
     }
@@ -115,7 +115,7 @@ function mixer(ctx, initial, onFailure) {
       scene.count = count;
       lastStage = key;
       lastReveal = verdict(s);
-      if (options.effects) scene.sound(lastReveal);
+      if (options.effects) scene.sound(lastReveal, s);
       return;
     }
     const skippedVote = s.phase === 'reveal' && s.reading && scene?.reading !== s.reading;
@@ -142,7 +142,7 @@ function mixer(ctx, initial, onFailure) {
     const cue = game === 'liars-dice' && s.phase === 'bid' ? (s.bid ? 'raise' : 'roll') :
       result || (s.phase === 'report' ? s.result :
       game === 'secret-hitler' && s.phase === 'end' ? (s.dark === 3 ? 'dark' : 'light') : s.phase);
-    if (options.effects) scene.sound(cue);
+    if (options.effects) scene.sound(cue, s);
     if (!comedy) return;
     let line = announcement(s, lastReveal);
     if (s.phase === 'intro') introduced = s.match;
@@ -175,6 +175,8 @@ function mixer(ctx, initial, onFailure) {
       if (s.phase === 'write' && seconds === (s.round === 3 ? 30 : 52) && options.voice) play(takeFor('break'));
       if (seconds === 10 && s.phase === 'write' && options.voice) play(takeFor('ten'));
       if (seconds > 0 && seconds <= 5 && options.effects) scene.sound(seconds === 1 ? 'last' : 'tick');
+      if (comedy && options.effects && seconds === 10) scene.sound('hurry', s);
+      if (comedy && options.effects && seconds === 0) scene.sound('buzzer', s);
     },
     configure(next, s, changed) {
       options = next;
