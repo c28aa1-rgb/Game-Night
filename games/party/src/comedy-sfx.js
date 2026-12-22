@@ -4,7 +4,28 @@
 // appearing, the winner stamp, voter tags popping in, scoreboard rows and
 // the curtain call. Only public information drives them.
 
-export function comedySounds(ctx, bus) {
+// Recorded sounds (hub/public/party/audio/sfx, made with ElevenLabs) carry
+// the big moments; the synthesized kit fills in small, precisely timed
+// details and stands in for any recording that hasn't loaded yet.
+const RECORDED = ['sweep-crash', 'intro-1', 'intro-2', 'intro-3', 'vs-slam', 'card', 'win', 'win-sting',
+  'tie', 'empty', 'crickets', 'drumroll', 'buzzer', 'ding', 'write', 'hurry', 'ooh', 'scoreboard', 'finale'];
+
+export function comedySounds(ctx, bus, load) {
+  const recorded = {};
+  if (load) for (const name of RECORDED) load('sfx/' + name).then(data => { if (data) recorded[name] = data; }).catch(() => {});
+  // Play a recording; false if it isn't ready, so the caller can synthesize instead.
+  function sample(name, t = 0, level = .8, rate = 1) {
+    const data = recorded[name];
+    if (!data) return false;
+    const source = ctx.createBufferSource();
+    source.buffer = data;
+    source.playbackRate.value = rate;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    source.connect(gain).connect(bus);
+    source.start(ctx.currentTime + t);
+    return true;
+  }
   const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1;
@@ -149,6 +170,7 @@ export function comedySounds(ctx, bus) {
   // The round card: curtain whoosh, a drumroll, then a brass sting that grows each round.
   function intro(s) {
     const round = s.round || 1;
+    if (sample('intro-' + Math.min(round, 3), 0, .75)) return;
     whoosh(0, .7, .16);
     drumroll(.15, .7 + round * .15);
     const hitAt = .9 + round * .15;
@@ -161,6 +183,7 @@ export function comedySounds(ctx, bus) {
 
   // Writing starts: pencils hit paper, then a bright go-bell.
   function write() {
+    if (sample('write', 0, .7)) return;
     scribble(0, .55);
     bell(.5, 84, .1);
     bell(.6, 91, .08);
@@ -172,10 +195,11 @@ export function comedySounds(ctx, bus) {
     const n = s.ready?.length || 1;
     const total = s.total || n;
     const scale = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96, 98];
+    const step = Math.min(n - 1, scale.length - 1);
     if (s.phase === 'vote') {
-      slap(0, .12);
-      pop(.02, scale[Math.min(n - 1, scale.length - 1)], .12);
-    } else pop(0, scale[Math.min(n - 1, scale.length - 1)], .16);
+      if (!sample('card', 0, .45, 1 + step * .03)) slap(0, .12);
+      pop(.02, scale[step], .1);
+    } else if (!sample('ding', 0, .55, 2 ** ((scale[step] - 72) / 24))) pop(0, scale[step], .16);
     if (n >= total) [84, 88, 91, 96].forEach((note, i) => bell(.12 + i * .06, note, .07));
   }
 
@@ -185,10 +209,12 @@ export function comedySounds(ctx, bus) {
     for (let n = 0; n < cards; n++) {
       const at = .07 + n * .055;
       const side = cards === 2 ? (n ? .5 : -.5) : 0;
-      whoosh(at, .26, .12, true, side);
-      slap(at + .3, .18, side);
+      if (!sample('card', at, .5, .94 + n * .04)) {
+        whoosh(at, .26, .12, true, side);
+        slap(at + .3, .18, side);
+      }
     }
-    if (cards === 2 && s.round !== 3) {
+    if (cards === 2 && s.round !== 3 && !sample('vs-slam', .28, .85)) {
       impact(.3, .3);
       brass(.31, [55, 62], .3, .05);
     }
@@ -211,7 +237,16 @@ export function comedySounds(ctx, bus) {
       if (o.points > 0) coin(.66 + i * .05, o.won ? .1 : .06);
     });
     // 0.67s: the winner's badge stamps on, and the room reacts.
-    if (cue === 'win') {
+    if (cue === 'win' && sample('win-sting', .64, .7)) {
+      sample('win', .8, .55);
+    } else if (cue === 'sweep' && sample('sweep-crash', .6, .95)) {
+      sample('ooh', .3, .35);
+      sparkle(1, 22, 1.6);
+    } else if (cue === 'tie' && sample('tie', .64, .75)) {
+      sample('ooh', 1.1, .3);
+    } else if (cue === 'empty' && sample('empty', .6, .75)) {
+      sample('crickets', 3.5, .55);
+    } else if (cue === 'win') {
       impact(.67, .25);
       brass(.68, [65, 69, 72, 77], .55, .06);
       applause(.72, 2.2, 1);
@@ -247,6 +282,10 @@ export function comedySounds(ctx, bus) {
     const final = s.round === 3;
     const rows = s.players?.length || 4;
     const offset = final ? 1.1 : 0;
+    if (final ? sample('drumroll', 0, .7) : sample('scoreboard', 0, .6)) {
+      for (let i = 0; i < rows; i++) tick(i * .065, 84 - i * 2, .08);
+      return;
+    }
     if (final) drumroll(0, 1.05, .05, .2);
     for (let i = 0; i < rows; i++) tick(offset + i * .065, 84 - i * 2, .1);
     bell(offset + .02, 88, .1);
@@ -256,6 +295,11 @@ export function comedySounds(ctx, bus) {
 
   // Curtain call: the gold mic drops in, fanfare, a big ovation and a shower of sparkles.
   function curtainCall() {
+    if (sample('finale', .2, .9)) {
+      impact(.5, .3);
+      sparkle(.3, 30, 2);
+      return;
+    }
     whoosh(0, .5, .15, false);
     impact(.5, .45);
     tone({ t: .52, len: .35, level: .04, hz: midi(96), to: midi(100) }); // mic feedback squeak
@@ -269,6 +313,8 @@ export function comedySounds(ctx, bus) {
 
   return function play(cue, s = {}) {
     if (cue === 'tick' || cue === 'last') return tick(0, cue === 'last' ? 96 : 88, .16);
+    if (cue === 'hurry' && sample('hurry', 0, .6)) return;
+    if (cue === 'buzzer' && sample('buzzer', 0, .7)) return;
     if (cue === 'hurry') { tone({ hz: midi(81), len: .12, level: .1, wave: 'square', filter: ['lowpass', 3000] }); tone({ t: .14, hz: midi(81), len: .12, level: .1, wave: 'square', filter: ['lowpass', 3000] }); return; }
     if (cue === 'buzzer') return buzzer(0);
     if (cue === 'join') return pop(0, 84, .14);

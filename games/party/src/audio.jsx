@@ -124,7 +124,7 @@ function mixer(ctx, initial, onFailure) {
     const output = bus(ctx.destination);
     const effects = bus(output);
     scene = { key, count, take: 0, reading: s.reading, output, effects, voice: bus(output), level: ({ write: .36, vote: .23, end: .41 })[s.phase] || .27,
-      sound: instruments(ctx, effects, game), sources: new Set() };
+      sound: instruments(ctx, effects, game, clip), sources: new Set() };
     startMusic();
     setLevels();
     if (key === lastStage && !scene.reading) return;
