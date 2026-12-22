@@ -558,3 +558,4 @@ summary{cursor:pointer;font-weight:700}
   animation:voter-in .35s cubic-bezier(.2,.8,.3,1.3) both;animation-delay:calc(.9s + var(--k) * .12s)}
 @keyframes voter-in{from{opacity:0;transform:translateY(.4em) scale(.8)}}
 @media(prefers-reduced-motion:reduce){.countdown b,.hurry-glow,.voters span{animation:none}}
+.undo-vote{display:block;margin:1rem auto 0;background:transparent;border:1px solid #fff5;color:var(--cream);font-weight:700}

@@ -46,11 +46,14 @@ test('comedy writing is private, each prompt goes to two writers and one vote pe
         assert.ok(options.every(o => !o.author && !o.mine));
         assert.ok(comedy.submit(g, g.options[0].author, { pick: 0 }));
         for (const id of g.eligible) {
-          assert.equal(comedy.submit(g, id, { pick: g.options[0].author === id ? 1 : 0 }), undefined);
+          const choice = g.options[0].author === id ? 1 : 0;
+          // The final round's three votes may all go to the same answer.
+          for (let k = 0; k < (final ? 3 : 1); k++) assert.equal(comedy.submit(g, id, { pick: choice }), undefined);
           assert.ok(comedy.submit(g, id, { pick: 1 }));
         }
         assert.equal(g.phase, 'reveal');
-        assert.equal(g.options[0].points, (final ? n : n-1)*100*round);
+        // Final round: three votes from each other player, plus the winner's bonus.
+        assert.equal(g.options[0].points, (final ? 3*(n-1) + 1 : n-1)*100*round);
         comedy.advance(g);
       }
       assert.equal(g.phase, 'tally');
@@ -200,4 +203,31 @@ test('Quiplash reveals the names of each line’s voters', () => {
   const shown = comedy.view(g, 'a').options;
   assert.deepEqual(shown[0].voters, [voter]);
   assert.deepEqual(shown[1].voters, []);
+});
+
+test('Quiplash round 3 gives everyone three votes to stack or spread', () => {
+  const g = { ids: ['a', 'b', 'c', 'd'], round: 1, turn: 0 };
+  comedy.start(g);
+  g.round = 3;
+  comedy.advance(g); // the final writing round
+  for (const id of g.ids) comedy.submit(g, id, { lines: ['line ' + id] });
+  assert.equal(g.phase, 'vote');
+  const of = id => g.options.findIndex(o => o.author === id);
+  // a stacks all three on b; b spreads them; c changes their mind once.
+  for (let k = 0; k < 3; k++) comedy.submit(g, 'a', { pick: of('b') });
+  assert.equal(comedy.submit(g, 'a', { pick: of('c') }), 'You’ve used all 3 votes.');
+  assert.match(comedy.submit(g, 'b', { pick: of('b') }), /another comic/);
+  for (const id of ['a', 'c', 'd']) comedy.submit(g, 'b', { pick: of(id) });
+  comedy.submit(g, 'c', { pick: of('d') });
+  comedy.submit(g, 'c', { unpick: true });
+  assert.deepEqual(comedy.view(g, 'c').pick, []);
+  assert.deepEqual(comedy.view(g, 'a').ready.sort(), ['a', 'b']);
+  for (let k = 0; k < 3; k++) comedy.submit(g, 'c', { pick: of('a') });
+  for (let k = 0; k < 3; k++) comedy.submit(g, 'd', { pick: of('a') });
+  assert.equal(g.phase, 'reveal');
+  const shown = Object.fromEntries(g.options.map(o => [o.author, o]));
+  assert.equal(shown.a.votes, 7);
+  assert.equal(shown.b.votes, 3);
+  assert.deepEqual(shown.b.voters, ['a', 'a', 'a']);
+  assert.ok(shown.a.won);
 });

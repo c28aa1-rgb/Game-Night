@@ -90,9 +90,17 @@ function vote(g) {
   turn(g, 'vote', g.round === 3 ? 40 : 22);
 }
 
+// Round 3 gives everyone three votes to spread however they like, so a
+// ballot there is a list of picks. A repeated name means repeated votes.
+const BALLOT = 3;
+function done(g, id) {
+  return g.round === 3 ? g.votes[id]?.length === BALLOT : id in g.votes;
+}
+
 function reveal(g) {
+  const ballots = Object.entries(g.votes).flatMap(([id, v]) => [].concat(v).map(pick => [id, pick]));
   for (const [i, option] of g.options.entries()) {
-    option.voters = Object.keys(g.votes).filter(id => g.votes[id] === i);
+    option.voters = ballots.filter(([, pick]) => pick === i).map(([id]) => id);
     option.votes = option.voters.length;
   }
   const best = Math.max(...g.options.map(o => o.votes));
@@ -120,7 +128,7 @@ function advance(g) {
   turn(g, 'tally', 15);
 }
 
-function submit(g, id, { lines, pick, draft }) {
+function submit(g, id, { lines, pick, draft, unpick }) {
   // Drafts are saved quietly as players type; nobody else needs an update.
   if (draft !== undefined) {
     if (g.phase === 'write' && !g.submitted[id] && Array.isArray(draft)) {
@@ -135,10 +143,19 @@ function submit(g, id, { lines, pick, draft }) {
     sets.forEach((set, i) => { set.lines[id] = entries[i]; });
     g.submitted[id] = true;
     if (g.ids.every(p => g.submitted[p])) vote(g);
-  } else if (g.phase === 'vote' && g.eligible.includes(id) && !(id in g.votes)) {
+  } else if (g.phase === 'vote' && g.eligible.includes(id) && (g.round === 3 || !(id in g.votes))) {
+    if (g.round === 3 && unpick) {
+      g.votes[id]?.pop();
+      if (!g.votes[id]?.length) delete g.votes[id];
+      return;
+    }
     if (!Number.isInteger(pick) || !g.options[pick] || g.options[pick].author === id) return 'Pick another comic’s line.';
-    g.votes[id] = pick;
-    if (g.eligible.every(p => p in g.votes)) reveal(g);
+    if (g.round === 3) {
+      const mine = g.votes[id] ||= [];
+      if (mine.length >= BALLOT) return 'You’ve used all ' + BALLOT + ' votes.';
+      mine.push(pick);
+    } else g.votes[id] = pick;
+    if (g.eligible.every(p => done(g, p))) reveal(g);
   } else return 'You cannot submit right now.';
 }
 
@@ -151,10 +168,11 @@ function view(g, me) {
     reading: prompt && 'cards/' + createHash('sha256').update(prompt).digest('hex').slice(0, 12),
     tasks: writing && me ? assignments(g, me).map(s => s.prompt) : undefined,
     draft: writing && me ? g.drafts?.[me] : undefined,
-    ready: Object.keys(writing ? g.submitted : g.votes),
+    ready: writing ? Object.keys(g.submitted) : g.eligible.filter(id => done(g, id)),
+    ballot: g.round === 3 ? BALLOT : 1,
     total: writing ? g.ids.length : g.eligible.length,
-    canVote: g.phase === 'vote' && g.eligible.includes(me) && !(me in g.votes),
-    pick: writing ? undefined : g.votes[me],
+    canVote: g.phase === 'vote' && g.eligible.includes(me) && !done(g, me),
+    pick: writing ? undefined : g.round === 3 ? g.votes[me] || [] : g.votes[me],
     options: !writing && g.options.map(o => g.phase === 'vote' ? { line: o.line, mine: o.author === me } : o),
   };
 }

@@ -89,10 +89,17 @@ function Board({ s, act, sent }) {
   const encore = s.round === 3;
   const outcome = verdict(s);
   const reveal = Boolean(outcome);
-  const votes = s.ready.length;
+  // Round 3: three votes each, on one answer or spread out.
+  const many = Array.isArray(s.pick);
+  const cast = many ? s.pick.length : 0;
+  const left = (s.ballot || 1) - cast;
+  const votes = s.options.reduce((n, o) => n + (o.votes || 0), 0);
   const match = !encore && s.options.length === 2;
-  const status = tv ? 'Vote on your phone' : sent ? 'Vote locked in' :
-    s.canVote ? 'Tap your favorite' : 'You wrote one of these. Sit this vote out.';
+  const status = tv ? (encore ? 'Three votes each · vote on your phone' : 'Vote on your phone') :
+    sent ? (many ? 'All three votes in' : 'Vote locked in') :
+    !s.canVote ? 'You wrote one of these. Sit this vote out.' :
+    many ? (cast ? left + (left === 1 ? ' vote' : ' votes') + ' left · tap again to stack them' : 'You have 3 votes · give them to one answer or spread them out') :
+    'Tap your favorite';
   const results = {
     sweep: 'Clean sweep!', win: 'Winner', tie: 'It’s a tie!', empty: 'No votes this time',
     solo: s.options.length ? 'Solo act' : 'Nobody sent a line this time.',
@@ -103,9 +110,10 @@ function Board({ s, act, sent }) {
     {!reveal && <p role="status" className={'ballot-hint' + (sent ? ' locked' : '')}>{sent && '✓ '}{status}</p>}
     <div className={'lines ' + (encore ? 'encore' : match ? 'duel' : 'solo')}>
       {s.options.map((o, i) => {
-        const picked = s.pick === i;
+        const given = many ? s.pick.filter(p => p === i).length : 0;
+        const picked = many ? given > 0 : s.pick === i;
         const mine = o.mine || (reveal && s.me === o.author);
-        const caption = mine ? 'Your answer' : picked ? 'Your pick' : '';
+        const caption = mine ? 'Your answer' : many && given ? (given === 1 ? '1 vote' : given + ' votes') : picked ? 'Your pick' : '';
         return <div className={'entry' + (o.won ? ' winner' : '')} key={i} style={{ '--n': i }}>
           <button disabled={!s.canVote || mine} aria-pressed={picked}
             className={'joke' + (picked ? ' picked' : '') + (mine ? ' mine' : '')}
@@ -118,14 +126,17 @@ function Board({ s, act, sent }) {
             {reveal && <div className="tally">
               <div className="vote-track"><i style={{ transform: 'scaleX(' + o.votes / Math.max(1, votes) + ')' }} /></div>
               <div className="credit"><b>{nameOf(s, o.author)}</b><span>{o.votes} {o.votes === 1 ? 'vote' : 'votes'}</span><em>+{o.points}</em></div>
-              {o.voters?.length > 0 && <div className="voters">{o.voters.map((id, k) =>
-                <span key={id} style={{ '--k': k }}>{nameOf(s, id)}</span>)}</div>}
+              {o.voters?.length > 0 && <div className="voters">{[...new Set(o.voters)].map((id, k) => {
+                const times = o.voters.filter(v => v === id).length;
+                return <span key={id} style={{ '--k': k }}>{nameOf(s, id)}{times > 1 && ' ×' + times}</span>;
+              })}</div>}
             </div>}
           </button>
         </div>;
       })}
       {match && !reveal && <div className="versus" aria-hidden="true">VS</div>}
     </div>
+    {many && !tv && !reveal && cast > 0 && <button type="button" className="undo-vote" onClick={() => act({ unpick: true })}>Take back last vote</button>}
     {reveal && !s.options.some(o => o.won) && <p className="decision">{results[outcome]}</p>}
     {reveal && !encore && <p className="leader">In the lead · {s.players.filter(p => s.scores[p.id] === Math.max(...Object.values(s.scores))).map(p => p.name).join(', ')}</p>}
     {outcome === 'sweep' && tv && createPortal(<Ovation />, document.body)}
@@ -182,7 +193,7 @@ function Interlude({ s, act }) {
     <h1>{intro ? acts[s.round] : 'Round results'}</h1>
     {intro ? <div className="cue-card">
       <strong>{last ? 'One question for the whole room' : 'Two prompts on your phone'}</strong>
-      <p>{last ? 'Write one punchline in 60 seconds. Vote for your favorite answer besides your own.' :
+      <p>{last ? 'Write one punchline in 60 seconds. Then everyone gets three votes: stack them on one answer or spread them out. Not on your own!' :
         'Write two punchlines in 90 seconds. Each goes head-to-head with another player’s answer. Vote whenever you’re sitting out.'}</p>
       <b>{points} points per vote · {points} bonus for winning outright</b>
     </div> : <>

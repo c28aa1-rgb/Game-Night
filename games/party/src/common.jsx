@@ -16,7 +16,7 @@ const rules = {
   ],
   'quiplash': [
     'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',
-    'Round 3 • All players answer the same new question. Vote for someone else’s answer.',
+    'Round 3 • All players answer the same new question. Everyone gets three votes to give to other players’ answers: all three to one, or spread them out.',
     'Each vote is worth 100, 200, then 300 points. Winning outright adds one extra vote’s worth. Highest total wins.',
   ],
   'secret-hitler': [

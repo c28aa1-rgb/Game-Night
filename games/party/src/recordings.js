@@ -4,4 +4,4 @@ import { base } from './common';
 // on their owner's phone without sending a list of assignments to the TV.
 export const readingFor = prompt => QUIP_RECORDINGS[prompt];
 export const clipUrl = name => base + 'hub/party/audio/' + name + '.mp3' +
-  (name === 'late-set' ? '' : '?host=puck1');
+  (name === 'late-set' ? '' : '?host=puck2');

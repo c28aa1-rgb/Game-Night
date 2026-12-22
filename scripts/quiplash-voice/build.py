@@ -22,7 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 AUDIO = os.path.join(ROOT, 'hub', 'public', 'party', 'audio')
 VOICE = 18  # am_puck
 NUMBERS = {'206': 'two oh six', '100': 'a hundred', '4': 'four', '12': 'twelve'}
-FX = ('adelay=80,apad=pad_dur=0.3,highpass=f=90,equalizer=f=250:t=q:w=1:g=-2,'
+# Slowed to 85% after synthesis (pitch kept): the raw pace was too quick.
+FX = ('rubberband=tempo=0.85:transients=smooth:formant=preserved,adelay=80,apad=pad_dur=0.3,highpass=f=90,equalizer=f=250:t=q:w=1:g=-2,'
       'equalizer=f=3500:t=q:w=1:g=3,acompressor=threshold=-20dB:ratio=4:attack=5:release=80:makeup=4,'
       'aecho=0.8:0.5:28|47:0.12|0.08,loudnorm=I=-15:TP=-1.5,aresample=24000')
 
