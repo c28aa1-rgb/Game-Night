@@ -41,7 +41,8 @@ function start(g, deck = createDeck()) {
 
 function intro(g) {
   g.before = { ...g.scores };
-  turn(g, 'intro', g.round === 1 ? 20 : 15);
+  // Long enough for the host's intro to finish (round 1 explains the game).
+  turn(g, 'intro', g.round === 1 ? 26 : 18);
 }
 
 function write(g) {
