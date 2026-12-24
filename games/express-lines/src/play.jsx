@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Board, MAP, routeById } from './board';
+import { Board, MAP, MAP_CHOICES, routeById, useMap } from './board';
 import { CARD, COLORS, PLAYERS } from './palette';
 import {
   Card, Celebration, SHARED_NAME, STORE_KEY, TicketCard, claimSeats, nameOf, routeName, seatOf, useRoomSocket,
@@ -37,6 +37,7 @@ function App() {
   const [mine, setMine] = useState(null);
   const [me, setMe] = useState(loadSeat);
   const [notice, setNotice] = useState(null);
+  useMap(state?.map);
   const { connected, emit } = useRoomSocket((packet) => {
     if (packet.state) setState(packet.state);
     if (packet.mine) setMine(packet.mine);
@@ -165,6 +166,20 @@ function Lobby({ state, player, emit }) {
       <ul className="ph-lobby__players" aria-label="Players in the room">
         {state.players.map((p) => <li key={p.id} style={{ '--seat': seatOf(p).fill }}>{p.name}{p.isHost && <small> · host</small>}</li>)}
       </ul>
+      {player.isHost ? (
+        <div className="ph-maps" role="radiogroup" aria-label="Map">
+          <h2>Map</h2>
+          {MAP_CHOICES.map((m) => (
+            <button key={m.id} type="button" role="radio" aria-checked={state.map === m.id}
+              className={`ph-mapchoice${state.map === m.id ? ' is-on' : ''}`}
+              onClick={() => { sfx.flick(); run('set_map', { map: m.id }); }}>
+              <b>{m.name}</b><small>{m.blurb}</small>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="ph-quiet">Map: <b>{MAP_CHOICES.find((m) => m.id === state.map)?.name || 'New York'}</b></p>
+      )}
       {error && <p className="ph-error" role="alert">{error}</p>}
       {player.isHost ? (
         <button className="ph-btn is-primary" disabled={state.players.length < 2} onClick={() => { sfx.unlock(); run('start_game'); }}>

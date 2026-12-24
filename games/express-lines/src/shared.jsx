@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { MAP } from './board';
+import { MAP, TICKET_BY_ID } from './board';
+
+export { TICKET_BY_ID };
 import { CARD, PLAYERS } from './palette';
 
 export const STORE_KEY = 'express-lines.player';
@@ -49,7 +51,6 @@ export function nameOf(state, id) {
   return state?.players?.find((p) => p.id === id)?.name || 'Someone';
 }
 
-export const TICKET_BY_ID = Object.fromEntries(MAP.tickets.map((t) => [t.id, t]));
 export function ticketName(id) {
   const t = TICKET_BY_ID[id];
   return t ? `${stopName(t.a)} to ${stopName(t.b)}` : null;
@@ -175,7 +176,9 @@ export function Card({ colour, count, small = false, dim = false, onClick, disab
   );
 }
 
-const LAND_PATH = MAP.land.filter((r) => r.id !== 'staten-island').map((r) => r.d).join('');
+// The ticket thumbnail's land, worked out once per map.
+const landPaths = {};
+const landPath = () => (landPaths[MAP.id] ??= MAP.land.filter((r) => r.id !== 'staten-island').map((r) => r.d).join(''));
 
 export function TicketCard({ ticket, selected, onClick, complete, compact }) {
   const a = MAP.stops[ticket.a];
@@ -189,7 +192,7 @@ export function TicketCard({ ticket, selected, onClick, complete, compact }) {
     >
       <svg className="el-ticket__map" viewBox={`0 0 ${MAP.width} ${MAP.height}`} aria-hidden="true">
         <rect width={MAP.width} height={MAP.height} fill="#B9D3CF" />
-        <path d={LAND_PATH} fill="#EFE2BE" stroke="#8B7352" strokeWidth="5" />
+        <path d={landPath()} fill="#EFE2BE" stroke="#8B7352" strokeWidth="5" />
         <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#C8412F" strokeWidth="14" strokeDasharray="30 22" strokeLinecap="round" />
         <circle cx={a.x} cy={a.y} r="34" fill="#C8412F" stroke="#fff" strokeWidth="10" />
         <circle cx={b.x} cy={b.y} r="34" fill="#C8412F" stroke="#fff" strokeWidth="10" />

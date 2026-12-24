@@ -16,8 +16,20 @@ const ROUTE_POINTS = { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15 };
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 5;
 
-const ROUTES = Object.fromEntries(MAP.routes.map((route) => [route.id, route]));
-const TICKETS = Object.fromEntries(MAP.tickets.map((ticket) => [ticket.id, ticket]));
+// Three boards. A game keeps the id of the one it is played on.
+const MAPS = {
+  nyc: MAP,
+  usa: require('./maps/usa.json'),
+  europe: require('./maps/europe.json'),
+};
+const BOARDS = Object.fromEntries(Object.entries(MAPS).map(([id, map]) => [id, {
+  map,
+  routes: Object.fromEntries(map.routes.map((route) => [route.id, route])),
+  tickets: Object.fromEntries(map.tickets.map((ticket) => [ticket.id, ticket])),
+}]));
+const board = (g) => BOARDS[g?.map] || BOARDS.nyc;
+const ROUTES = BOARDS.nyc.routes;
+const TICKETS = BOARDS.nyc.tickets;
 
 function rng(seed) {
   let s = seed >>> 0 || 1;
@@ -48,7 +60,8 @@ function emptyHand() {
   return Object.fromEntries([...COLORS, 'express'].map((colour) => [colour, 0]));
 }
 
-function createGame(playerIds, seed = Date.now()) {
+function createGame(playerIds, seed = Date.now(), map = 'nyc') {
+  if (!BOARDS[map]) map = 'nyc';
   if (playerIds.length < MIN_PLAYERS) fail(`Ticket to Ride needs at least ${MIN_PLAYERS} players.`);
   if (playerIds.length > MAX_PLAYERS) fail(`Ticket to Ride seats at most ${MAX_PLAYERS} players.`);
   const random = rng(seed);
@@ -56,12 +69,13 @@ function createGame(playerIds, seed = Date.now()) {
   for (const colour of COLORS) for (let i = 0; i < PER_COLOR; i++) cards.push(colour);
   for (let i = 0; i < EXPRESS; i++) cards.push('express');
   const g = {
+    map,
     seed,
     random: null,
     deck: shuffle(cards, random),
     discard: [],
     market: [],
-    ticketDeck: shuffle(Object.keys(TICKETS), random),
+    ticketDeck: shuffle(Object.keys(BOARDS[map].tickets), random),
     players: playerIds.map((id) => ({
       id, hand: emptyHand(), tickets: [], offer: [], minKeep: 2,
       cars: CARS, score: 0, routes: [],
@@ -198,7 +212,7 @@ function canDrawAgain(g) {
 
 // Which colours can pay for a route, and how many Express cards each needs.
 function paymentOptions(g, id, routeId) {
-  const route = ROUTES[routeId];
+  const route = board(g).routes[routeId];
   const player = g.players[playerIndex(g, id)];
   const colours = route.color === 'gray' ? COLORS : [route.color];
   const options = [];
@@ -212,7 +226,7 @@ function paymentOptions(g, id, routeId) {
 }
 
 function routeBlock(g, index, routeId) {
-  const route = ROUTES[routeId];
+  const route = board(g).routes[routeId];
   if (!route) return 'There is no such route.';
   if (g.claims[routeId] !== undefined) return 'Someone already claimed that route.';
   if (route.pair && g.claims[route.pair] !== undefined) {
@@ -225,7 +239,7 @@ function routeBlock(g, index, routeId) {
 
 function claimableRoutes(g, id) {
   const index = playerIndex(g, id);
-  return MAP.routes
+  return board(g).map.routes
     .filter((route) => !routeBlock(g, index, route.id) && paymentOptions(g, id, route.id).length)
     .map((route) => route.id);
 }
@@ -241,7 +255,7 @@ function claimRoute(g, id, routeId, colour) {
   const index = g.turn;
   const block = routeBlock(g, index, routeId);
   if (block) fail(block);
-  const route = ROUTES[routeId];
+  const route = board(g).routes[routeId];
   const option = paymentOptions(g, id, routeId).find((entry) => entry.colour === colour);
   if (!option) fail(`You can't pay for that route with ${colour === 'express' ? 'Express cards' : colour + ' cards'}.`);
   if (option.colour !== 'express') player.hand[option.colour] -= option.cards;
@@ -265,10 +279,10 @@ function scoreTickets(g, index) {
   for (const ticket of player.tickets) {
     if (!player.done?.includes(ticket) && ticketComplete(g, index, ticket)) {
       player.done = [...(player.done || []), ticket];
-      player.score += TICKETS[ticket].points;
+      player.score += board(g).tickets[ticket].points;
       event(g, { kind: 'ticket_done', player: player.id, ticket, private: true });
       // Which ticket it was goes public too, so the TV can say where it ran.
-      event(g, { kind: 'ticket_scored', player: player.id, points: TICKETS[ticket].points, ticket });
+      event(g, { kind: 'ticket_scored', player: player.id, points: board(g).tickets[ticket].points, ticket });
     }
   }
 }
@@ -328,14 +342,14 @@ function components(g, index) {
   const parent = {};
   const find = (x) => (parent[x] === undefined || parent[x] === x ? (parent[x] = x) : (parent[x] = find(parent[x])));
   for (const routeId of g.players[index].routes) {
-    const route = ROUTES[routeId];
+    const route = board(g).routes[routeId];
     parent[find(route.a)] = find(route.b);
   }
   return find;
 }
 
 function ticketComplete(g, index, ticketId) {
-  const ticket = TICKETS[ticketId];
+  const ticket = board(g).tickets[ticketId];
   const find = components(g, index);
   return find(ticket.a) === find(ticket.b);
 }
@@ -343,7 +357,7 @@ function ticketComplete(g, index, ticketId) {
 // Longest continuous path: a trail that may revisit stops but uses each of the
 // player's routes at most once.
 function longestPath(g, index) {
-  const routes = g.players[index].routes.map((routeId) => ROUTES[routeId]);
+  const routes = g.players[index].routes.map((routeId) => board(g).routes[routeId]);
   const adj = {};
   routes.forEach((route, i) => {
     (adj[route.a] ||= []).push([route.b, i]);
@@ -372,7 +386,7 @@ function finish(g) {
   const longest = Math.max(...paths.map((path) => path.length));
   const rows = g.players.map((player, i) => {
     const tickets = player.tickets.map((ticketId) => ({
-      id: ticketId, ...TICKETS[ticketId], complete: ticketComplete(g, i, ticketId),
+      id: ticketId, ...board(g).tickets[ticketId], complete: ticketComplete(g, i, ticketId),
     }));
     const ticketPoints = tickets.reduce((sum, t) => sum + (t.complete ? t.points : 0), 0);
     const missedPoints = tickets.reduce((sum, t) => sum + (t.complete ? 0 : t.points), 0);
@@ -432,8 +446,8 @@ function privateView(g, id) {
   return {
     seat: index,
     hand: { ...player.hand },
-    tickets: player.tickets.map((ticketId) => ({ ...TICKETS[ticketId], complete: ticketComplete(g, index, ticketId) })),
-    offer: player.offer.map((ticketId) => ({ ...TICKETS[ticketId] })),
+    tickets: player.tickets.map((ticketId) => ({ ...board(g).tickets[ticketId], complete: ticketComplete(g, index, ticketId) })),
+    offer: player.offer.map((ticketId) => ({ ...board(g).tickets[ticketId] })),
     minKeep: player.minKeep,
     myTurn,
     canClaim: myTurn && g.drawn === 0 ? claimableRoutes(g, id) : [],
@@ -444,7 +458,7 @@ function privateView(g, id) {
 }
 
 module.exports = {
-  MAP, COLORS, CARS, ROUTE_POINTS, LONGEST_BONUS, MIN_PLAYERS, MAX_PLAYERS, ROUTES, TICKETS,
+  MAP, MAPS, COLORS, CARS, ROUTE_POINTS, LONGEST_BONUS, MIN_PLAYERS, MAX_PLAYERS, ROUTES, TICKETS,
   createGame, keepTickets, drawMarket, drawDeck, claimRoute, drawTickets, passTurn, skipTurn,
   paymentOptions, claimableRoutes, ticketComplete, longestPath, publicView, privateView, rng,
 };

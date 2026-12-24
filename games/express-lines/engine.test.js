@@ -94,8 +94,8 @@ test('tickets: completion, longest path and final scoring', () => {
   assert.equal(lp.routes.length, 3);
 });
 
-function randomGame(n, seed) {
-  const g = E.createGame(ids(n), seed);
+function randomGame(n, seed, map) {
+  const g = E.createGame(ids(n), seed, map);
   const r = E.rng(seed + 99);
   for (const p of g.players) E.keepTickets(g, p.id, p.offer.slice(0, 2 + Math.floor(r() * 2)));
   let guard = 0;
@@ -158,4 +158,26 @@ test('connecting a ticket scores its points straight away, and tells the room wh
   const scored = E.publicView(g).events.find((e) => e.kind === 'ticket_scored');
   assert.equal(scored.points, ticket.points);
   assert.equal(scored.ticket, ticket.id);
+});
+
+test('the US and Europe maps hold together and play to the end', () => {
+  for (const id of ['usa', 'europe']) {
+    const map = E.MAPS[id];
+    const routes = Object.fromEntries(map.routes.map((r) => [r.id, r]));
+    for (const r of map.routes) {
+      assert.ok(map.stops[r.a] && map.stops[r.b], id + ' ' + r.id);
+      assert.ok(r.length >= 1 && r.length <= 6, id + ' ' + r.id);
+      if (r.pair) assert.equal(routes[r.pair].pair, r.id);
+    }
+    for (const t of map.tickets) assert.ok(t.points >= 4 && t.points <= 34, id + ' ' + t.id);
+    for (let seed = 1; seed <= 12; seed++) {
+      const g = randomGame(2 + (seed % 4), seed, id);
+      assert.equal(g.map, id);
+      assert.equal(g.phase, 'over', id + ' seed ' + seed);
+      for (const p of g.players) {
+        assert.equal(p.cars, 45 - p.routes.reduce((s, r) => s + routes[r].length, 0));
+        for (const t of p.tickets) assert.ok(map.tickets.some((x) => x.id === t));
+      }
+    }
+  }
 });

@@ -11,3 +11,7 @@ After replacing recordings, change the `?host=` tag in `games/party/src/recordin
 Run `node scripts/smoke-host-voice.cjs` with Playwright to check the web and Samsung builds. The test silences music and effects and measures audio samples during each host cue.
 
 All three games synthesize their short sound effects on the shared screen using Web Audio in `games/party/src/band.js`.
+
+`sfx/dice-roll.mp3` (Liar's Dice) is not made by `sfx.py`: it is two rolls cut
+from Pixabay's "Dice roll" (pixabay.com/sound-effects/film-special-effects-dice-roll-201898,
+Pixabay Content License), joined and loudness-matched with ffmpeg.

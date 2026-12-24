@@ -1,9 +1,39 @@
 import React, { memo, useMemo } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import MAP from '../map.json';
+import NYC from '../map.json';
+import USA from '../maps/usa.json';
+import EUROPE from '../maps/europe.json';
 import { CARD, LAND, PLAYERS } from './palette';
 
-export { MAP };
+// The three boards. The screens switch the live one with useMap(id) before
+// they draw; everything below reads MAP, GEOMETRY and the lookups from it.
+export const MAPS = {
+  nyc: { ...NYC, id: 'nyc', title: 'Ticket to Ride', subtitle: 'New York and its neighbours' },
+  usa: USA,
+  europe: EUROPE,
+};
+export const MAP_CHOICES = [
+  { id: 'nyc', name: 'New York', blurb: 'The five boroughs and their neighbours' },
+  { id: 'usa', name: 'United States', blurb: 'Coast to coast, Seattle to Miami' },
+  { id: 'europe', name: 'Europe', blurb: 'Lisbon to Athens, Dublin to Riga' },
+];
+export let MAP = MAPS.nyc;
+export let GEOMETRY = {};
+export let routeById = {};
+export let TICKET_BY_ID = {};
+function derive() {
+  GEOMETRY = Object.fromEntries(MAP.routes.map((route) => [route.id, geometry(route)]));
+  routeById = Object.fromEntries(MAP.routes.map((route) => [route.id, route]));
+  TICKET_BY_ID = Object.fromEntries(MAP.tickets.map((t) => [t.id, t]));
+}
+export function useMap(id) {
+  const next = MAPS[id] || MAPS.nyc;
+  if (next !== MAP || !Object.keys(GEOMETRY).length) {
+    MAP = next;
+    derive();
+  }
+  return MAP;
+}
 
 const STOP_R = 13;
 const LANE = 11;
@@ -54,8 +84,7 @@ export function geometry(route) {
   };
 }
 
-export const GEOMETRY = Object.fromEntries(MAP.routes.map((route) => [route.id, geometry(route)]));
-export const routeById = Object.fromEntries(MAP.routes.map((route) => [route.id, route]));
+useMap('nyc');
 
 const Terrain = memo(function Terrain() {
   const coast = MAP.land.map((region) => region.d).join('');
@@ -91,7 +120,7 @@ const Terrain = memo(function Terrain() {
       <path d={coast} fill="none" stroke="#C3E1DA" strokeWidth="16" strokeLinejoin="round" opacity=".55" />
       <path d={coast} fill="none" stroke="#5E8F96" strokeWidth="7" strokeLinejoin="round" opacity=".35" />
       {MAP.land.map((region) => (
-        <path key={region.id} d={region.d} fill={LAND[region.id]} stroke="#6B5236" strokeWidth="1.6" strokeLinejoin="round" />
+        <path key={region.id} d={region.d} fill={region.fill || LAND[region.id]} stroke="#6B5236" strokeWidth="1.6" strokeLinejoin="round" />
       ))}
       <g clipPath="url(#el-land)">
         <rect width={MAP.width} height={MAP.height} filter="url(#el-wash)" />
@@ -107,7 +136,7 @@ const Terrain = memo(function Terrain() {
       <RegionLabels />
       <Landmarks />
       <Cartouche />
-      <Compass x={MAP.width - 108} y={MAP.height - 120} />
+      <Compass x={MAP.compass?.x ?? MAP.width - 108} y={MAP.compass?.y ?? MAP.height - 120} />
       <rect x="6" y="6" width={MAP.width - 12} height={MAP.height - 12} fill="none" stroke="#3A2E22" strokeWidth="3" rx="10" />
       <rect x="14" y="14" width={MAP.width - 28} height={MAP.height - 28} fill="none" stroke="#3A2E22" strokeWidth="1" rx="6" opacity=".6" />
     </g>
@@ -115,6 +144,11 @@ const Terrain = memo(function Terrain() {
 });
 
 function WaterLabels() {
+  if (MAP.water) {
+    return MAP.water.map((w) => (
+      <text key={w.name} x={w.x} y={w.y} transform={`rotate(${w.rot} ${w.x} ${w.y})`} className="el-water">{w.name}</text>
+    ));
+  }
   const items = [
     ['Long Island Sound', 1100, 335, -14],
     ['Atlantic Ocean', 1290, 1172, -3],
@@ -126,6 +160,12 @@ function WaterLabels() {
 }
 
 function RegionLabels() {
+  if (MAP.id !== 'nyc') {
+    return MAP.land.filter((r) => r.label && r.name).map((r) => (
+      <text key={r.id} x={r.label.x} y={r.label.y} transform={`rotate(${r.label.rot || 0} ${r.label.x} ${r.label.y})`}
+        className="el-region" style={r.label.size ? { fontSize: r.label.size } : undefined}>{r.name}</text>
+    ));
+  }
   const items = [
     ['New Jersey', 215, 420], ['Westchester', 760, 160, -10], ['Connecticut', 1450, 130],
     ['Long Island', 1380, 910], ['Brooklyn', 610, 985], ['Queens', 748, 806],
@@ -139,14 +179,15 @@ function RegionLabels() {
 const INK = '#3A2E22';
 
 function Cartouche() {
+  const at = MAP.cartouche || { x: 44, y: 40 };
   return (
-    <g transform="translate(44 40)" className="el-cartouche">
+    <g transform={`translate(${at.x} ${at.y})`} className="el-cartouche">
       <path d="M0 18Q0 0 18 0H352Q370 0 370 18V140Q370 158 352 158H18Q0 158 0 140Z" fill="#F6EBCF" stroke={INK} strokeWidth="2.5" />
       <path d="M10 24Q10 10 24 10H346Q360 10 360 24V134Q360 148 346 148H24Q10 148 10 134Z" fill="none" stroke={INK} strokeWidth="1" opacity=".55" />
-      <text x="185" y="72" textAnchor="middle" className="el-title">Ticket to Ride</text>
+      <text x="185" y="72" textAnchor="middle" className="el-title">{MAP.title}</text>
       <path d="M70 92H300" stroke="#C8412F" strokeWidth="2" />
       <path d="M180 92l5-5 5 5-5 5z" fill="#C8412F" />
-      <text x="185" y="124" textAnchor="middle" className="el-subtitle">New York and its neighbours</text>
+      <text x="185" y="124" textAnchor="middle" className="el-subtitle">{MAP.subtitle}</text>
     </g>
   );
 }
@@ -156,6 +197,7 @@ function Icon({ x, y, s = 1, children }) {
 }
 
 function Landmarks() {
+  if (MAP.id !== 'nyc') return null;
   return (
     <g className="el-landmarks" pointerEvents="none">
       {/* Liberty on her island in the Upper Bay */}
@@ -295,7 +337,7 @@ export function Board({
           </linearGradient>
         ))}
       </defs>
-      <Terrain />
+      <Terrain map={MAP.id} />
       {selectable && (
         <g className="el-lit" pointerEvents="none">
           {MAP.routes.filter((route) => selectable.has(route.id) && claimed[route.id] === undefined).map((route) => {
@@ -304,7 +346,7 @@ export function Board({
           })}
         </g>
       )}
-      <RouteSlots claimed={claimed} />
+      <RouteSlots claimed={claimed} map={MAP.id} />
       {blocked && MAP.routes.filter((route) => blocked.has(route.id) && claimed[route.id] === undefined).map((route) => {
         const g = GEOMETRY[route.id];
         return <line key={route.id} x1={g.from.x} y1={g.from.y} x2={g.to.x} y2={g.to.y} stroke="#3A2E22" strokeWidth="4" strokeDasharray="2 6" strokeLinecap="round" opacity=".55" />;
@@ -377,7 +419,7 @@ export function Board({
         );
       })}
       {Object.entries(MAP.stops).map(([id, stop]) => {
-        const [dx, dy, anchor] = LABELS[id] || [16, 5, 'start'];
+        const [dx, dy, anchor] = (MAP.labels || LABELS)[id] || [16, 5, 'start'];
         const active = marked.has(id);
         return (
           <g key={id} className={`el-stop${active ? ' is-ticket' : ''}`}>

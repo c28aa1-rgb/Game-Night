@@ -67,6 +67,8 @@ function publicState(room) {
     })),
     game,
     preview: room.preview,
+    // The board in play, or the one the host has picked for the next game.
+    map: room.game?.map || room.map || 'nyc',
   };
 }
 
@@ -244,6 +246,18 @@ nsp.on('connection', (socket) => {
     broadcast(room);
   });
 
+  // The host picks the board in the lobby.
+  socket.on('set_map', (payload = {}, ack) => {
+    const room = currentRoom();
+    if (!room) return ack?.({ error: 'That room is gone.' });
+    if (!isHost(room)) return ack?.({ error: 'Only the host can choose the map.' });
+    if (room.game) return ack?.({ error: 'The map is set once the game starts.' });
+    if (!Engine.MAPS[payload.map]) return ack?.({ error: 'Pick one of the three maps.' });
+    room.map = payload.map;
+    ack?.({ ok: true });
+    broadcast(room);
+  });
+
   socket.on('start_game', (payload, ack) => {
     const room = currentRoom();
     if (!room) return ack?.({ error: 'That room is gone.' });
@@ -252,7 +266,7 @@ nsp.on('connection', (socket) => {
     try {
       // Seat order follows the colour order, so the turn order reads around the table.
       room.players.sort((a, b) => SEATS.indexOf(a.seat) - SEATS.indexOf(b.seat));
-      room.game = Engine.createGame(room.players.map((player) => player.id), crypto.randomInt(1, 2 ** 31));
+      room.game = Engine.createGame(room.players.map((player) => player.id), crypto.randomInt(1, 2 ** 31), room.map || 'nyc');
     } catch (error) {
       return ack?.({ error: error.message });
     }

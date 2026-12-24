@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { Board, GEOMETRY, MAP, routeById } from './board';
+import { Board, GEOMETRY, MAP, MAP_CHOICES, routeById, useMap } from './board';
 import { CARD, PLAYERS } from './palette';
 import { Card, Celebration, TICKET_BY_ID, TicketCard, claimSeats, describe, nameOf, routeName, seatOf, ticketName, useRoomSocket } from './shared';
 import * as sfx from './sfx';
@@ -16,8 +16,10 @@ function cameraOn(routeId) {
   const g = GEOMETRY[routeId];
   const route = routeById[routeId];
   const s = Math.max(1.5, Math.min(2.3, 2.5 - route.length * 0.16));
-  const px = (g.mid.x / MAP.width) * FRAME.w;
-  const py = (g.mid.y / MAP.height) * FRAME.h;
+  // Maps that aren't the frame's shape are centred in it, with sea around.
+  const f = Math.min(FRAME.w / MAP.width, FRAME.h / MAP.height);
+  const px = (FRAME.w - MAP.width * f) / 2 + g.mid.x * f;
+  const py = (FRAME.h - MAP.height * f) / 2 + g.mid.y * f;
   const clamp = (v, size) => Math.min(0, Math.max(size - size * s, v));
   return { scale: s, x: clamp(FRAME.w / 2 - px * s, FRAME.w), y: clamp(FRAME.h / 2 - py * s, FRAME.h) };
 }
@@ -44,6 +46,7 @@ function App() {
   const reduced = useReducedMotion();
   const seen = useRef(0);
   const k = useStageScale();
+  useMap(state?.map);
 
   const { connected, emit } = useRoomSocket((packet) => {
     if (packet.state) setState(packet.state);
@@ -334,6 +337,8 @@ function Lobby({ state, join }) {
           );
         })}
       </ul>
+      <p className="tv-lobby__map">Map: <b>{MAP_CHOICES.find((m) => m.id === state?.map)?.name || 'New York'}</b>
+        {host ? <small> · {host.name} can change it</small> : null}</p>
       <p className="tv-lobby__hint">
         {players.length < 2 ? 'Two to five players. Each one needs a phone.'
           : `${host?.name || 'The host'} starts the game from their phone.`}
