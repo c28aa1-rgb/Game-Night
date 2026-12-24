@@ -121,10 +121,18 @@ app.get(`${BASE}/api/join-info`, async (req, res) => {
   }
 });
 
+// The host's Undo puts back the board as it was before the last move.
+const undoable = {
+  only: ['game'],
+  moves: ['keep_tickets', 'draw_market', 'draw_deck', 'draw_tickets', 'claim_route', 'pass_turn', 'skip_turn'],
+  resets: ['start_game', 'end_game', 'new_room'],
+  active: (room) => !!room.game,
+};
+
 nsp.on('connection', (socket) => {
   let roomCode = null;
   const currentRoom = () => (roomCode ? rooms.get(roomCode) || null : null);
-  const ownsSeat = roomControls.bind(socket, currentRoom, broadcast, removePlayer);
+  const ownsSeat = roomControls.bind(socket, currentRoom, broadcast, removePlayer, undoable);
 
   function attach(room) {
     if (roomCode && roomCode !== room.code) socket.leave(`room:${roomCode}`);

@@ -982,11 +982,33 @@ app.get(`${BASE}/api/join-info`, async (req, res) => {
 // Sockets
 // ---------------------------------------------------------------------------
 
+// The host's Undo puts back the turn as it was before the last move. The
+// guess clock gets the time it had; a reveal starts its hold again.
+const undoable = {
+  keep: ['config', 'drafts', 'guessTimer', 'revealTimer'],
+  moves: ['pick_target', 'open_guessing', 'submit_guess', 'force_advance'],
+  resets: ['start_game', 'reset_game'],
+  active: (room) => room.phase !== PHASES.LOBBY,
+  capture: (room) => ({ guessLeft: room.guessDeadline ? room.guessDeadline - Date.now() : 0 }),
+  restore(room, { guessLeft }) {
+    clearGuessTimer(room);
+    clearRevealTimer(room);
+    if (room.phase === PHASES.GUESS && room.guessOn) {
+      const id = room.guessOn;
+      const ms = Math.max(guessLeft, 5000);
+      room.guessDeadline = Date.now() + ms;
+      room.guessTimer = setTimeout(() => expireGuess(room, id), ms);
+    } else if (room.phase === PHASES.REVEAL && room.reveal) {
+      armReveal(room, room.reveal.holdMs);
+    }
+  },
+};
+
 nsp.on('connection', (socket) => {
   let roomCode = null;
   const room = () => (roomCode ? rooms.get(roomCode) || null : null);
 
-  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer);
+  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer, undoable);
 
   function attach(target) {
     // A TV that has just been handed a fresh room should stop listening to the

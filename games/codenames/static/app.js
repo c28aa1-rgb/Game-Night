@@ -309,13 +309,49 @@ function updateControls(room) {
       const id = room.occupancy?.[team];
       if (id && id !== board) players.push({ id, name: cap(team) + " spymaster", connected: true });
     }
-    roster = { players, hostId: room.hostId };
+    roster = { players, hostId: room.hostId, undoable: true,
+      canUndo: !!room.gameStarted && revealHistory.some(i => isRevealed(room, i)) };
   }
   boardControls?.update(view.screen === "board" ? roster : null);
   spyControls?.update(view.screen === "spymaster" ? roster : null);
 }
 
+// The order cards were turned over on this board, for the host's Undo. Kept
+// on this device: the shared board sees every reveal as it happens.
+let revealHistory = [];
+let historyBoard = null;
+function trackReveals(room) {
+  if (room.boardVersion !== historyBoard || !room.gameStarted) {
+    historyBoard = room.boardVersion;
+    revealHistory = [];
+  }
+  revealHistory = revealHistory.filter(i => isRevealed(room, i));
+  for (const key of Object.keys(room.revealed || {})) {
+    const index = Number(key);
+    if (isRevealed(room, index) && !revealHistory.includes(index)) revealHistory.push(index);
+  }
+}
+
+// Undo turns the last revealed card face down again and reopens a finished game.
+async function undoReveal() {
+  const room = view.room;
+  if (!room || !isHost(room)) throw new Error("Only the current host can undo.");
+  const index = [...revealHistory].reverse().find(i => isRevealed(room, i));
+  if (index === undefined || !room.gameStarted) throw new Error("There is no card to undo.");
+  const revealed = { ...(room.revealed || {}) };
+  delete revealed[index];
+  await updateDoc(getRoomRef(view.roomCode), {
+    revealed,
+    gameResult: null,
+    lastEvent: { kind: "undo", index, nonce: `${Date.now()}-${Math.random()}` },
+    updatedAtMs: Date.now()
+  });
+  revealHistory = revealHistory.filter(i => i !== index);
+  sfx.playFlip?.();
+}
+
 async function managePlayer(action, id) {
+  if (action === "undo_move") return undoReveal();
   const ref = getRoomRef(view.roomCode);
   await runTransaction(db, async tx => {
     const snap = await tx.get(ref);
@@ -653,6 +689,7 @@ function subscribe(code) {
       }
 
       const room = snap.data();
+      trackReveals(room);
 
       if (isExpired(room)) {
         unsubscribe();
@@ -1300,7 +1337,7 @@ function renderBoardScreen() {
       ? room.cards[last.index] : null;
     intel.textContent = recent
       ? recent.word + " · " + identity[recent.owner]
-      : last?.kind === "swap" ? "Word swapped" : cap(room.startingTeam) + " starts";
+      : last?.kind === "swap" ? "Word swapped" : last?.kind === "undo" ? "Card turned back over" : cap(room.startingTeam) + " starts";
     intel.dataset.team = recent?.owner || (last ? "" : room.startingTeam);
   }
 

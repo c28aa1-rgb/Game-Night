@@ -491,6 +491,19 @@ function checkFinalPlacement(room) {
   }, FINAL_PLACEMENT_MS);
 }
 
+// The host's Undo takes back the last card placed: the card goes back in the
+// placer's hand and the song plays on. Steals and turn changes aren't undone.
+const undoable = {
+  keep: ['spotifyReady', 'playbackFailed', 'playbackStarted', 'pool'],
+  moves: ['place_card'],
+  resets: ['start_game', 'new_room', 'return_to_lobby'],
+  active: (room) => room.phase !== PHASES.LOBBY,
+  restore(room) {
+    clearTimers(room);
+    room.placementDeadline = 0;
+  },
+};
+
 function broadcast(room) {
   checkFinalPlacement(room);
   roomControls.publish(io.of('/'), room, room.phase !== PHASES.LOBBY && room.players.length <= 2 ? 'This ends the match and returns you to the lobby.' : '');
@@ -1213,7 +1226,7 @@ io.on('connection', (socket) => {
 
   const room = () => (roomCode ? rooms.get(roomCode) || null : null);
 
-  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer);
+  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer, undoable);
 
   function attach(target) {
     roomCode = target.code;

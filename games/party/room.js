@@ -111,11 +111,28 @@ module.exports = function install(id, rules) {
     }
   }, 60000).unref();
 
+  // The host's Undo puts back the match as it was before the last move.
+  // Typing a Quiplash answer isn't a move; the timer gets the time it had.
+  const undoable = {
+    only: ['game'],
+    moves: (event, data) => event === 'act' && !('draft' in data),
+    resets: ['start', 'lobby', 'fresh'],
+    active: room => !!room.game,
+    capture: room => room.game?.deadline ? room.game.deadline - Date.now() : null,
+    restore(room, left) {
+      const g = room.game;
+      if (!g) return;
+      g.deadline = left ? Date.now() + Math.max(left, 5000) : null;
+      // A fresh turn number, so taps sent before the undo can't land on it.
+      g.turn = Math.max(g.turn, Date.now() % 1e9);
+    },
+  };
+
   namespace.on('connection', socket => {
     let room;
     const seat = () => room?.players.find(p => p.socketId === socket.id);
     const current = () => rooms.get(room?.code) === room ? room : null;
-    const bindDevice = controls.bind(socket, current, broadcast, remove);
+    const bindDevice = controls.bind(socket, current, broadcast, remove, undoable);
     const on = (event, handler) => socket.on(event, (data, reply) => {
       const result = handler(data && typeof data === 'object' ? data : {});
       if (typeof reply === 'function') reply(typeof result === 'string' ? { error: result } : result || { ok: true });

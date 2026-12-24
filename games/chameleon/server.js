@@ -372,11 +372,28 @@ app.get(`${BASE}/api/palette`, (req, res) => {
   });
 });
 
+// The host's Undo puts back the round as it was before the last move, and
+// the timer gets the time it had then.
+const undoable = {
+  keep: ['paused', 'moment', 'config'],
+  moves: ['clue_ready', 'cast_vote', 'cast_runoff_vote', 'submit_chameleon_guess', 'force_advance', 'continue_round'],
+  resets: ['start_game', 'reset_game', 'new_room', 'end_game'],
+  active: (room) => room.phase !== Engine.PHASES.LOBBY,
+  capture: (room) => room.clock && { total: room.clock.total, left: msLeft(room), onEnd: room.clock.onEnd },
+  restore(room, clock) {
+    clearClock(room);
+    if (!clock) return;
+    const ms = Math.max(clock.left, 5000);
+    room.clock = { total: clock.total, remaining: ms, endsAt: Date.now() + ms, handle: null, onEnd: clock.onEnd };
+    armClock(room);
+  },
+};
+
 nsp.on('connection', (socket) => {
   let roomCode = null;
   const currentRoom = () => (roomCode ? rooms.get(roomCode) || null : null);
 
-  const ownsSeat = roomControls.bind(socket, currentRoom, broadcast, removePlayer);
+  const ownsSeat = roomControls.bind(socket, currentRoom, broadcast, removePlayer, undoable);
 
   function attach(room) {
     if (roomCode && roomCode !== room.code) socket.leave(`room:${roomCode}`);

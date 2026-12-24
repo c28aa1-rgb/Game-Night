@@ -297,10 +297,20 @@ app.get(`${BASE}/api/join-info`, async (req, res) => {
   } catch { res.json({ url, qr: null, teams }); }
 });
 
+// The host's Undo puts back the dial, scores and turn from before the last
+// move. Nudging the marker isn't a move; the seats are left alone.
+const undoable = {
+  players: false,
+  keep: ['teams', 'lastTouched'],
+  moves: ['clue_given', 'skip_prompt', 'lock_guess', 'advance'],
+  resets: ['start_game', 'reset_room', 'return_to_lobby'],
+  active: (room) => room.phase !== 'lobby',
+};
+
 nsp.on('connection', (socket) => {
   let roomCode = null;
   function room() { return roomCode ? rooms.get(roomCode) || null : null; }
-  roomControls.bind(socket, room, broadcast, removePlayer);
+  roomControls.bind(socket, room, broadcast, removePlayer, undoable);
 
   function attach(target) {
     if (roomCode && roomCode !== target.code) socket.leave(`room:${roomCode}`);

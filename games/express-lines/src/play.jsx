@@ -52,14 +52,34 @@ function App() {
   });
 
   // Rejoin a stored seat after a refresh or a dropped connection.
+  // A code in the link that isn't the stored room means a new game: forget
+  // the old seat and join this one, rather than waiting on a seat in a room
+  // the phone isn't going to.
   useEffect(() => {
     if (!connected || !me) return;
     const room = params.get('room');
-    if (room && room.toUpperCase() !== me.code) return;
+    if (room && room.toUpperCase() !== me.code) {
+      localStorage.removeItem(STORE_KEY);
+      setMe(null);
+      return;
+    }
     emit('rejoin', { code: me.code, playerId: me.playerId }).then((res) => {
       if (res.error) { localStorage.removeItem(STORE_KEY); setMe(null); setNotice(res.error); }
     });
-  }, [connected]);
+  }, [connected, me?.code]);
+
+  // If the seat still hasn't come back after a few seconds, show the join
+  // form instead of "Finding your seat…" forever.
+  const seated = !!me && !!state && state.players.some((p) => p.id === me.playerId);
+  useEffect(() => {
+    if (!connected || !me || seated) return;
+    const timer = setTimeout(() => {
+      localStorage.removeItem(STORE_KEY);
+      setMe(null);
+      setNotice('Your seat wasn’t found. Join again with the code on the TV.');
+    }, 7000);
+    return () => clearTimeout(timer);
+  }, [connected, me, seated]);
 
   async function join(name, code) {
     sfx.unlock();

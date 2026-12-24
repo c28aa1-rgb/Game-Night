@@ -1148,11 +1148,28 @@ app.get(`${BASE}/api/lobby`, (req, res) => {
 // Sockets
 // ---------------------------------------------------------------------------
 
+// The host's Undo puts back the night or vote as it was before the last
+// move, and the timer gets the time it had. The narrator isn't rewound.
+const undoable = {
+  keep: ['config', 'paused', 'speakers', 'pendingEnd', 'holdTimer', 'beat', 'beatSeq', 'introNarrationStarted'],
+  moves: ['sab_pick', 'scan', 'protect', 'cast_vote', 'revenge_pick'],
+  resets: ['start_game', 'reset_game', 'close_room'],
+  active: (room) => room.phase !== PHASES.LOBBY,
+  capture: (room) => room.clock && { total: room.clock.total, left: msLeft(room), onEnd: room.clock.onEnd },
+  restore(room, clock) {
+    clearClock(room);
+    if (!clock) return;
+    const ms = Math.max(clock.left, 5000);
+    room.clock = { total: clock.total, remaining: ms, endsAt: Date.now() + ms, handle: null, onEnd: clock.onEnd };
+    if (!room.paused) arm(room);
+  },
+};
+
 nsp.on('connection', (socket) => {
   let roomCode = null;
   const room = () => (roomCode ? rooms.get(roomCode) || null : null);
 
-  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer);
+  const ownsSeat = roomControls.bind(socket, room, broadcast, removePlayer, undoable);
 
   function attach(target) {
     // A TV that has just been handed a fresh room should stop listening to the

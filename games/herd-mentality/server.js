@@ -66,6 +66,7 @@ function startClock(room, ms, onEnd) {
   clearClock(room);
   room.clock = {
     total: ms,
+    onEnd,
     endsAt: Date.now() + ms,
     handle: setTimeout(() => {
       room.clock = null;
@@ -346,11 +347,27 @@ app.get(`${BASE}/api/join-info`, async (req, res) => {
   }
 });
 
+// The host's Undo puts back the round as it was before the last move, and
+// the timer gets the time it had then.
+const undoable = {
+  keep: ['moment', 'config'],
+  moves: ['submit_answer', 'close_answers', 'review_merge_answers', 'review_split_answer', 'next_round'],
+  resets: ['start_game', 'reset_to_lobby', 'new_room', 'close_room'],
+  active: (room) => room.phase !== Engine.PHASES.LOBBY,
+  capture: (room) => room.clock && { total: room.clock.total, left: msLeft(room), onEnd: room.clock.onEnd },
+  restore(room, clock) {
+    clearClock(room);
+    if (!clock) return;
+    startClock(room, Math.max(clock.left, 5000), clock.onEnd);
+    room.clock.total = clock.total;
+  },
+};
+
 nsp.on('connection', (socket) => {
   let roomCode = null;
   const currentRoom = () => (roomCode ? rooms.get(roomCode) || null : null);
 
-  const ownsSeat = roomControls.bind(socket, currentRoom, broadcast, removePlayer);
+  const ownsSeat = roomControls.bind(socket, currentRoom, broadcast, removePlayer, undoable);
 
   function attach(room) {
     if (roomCode && roomCode !== room.code) socket.leave(`room:${roomCode}`);
