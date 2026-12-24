@@ -47,6 +47,7 @@
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3 3 0 0 1 0 6m2 3a6 6 0 0 1 4 6"/></symbol>
     <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="teams" viewBox="0 0 24 24"><circle cx="5.5" cy="8.5" r="2.4"/><path d="M1.5 19a4 4.5 0 0 1 8 0"/><circle cx="18.5" cy="8.5" r="2.4"/><path d="M14.5 19a4 4.5 0 0 1 8 0"/><path d="M12 3.5v17" stroke-dasharray="2.2 2.6"/></symbol>
     <symbol id="shuffle" viewBox="0 0 24 24"><path d="M2 6h2c7 0 7 12 14 12h4m-4-4 4 4-4 4M2 18h2q3 0 5-3M15 8q1-2 4-2h3m-4-4 4 4-4 4"/></symbol>
   </svg>
   <header class="cover">
@@ -76,8 +77,11 @@
   </header>
   <main class="wrap" id="games">
     <div class="toolbar">
-      <h2>Pick a game</h2>
-      <span id="count" aria-live="polite">14 games</span>
+      <div class="title">
+        <a class="tool" href="/Game-Night/draft/" title="Make teams" aria-label="Make teams: spin the wheel to split the room"><svg aria-hidden="true"><use href="#teams"/></svg></a>
+        <h2>Pick a game</h2>
+      </div>
+      <span id="count" aria-live="polite">13 games</span>
       <label class="filter">
         <svg aria-hidden="true"><use href="#people"/></svg>
         <select aria-label="Group size" id="size">
@@ -247,19 +251,6 @@
           <span><svg aria-hidden="true"><use href="#people"/></svg>2–10 players</span>
           <span><svg aria-hidden="true"><use href="#clock"/></svg>10–25 min</span>
           <span class="age">Ages 8+</span>
-        </div>
-      </a>
-
-      <a class="card" href="/Game-Night/draft/" data-min="2" data-max=""
-         data-tagline="Spin the wheel, split the room into two, three or four teams." data-setup="one screen">
-        <div class="frame">
-          <img src="/Game-Night/hub/art/draft.webp" alt="Draft Night" width="1200" height="675" decoding="async" />
-          
-        </div>
-        <div class="facts">
-          <span><svg aria-hidden="true"><use href="#people"/></svg>2+ players</span>
-          <span><svg aria-hidden="true"><use href="#clock"/></svg>5 min</span>
-          <span class="age">No limit</span>
         </div>
       </a>
 

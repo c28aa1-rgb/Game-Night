@@ -71,6 +71,12 @@ h2 { font-family:Bowlby,Impact,sans-serif; font-weight:400 }
 .toolbar { display:flex; align-items:center; gap:14px; margin:clamp(24px,2.4vw,38px) 0 22px }
 h2 { font-size:clamp(25px,2.45vw,38px); line-height:1.14; letter-spacing:-.03em }
 #count { color:#c7bec6; font-size:15px; font-weight:600; margin-top:3px }
+/* Make teams (Draft Night): a quiet round icon in front of the heading. */
+.toolbar .title { display:flex; align-items:center; gap:12px; min-width:0 }
+.tool { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:50%;
+  border:1.5px solid var(--line); background:#272430; color:#9fd6ff; transition:background .15s, border-color .15s, transform .15s }
+.tool:hover { background:#37303d; border-color:#847787; transform:translateY(-1px) }
+.toolbar .tool svg { width:22px; height:22px }
 .filter,.toolbar button,#again { border:1.5px solid var(--line); background:#272430; font-size:15px; padding:0 17px }
 .filter { margin-left:auto; position:relative; padding:0 }
 .filter svg { position:absolute; left:14px; pointer-events:none }
@@ -142,6 +148,8 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .cover .action { flex:auto; padding:10px 5px; font-size:clamp(13px,3.8vw,16px) }
   .toolbar { display:grid; grid-template-columns:1fr 1fr; row-gap:16px; margin-top:25px }
   .toolbar h2 { white-space:nowrap; font-size:min(6.8vw,26px) }
+  .tool { width:34px; height:34px }
+  .toolbar .tool svg { width:19px; height:19px }
   #count { text-align:right; font-size:14px }
   .filter,.toolbar button { font-size:clamp(13px,3.65vw,15px); padding:0 4px }
   .filter { padding:0 }
