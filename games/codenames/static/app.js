@@ -1937,12 +1937,122 @@ function handleGlobalPointer(event) {
  * something is playing.
  */
 function syncLobbyMusic() {
-  if (!music) return;
-
   const waiting = view.screen === "board" && !view.room?.gameStarted;
 
-  if (waiting && !rawSfx.isMuted()) music.start({ key: "codenames" });
-  else music.stop();
+  if (waiting && !rawSfx.isMuted()) {
+    // The recorded spy track if it is there; the synthesised bed if it is not.
+    if (spyTrack().start()) music?.stop();
+    else music?.start({ key: "codenames" });
+  } else {
+    spyTrack().stop();
+    music?.stop();
+  }
+}
+
+/**
+ * The recorded spy track for the waiting board: spy-music.mp3 next to this
+ * file. Each time it starts it picks a random point in the song, loops, fades
+ * in, and fades out when the cards are dealt, the same as the synthesised bed.
+ *
+ * The file is optional. If it is missing or will not decode, start() returns
+ * false from then on and syncLobbyMusic() falls back to LobbyMusic.
+ *
+ * Browsers refuse to play audio before the page has had a gesture, so a
+ * refused play() waits for the first pointer, key or touch and tries again,
+ * but only if the board still wants music by then.
+ *
+ * Built on first use rather than at load: showScreen("home") runs near the top
+ * of this file, long before a const down here would exist.
+ */
+function spyTrack() {
+  return (spyTrack.player ||= createSpyTrack());
+}
+
+function createSpyTrack() {
+  const SRC = new URL("./spy-music.mp3", import.meta.url).href;
+  const VOLUME = 0.55;
+  const FADE_IN_MS = 1200;
+  const FADE_OUT_MS = 900;
+  // Leave at least this much of the song after a random start, so a round
+  // that opens near the end does not loop back to the top straight away.
+  const TAIL_S = 40;
+  const GESTURES = ["pointerdown", "keydown", "touchend"];
+
+  let el = null;
+  let missing = false;
+  let wanted = false;
+  let fader = null;
+  let armed = false;
+
+  function fade(to, ms, done) {
+    clearInterval(fader);
+    const from = el.volume;
+    const began = performance.now();
+    fader = setInterval(() => {
+      const k = Math.min(1, (performance.now() - began) / ms);
+      el.volume = from + (to - from) * k;
+      if (k >= 1) {
+        clearInterval(fader);
+        fader = null;
+        done?.();
+      }
+    }, 40);
+  }
+
+  function retryOnGesture() {
+    if (armed) return;
+    armed = true;
+    const retry = () => {
+      armed = false;
+      for (const type of GESTURES) window.removeEventListener(type, retry);
+      if (wanted) play();
+    };
+    for (const type of GESTURES) window.addEventListener(type, retry, { passive: true });
+  }
+
+  function play() {
+    if (!el.paused) {
+      fade(VOLUME, FADE_IN_MS);
+      return;
+    }
+    const length = el.duration;
+    if (Number.isFinite(length) && length > TAIL_S) {
+      el.currentTime = Math.random() * (length - TAIL_S);
+    }
+    el.volume = 0;
+    el.play()
+      .then(() => { if (wanted) fade(VOLUME, FADE_IN_MS); else el.pause(); })
+      .catch(() => retryOnGesture());
+  }
+
+  return {
+    start() {
+      if (missing) return false;
+      wanted = true;
+      if (!el) {
+        el = new Audio(SRC);
+        el.loop = true;
+        el.preload = "auto";
+        el.addEventListener("error", () => {
+          missing = true;
+          el = null;
+          // Hand over to the synthesised bed if the board still wants music.
+          if (wanted) syncLobbyMusic();
+        });
+      }
+      // A random start point needs the song's length, so wait for that once.
+      if (el.readyState >= 1) play();
+      else el.addEventListener("loadedmetadata", () => { if (wanted && el) play(); }, { once: true });
+      return true;
+    },
+
+    stop() {
+      if (!wanted) return;
+      wanted = false;
+      if (!el || el.paused) return;
+      fade(0, FADE_OUT_MS, () => { if (!wanted && el) el.pause(); });
+    },
+  };
 }
 
 function showScreen(name) {
