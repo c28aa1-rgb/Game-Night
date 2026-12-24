@@ -1,4 +1,6 @@
 # Coast to Coast: an original rail network across the United States.
+# A few north-eastern cities sit a little off their true spots, to give the
+# crowded corridor room.
 ID = 'usa'
 TITLE = 'Coast to Coast'
 SUBTITLE = 'Across the United States'
@@ -6,7 +8,7 @@ PROJ = dict(lon0=-96, lat0=37.5, lat1=29.5, lat2=45.5)
 PAD = 70
 UNIT = 50          # board pixels per car
 CARTOUCHE = 'bottom-left'
-COMPASS = (0.93, 0.86)
+COMPASS = (0.93, 0.63)
 
 STOPS = {
   'seattle': ('Seattle', 47.61, -122.33), 'portland': ('Portland', 45.52, -122.68),
@@ -25,30 +27,30 @@ STOPS = {
   'san-antonio': ('San Antonio', 29.42, -98.49), 'new-orleans': ('New Orleans', 29.95, -90.07),
   'memphis': ('Memphis', 35.15, -90.05), 'st-louis': ('St. Louis', 38.63, -90.20),
   'chicago': ('Chicago', 41.88, -87.63), 'detroit': ('Detroit', 42.33, -83.05),
-  'cincinnati': ('Cincinnati', 39.10, -84.51), 'nashville': ('Nashville', 36.16, -86.78),
+  'cincinnati': ('Cincinnati', 39.0, -84.8), 'nashville': ('Nashville', 36.16, -86.78),
   'atlanta': ('Atlanta', 33.75, -84.39), 'jacksonville': ('Jacksonville', 30.33, -81.66),
   'miami': ('Miami', 25.76, -80.19), 'tampa': ('Tampa', 27.95, -82.46),
-  'charlotte': ('Charlotte', 35.23, -80.84), 'washington': ('Washington', 38.91, -77.04),
-  'pittsburgh': ('Pittsburgh', 40.44, -79.99), 'philadelphia': ('Philadelphia', 39.95, -75.17),
-  'new-york': ('New York', 40.71, -74.01), 'boston': ('Boston', 42.36, -71.06),
-  'buffalo': ('Buffalo', 42.89, -78.88),
+  'charlotte': ('Charlotte', 35.0, -81.3), 'washington': ('Washington', 38.15, -77.7),
+  'pittsburgh': ('Pittsburgh', 40.7, -80.1), 'philadelphia': ('Philadelphia', 39.9, -76.2),
+  'new-york': ('New York', 41.75, -73.5), 'boston': ('Boston', 43.55, -70.9),
+  'buffalo': ('Buffalo', 43.6, -78.9),
 }
 
 ROUTES = '''
 seattle portland =
-seattle spokane
+seattle spokane =
 portland spokane
 portland boise
 spokane boise
 spokane billings
-portland sacramento
+portland sacramento =
 san-francisco sacramento =
 sacramento reno
 san-francisco los-angeles
 los-angeles san-diego =
-los-angeles las-vegas
+los-angeles las-vegas =
 san-diego phoenix
-los-angeles phoenix
+los-angeles phoenix =
 reno salt-lake
 reno las-vegas
 boise salt-lake
@@ -56,8 +58,8 @@ las-vegas salt-lake
 las-vegas phoenix
 phoenix tucson
 tucson el-paso
-phoenix albuquerque
-salt-lake denver
+phoenix albuquerque =
+salt-lake denver =
 salt-lake billings
 billings rapid-city
 billings fargo
@@ -66,18 +68,18 @@ rapid-city fargo
 rapid-city omaha
 denver albuquerque
 albuquerque el-paso
-denver omaha
-denver kansas-city
+denver omaha =
+denver kansas-city =
 albuquerque oklahoma-city
 el-paso san-antonio
-el-paso dallas
+el-paso dallas =
 fargo minneapolis
 minneapolis omaha
 minneapolis chicago =
 omaha kansas-city =
 omaha chicago
 kansas-city st-louis =
-kansas-city oklahoma-city
+kansas-city oklahoma-city =
 oklahoma-city dallas =
 dallas austin
 austin san-antonio
@@ -86,35 +88,35 @@ dallas houston =
 houston new-orleans
 dallas memphis
 oklahoma-city memphis
-st-louis chicago
+st-louis chicago =
 st-louis memphis
 st-louis nashville
 st-louis cincinnati
-memphis new-orleans
+memphis new-orleans =
 memphis nashville
 chicago detroit =
-chicago cincinnati
+chicago cincinnati =
 detroit cincinnati
-detroit buffalo
+detroit buffalo =
 detroit pittsburgh
 cincinnati pittsburgh
 cincinnati nashville
 nashville atlanta =
 new-orleans atlanta
 new-orleans jacksonville
-atlanta jacksonville
+atlanta jacksonville =
 atlanta charlotte =
 jacksonville tampa
-jacksonville miami
+jacksonville miami =
 tampa miami
 charlotte washington
 nashville charlotte
-pittsburgh washington
+pittsburgh washington =
 pittsburgh buffalo
 washington philadelphia =
 philadelphia new-york =
 pittsburgh philadelphia
-buffalo new-york
+buffalo new-york =
 new-york boston =
 buffalo boston
 jacksonville charlotte

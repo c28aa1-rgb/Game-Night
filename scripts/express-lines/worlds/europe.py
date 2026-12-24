@@ -29,7 +29,7 @@ STOPS = {
 
 ROUTES = '''
 lisbon porto =
-lisbon madrid
+lisbon madrid =
 lisbon seville
 porto madrid
 porto bilbao
@@ -41,10 +41,10 @@ madrid bilbao
 valencia barcelona
 bilbao bordeaux
 barcelona toulouse
-barcelona marseille
+barcelona marseille =
 bordeaux toulouse
 bordeaux nantes
-bordeaux paris
+bordeaux paris =
 toulouse marseille
 toulouse lyon
 nantes paris =
@@ -58,35 +58,35 @@ paris london ~
 brussels london ~
 amsterdam london ~
 london manchester =
-manchester edinburgh
+manchester edinburgh =
 london edinburgh
 manchester dublin ~
 dublin edinburgh ~
-brussels amsterdam
+brussels amsterdam =
 brussels cologne
 amsterdam cologne
 amsterdam hamburg
 cologne frankfurt =
-paris frankfurt
-paris zurich
+paris frankfurt =
+paris zurich =
 frankfurt zurich
-frankfurt munich
+frankfurt munich =
 frankfurt hamburg
 hamburg berlin =
-hamburg copenhagen
-copenhagen gothenburg
+hamburg copenhagen =
+copenhagen gothenburg =
 gothenburg oslo
 gothenburg stockholm
 oslo stockholm
-berlin prague
-berlin warsaw
+berlin prague =
+berlin warsaw =
 berlin munich
 munich zurich
 munich vienna =
 munich venice
-prague vienna
+prague vienna =
 prague krakow
-warsaw krakow
+warsaw krakow =
 warsaw vilnius
 vilnius riga
 riga stockholm ~
@@ -95,21 +95,21 @@ vienna budapest =
 vienna zagreb
 venice zagreb
 budapest zagreb
-budapest belgrade
+budapest belgrade =
 belgrade zagreb
 belgrade sofia
 belgrade bucharest
 budapest bucharest
 bucharest sofia
-sofia thessaloniki
+sofia thessaloniki =
 thessaloniki athens =
 zurich milan
 turin milan =
-milan venice
+milan venice =
 milan florence
 venice florence
 florence rome =
-rome naples
+rome naples =
 naples athens ~
 '''
 
