@@ -58,7 +58,9 @@ function challenge(g, id) {
   g.result = { caller: id, loser, actual, right };
   // A caller who catches a liar always starts the next round. Otherwise the
   // loser does, or the next player along if that cost them their last die.
-  g.active = right ? id : g.scores[loser] ? loser : next(g, loser);
+  // Whoever was proved right starts the next round: the caller who caught a
+  // liar, or the bidder who was wrongly called out.
+  g.active = right ? id : g.bid.id;
   turn(g, 'reveal', 10);
 }
 

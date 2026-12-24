@@ -45,8 +45,8 @@ test('ones count across hands, ties favor bidder, only reveal exposes all hands'
     const loser = qty > 4 ? 'p0' : 'p1';
     assert.equal(g.scores[loser], 4);
     advance(g);
-    // p1 called: a right caller starts, and a wrong caller lost, so p1 starts either way.
-    assert.equal(g.active, 'p1');
+    // Whoever was proved right starts: p1 if p0 lied, otherwise p0.
+    assert.equal(g.active, qty > 4 ? 'p1' : 'p0');
     assert.equal(g.hands[loser].length, 4);
     assert.equal(g.bid, null);
     assert.equal(view(g,null).hands, undefined);
@@ -99,7 +99,7 @@ test('anyone holding dice can call Liar at any time, except on their own claim',
   assert.equal(g.active, 'p3');
 });
 
-test('a wrong call out of turn costs the caller, who then starts', () => {
+test('a wrong call out of turn costs the caller, and the bidder starts', () => {
   const g = match(3);
   g.hands = { p0: [2,2,2,1,5], p1: [6,6,6,6,6], p2: [3,3,3,3,3] };
   claim(g, 3, 2);
@@ -107,7 +107,7 @@ test('a wrong call out of turn costs the caller, who then starts', () => {
   assert.equal(g.result.loser, 'p2');
   assert.equal(g.result.right, false);
   advance(g);
-  assert.equal(g.active, 'p2');
+  assert.equal(g.active, 'p0');
 });
 
 test('the host can choose how many dice everyone starts with', () => {

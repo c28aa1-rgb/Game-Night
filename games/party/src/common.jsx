@@ -12,7 +12,7 @@ const rules = {
     'Everyone rolls hidden dice (five each, or however many the host picks). Bid how many dice across the whole table show a face from 2 to 6. Ones are wild and count toward any bid.',
     'On your turn, raise the quantity or keep it and pick a higher face. You can bluff!',
     'Anyone can call “Liar!” on the latest bid at any time, except the player who made it. All dice are revealed. If there are at least as many matches as bid, the caller loses a die. Otherwise the bidder loses one.',
-    'Roll again. A caller who catches a liar starts the next round; otherwise the loser does, or the next player if they’re out. Last player with dice wins.',
+    'Roll again. Whoever was right starts the next round: the caller if they caught a liar, or the bidder if they told the truth. Last player with dice wins.',
   ],
   'quiplash': [
     'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',
