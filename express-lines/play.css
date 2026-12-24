@@ -150,3 +150,6 @@ html, body { height: 100%; overflow: hidden; background: var(--night); overscrol
   background: radial-gradient(closest-side, rgba(14,24,28,.75), rgba(14,24,28,.35)); perspective: 800px; }
 .ph-drew__card .el-card { --w: 150px; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
 .ph-drew p { margin: 0; padding: 8px 18px 7px; border-radius: 99px; background: var(--paper); color: var(--ink); font: 700 18px/1 var(--sans); }
+/* In the chooser every ticket starts unpicked, so unpicked stays readable. */
+.ph-pick button.el-ticket:not(.is-selected) { background: #F3EAD2; color: var(--ink); }
+.ph-pick button.el-ticket:not(.is-selected) .el-ticket__points { color: rgba(44,36,27,.55); }
