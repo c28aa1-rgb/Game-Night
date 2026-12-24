@@ -71,6 +71,18 @@ function App() {
     fresh: () => emit('new_room').then((r) => { if (r.error) throw new Error(r.error); sessionStorage.setItem(CODE_KEY, r.code); }),
   };
 
+  // No sound gate: start the audio straight away where the browser allows it,
+  // otherwise on the first click, tap or key press anywhere on the TV.
+  useEffect(() => {
+    const on = () => { sfx.unlock(); setSound(true); };
+    sfx.unlock();
+    if (sfx.running()) { setSound(true); return; }
+    const t = setTimeout(() => { if (sfx.running()) setSound(true); }, 400);
+    const events = ['pointerdown', 'keydown', 'touchstart'];
+    events.forEach((e) => window.addEventListener(e, on, { once: true, passive: true }));
+    return () => { clearTimeout(t); events.forEach((e) => window.removeEventListener(e, on)); };
+  }, []);
+
   // Lobby music only while people are gathering.
   const phase = state?.phase || 'lobby';
   useEffect(() => {
@@ -203,13 +215,6 @@ function App() {
             {phase !== 'lobby' && state?.game && <Table state={state} />}
           </aside>
           <AnimatePresence>{result && <Results key="results" state={state} />}</AnimatePresence>
-          {!sound && (
-            <button className="tv__gate" type="button" onClick={() => { sfx.unlock(); sfx.chime(); setSound(true); }}>
-              <span>Ticket to Ride</span>
-              <b>Turn on sound</b>
-              <small>The TV plays the station chimes and the train whistles.</small>
-            </button>
-          )}
           {!connected && <div className="tv__offline" role="status">Reconnecting to the room…</div>}
         </div>
       </div>
