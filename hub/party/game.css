@@ -438,7 +438,7 @@ summary{cursor:pointer;font-weight:700}
 [data-game=liars-dice] .opening .poster{max-width:min(82vw,420px);margin:auto}
 .ld-table,.ld-center,.ld-controls,.ld-hand,.ld-win{display:grid;justify-items:center;gap:1.6vh}
 .ld-table,.ld-win{position:relative;padding:3vh 2vw;border:1px solid #edc17b8c;border-radius:32px;box-shadow:0 0 0 6px #03191b,0 0 0 8px #b77e46,inset 0 0 5vw #00171b88;margin:auto;max-width:1500px}
-.ld-table>.eyebrow:before,.ld-table>.eyebrow:after{content:"✦";padding:0 1em}
+
 .ld-row,.ld-claim,.ld-roster>div{display:flex;align-items:center;justify-content:center;gap:.18em}
 .ld-die,.ld-back{width:1em;height:1em;border-radius:20%;display:grid;background:linear-gradient(145deg,#fffdf7,#ffebc3);box-shadow:0 .075em #c48a51,0 .15em .2em #0005}
 .ld-die{padding:.105em;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;color:var(--ink)}
@@ -471,7 +471,7 @@ summary{cursor:pointer;font-weight:700}
 }
 @media(max-width:800px){.frontier{grid-template-columns:100%;gap:1.6rem}.ld-roster .ld-row{font-size:min(15cqi,5vw)}}
 [data-page=play] .ld-table{padding:1.25vh 0;box-shadow:none;border:none;width:min(100%,480px);gap:1.15vh}
-[data-page=play] .ld-table>.eyebrow{letter-spacing:.07em}
+
 [data-page=play] .ld-center{min-height:0;gap:5px}
 [data-page=play] .ld-claim{font-size:clamp(36px,6vh,54px)}
 [data-page=play] .ld-turn{margin:.4vh auto}
@@ -559,3 +559,15 @@ summary{cursor:pointer;font-weight:700}
 @keyframes voter-in{from{opacity:0;transform:translateY(.4em) scale(.8)}}
 @media(prefers-reduced-motion:reduce){.countdown b,.hurry-glow,.voters span{animation:none}}
 .undo-vote{display:block;margin:1rem auto 0;background:transparent;border:1px solid #fff5;color:var(--cream);font-weight:700}
+
+/* Liar's Dice status bar: round, dice in play and the wild ones. */
+.ld-status{display:flex;justify-content:center;align-items:stretch;gap:clamp(.5rem,1vw,1.1rem);margin:0 auto clamp(.6rem,1.8vh,1.4rem);font-size:clamp(1.2rem,2.25vw,2.8rem)}
+.ld-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;min-width:5.6em;padding:.45em 1em .5em;border-radius:.7em;
+  background:linear-gradient(#0b2a26f2,#06201df2);border:2px solid #f3c35f88;box-shadow:inset 0 1px #fff2,0 .2em .5em #0006}
+.ld-chip small{font:800 .52em/1.15 DM,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#f3c35fcc;text-align:center}
+.ld-chip b{font:900 1.75em/1 DM,sans-serif;color:#fff7e2;font-variant-numeric:tabular-nums;text-shadow:0 .06em #0008}
+.ld-chip.ld-wild{flex-direction:row;gap:.55em;padding-inline:.8em 1em}
+.ld-chip.ld-wild .ld-die{font-size:1.5em;flex:none;aspect-ratio:1}
+.ld-chip.ld-wild small{text-align:left;font-size:.62em;color:#fff7e2}
+.ld-table>.eyebrow:before,.ld-table>.eyebrow:after{content:"✦";padding:0 1em}
+[data-page=play] .ld-table>.eyebrow{letter-spacing:.07em}
