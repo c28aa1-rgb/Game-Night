@@ -135,3 +135,8 @@ html, body { overflow: hidden; background: #0E181C; }
 .tv-results p { margin: 22px 0 0; font-size: 18px; color: var(--ink-soft); }
 .tv__camera { position: absolute; top:0;right:0;bottom:0;left:0; transform-origin: 0 0; will-change: transform; }
 .tv-turn__points { padding: 2px 9px 0; border-radius: 99px; background: #FBF3DD; color: var(--ink); font-weight: 800; }
+
+/* Town names are read from across the room: bigger and heavier on the TV. */
+.tv__board .el-label { font-size: 23px; font-weight: 700; stroke-width: 6px; }
+.tv__board .el-region { font-size: 40px; opacity: .34; }
+.tv__board .el-water { font-size: 26px; opacity: .7; }

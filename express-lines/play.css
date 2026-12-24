@@ -120,3 +120,33 @@ html, body { height: 100%; overflow: hidden; background: var(--night); overscrol
 .ph-game .el-cheer__stamp { font-size: 36px; }
 .ph-game .el-cheer__text h2 { font-size: 34px; }
 .ph-game .el-cheer__points { font-size: 40px; }
+
+/* Ticket chooser: the map fills the screen, tickets come up one at a time below. */
+.ph-pick { position: absolute; inset: 0; z-index: 40; display: grid; grid-template-rows: auto 1fr auto; background: var(--sea); }
+.ph-pick__head { padding: 12px 16px 10px; background: var(--paper); box-shadow: 0 2px 0 rgba(44,36,27,.15); z-index: 1; }
+.ph-pick__head h2 { margin: 0 0 4px; font: 700 24px/1 var(--slab); }
+.ph-pick__head p { margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink-soft); }
+.ph-pick__map { position: relative; inset: auto; }
+.ph-pick__map .ph-map__zoom { top: 10px; bottom: auto; }
+.ph-pick__inner { position: relative; }
+.ph-pick__line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ph-pick__tray { display: grid; gap: 10px; padding: 12px 14px max(14px, env(safe-area-inset-bottom)); background: var(--paper);
+  border-radius: 18px 18px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.25); z-index: 1; }
+.ph-pick__strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -14px; }
+.ph-pick__strip::-webkit-scrollbar { display: none; }
+.ph-pick__slide { flex: 0 0 100%; scroll-snap-align: center; padding: 4px 22px 6px; box-sizing: border-box; }
+.ph-pick__nav { display: flex; align-items: center; gap: 8px; }
+.ph-pick__arrow { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #E4DCC6; color: var(--ink); font: 700 26px/1 var(--slab); cursor: pointer; }
+.ph-pick__arrow:disabled { opacity: .35; cursor: default; }
+.ph-pick__dots { flex: 1; display: flex; gap: 7px; justify-content: center; }
+.ph-pick__dots button { width: 11px; height: 11px; padding: 0; border-radius: 50%; border: 2px solid rgba(44,36,27,.4); background: transparent; cursor: pointer; }
+.ph-pick__dots button.is-kept { background: var(--signal); border-color: var(--signal); }
+.ph-pick__dots button.is-at { transform: scale(1.35); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+.ph-pick__keep { min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: #E4DCC6; color: var(--ink-soft); font: 800 14px/1 var(--sans); cursor: pointer; }
+.ph-pick__keep.is-kept { background: var(--signal); color: #fff; }
+
+/* The card you just drew from the pile, face up for a moment. */
+.ph-drew { position: absolute; inset: 0; z-index: 45; display: grid; place-content: center; justify-items: center; gap: 16px;
+  background: radial-gradient(closest-side, rgba(14,24,28,.75), rgba(14,24,28,.35)); perspective: 800px; }
+.ph-drew__card .el-card { --w: 150px; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+.ph-drew p { margin: 0; padding: 8px 18px 7px; border-radius: 99px; background: var(--paper); color: var(--ink); font: 700 18px/1 var(--sans); }
