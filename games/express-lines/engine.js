@@ -216,8 +216,8 @@ function routeBlock(g, index, routeId) {
   if (!route) return 'There is no such route.';
   if (g.claims[routeId] !== undefined) return 'Someone already claimed that route.';
   if (route.pair && g.claims[route.pair] !== undefined) {
+    // Both tracks stay open at any table size; one player just can't own both.
     if (g.claims[route.pair] === index) return 'You already own the other track on this route.';
-    if (g.players.length < 4) return 'With fewer than four players only one track of a double route is open.';
   }
   if (g.players[index].cars < route.length) return `You need ${route.length} cars and have ${g.players[index].cars}.`;
   return null;
@@ -230,11 +230,9 @@ function claimableRoutes(g, id) {
     .map((route) => route.id);
 }
 
-function blockedRoutes(g) {
-  // Double tracks closed for this table size.
-  if (g.players.length >= 4) return [];
-  return MAP.routes.filter((route) => route.pair && g.claims[route.pair] !== undefined && g.claims[route.id] === undefined)
-    .map((route) => route.id);
+function blockedRoutes() {
+  // Double tracks are never closed: the second one stays open to everyone else.
+  return [];
 }
 
 function claimRoute(g, id, routeId, colour) {

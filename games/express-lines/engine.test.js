@@ -68,13 +68,14 @@ test('claiming a route pays cards and spends cars, but scores nothing by itself'
   assert.equal(g.claims[route.id], 0 === g.players.indexOf(p) ? 0 : g.players.indexOf(p));
 });
 
-test('double routes: one track for small tables, never both for one player', () => {
+test('double routes: the second track stays open to others, never both for one player', () => {
   const g = setup(3, 4);
   const route = E.MAP.routes.find((r) => r.pair);
   g.claims[route.pair] = (g.turn + 1) % 3;
   const p = g.players[g.turn];
   p.hand.express = 10;
-  assert.throws(() => E.claimRoute(g, p.id, route.id, 'express'), /only one track/);
+  E.claimRoute(g, p.id, route.id, 'express');
+  assert.equal(g.claims[route.id], g.players.indexOf(p));
   const big = setup(4, 4);
   big.claims[route.pair] = big.turn;
   const q = big.players[big.turn];
