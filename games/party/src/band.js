@@ -1,9 +1,19 @@
 // Short, original Web Audio cues. All nodes feed the current turn's gain,
 // including scheduled notes, so a skip or mute can cut off a whole cue.
 import { comedySounds } from './comedy-sfx.js';
+import { clipUrl } from './recordings';
 
 export function instruments(ctx, bus, game, load) {
   if (game === 'quiplash') return comedySounds(ctx, bus, load);
+  // Liar's Dice plays a recorded dice roll (made with ElevenLabs) on the TV
+  // and phones; the synthesized roll below stands in until it has loaded.
+  let diceRoll = null;
+  if (game === 'liars-dice') {
+    const get = load || (name => fetch(clipUrl(name))
+      .then(res => res.ok ? res.arrayBuffer() : null)
+      .then(bytes => bytes && ctx.decodeAudioData(bytes)));
+    Promise.resolve(get('sfx/dice-roll')).then(data => { diceRoll = data || null; }).catch(() => {});
+  }
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const samples = noise.getChannelData(0);
   for (let n = 0; n < samples.length; n++) samples[n] = 2 * Math.random() - 1;
@@ -74,6 +84,15 @@ export function instruments(ctx, bus, game, load) {
   // Dice in a cup: four shakes, the cup slammed down, then the dice tumbling
   // out across the table and settling. About two and a half seconds.
   function roll() {
+    if (diceRoll) {
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = diceRoll;
+      gain.gain.value = .9;
+      source.connect(gain).connect(bus);
+      source.start();
+      return;
+    }
     for (let shake = 0; shake < 4; shake++) {
       const at = shake * .37;
       hit(230, at, .09, .13, 'triangle', 150);

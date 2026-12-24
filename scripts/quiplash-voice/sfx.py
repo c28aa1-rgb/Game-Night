@@ -41,10 +41,12 @@ SOUNDS = {
     'hurry': ('Tense fast ticking clock with quick alarm beeps, hurry up, game show', 1.6, 1),
     'ooh': ('Studio audience going oooh in surprise', 2, 1),
     'scoreboard': ('Bright game show scoreboard reveal, whoosh into a sparkly chime', 2, 1),
+    # Liar's Dice, played on the TV and on each phone as the dice roll.
+    'dice-roll': ('Several dice rattled hard inside a leather dice cup for a second, then the cup slammed down and the dice tumbling out and clattering across a wooden table, close up, realistic', 2.6, 2),
     'finale': ('Big band game show finale fanfare with a huge crowd cheering and applauding', 6, 2),
 }
 # The take that ships, where a sound has two.
-PICK = {}
+PICK = {'dice-roll': 'b'}
 
 
 def generate(text, seconds, path):

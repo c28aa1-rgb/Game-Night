@@ -161,7 +161,11 @@ export default function Dice({ s, act }) {
   const offline = !s.players.find(p => p.id === active)?.connected;
   const final = Object.values(scores).filter(Boolean).length === 1;
   return <section className="ld-table">
-    <div className="eyebrow">Round {round} · {total} dice · Ones wild</div>
+    {!tv ? <div className="eyebrow">Round {round} · {total} dice · Ones wild</div> : <div className="ld-status">
+      <span className="ld-chip"><small>Round</small><b>{round}</b></span>
+      <span className="ld-chip"><small>Dice in play</small><b>{total}</b></span>
+      <span className="ld-chip ld-wild"><Die value={1}/><small>Ones are<br/>wild</small></span>
+    </div>}
     {result ? <>
       <h2>{nameOf(s,result.caller)} called Liar!</h2>
       <div className="ld-row ld-count"><Die value={s.bid.face}/> {result.actual} found · {s.bid.qty} bid</div>
