@@ -30,6 +30,10 @@
  *             composed. It also means it never resolves, which is what stops
  *             it becoming a melody the room learns and then resents.
  *
+ * One exception: a character with a `groove` (only Codenames, so far) swaps
+ * the pad and pulse for a tempo-locked loop scheduled on the audio clock —
+ * see grooveStep() below.
+ *
  * There is no noise or "air" layer, which the effects engines all have. Hiss
  * under a one-shot is texture; hiss held continuously through a cheap TV
  * soundbar for twenty minutes is just hiss.
@@ -105,25 +109,54 @@ window.LobbyMusic = (() => {
     },
 
     /*
-     * CODENAMES — #E01B2E, red under a darkroom safelight. The game is two
-     * people staring at a grid trying not to give anything away, so the bed is
-     * the quietest and slowest here: D minor, voiced with sevenths and ninths
-     * so nothing lands on a plain minor triad and turns maudlin. Sine pad
-     * through a low filter — a hush rather than an instrument. Almost no
-     * arpeggio, because the sound of this game is people thinking.
+     * CODENAMES — #E01B2E, red under a darkroom safelight. Field agents
+     * checking in before a briefing, so this is the one bed with a groove: an
+     * original spy-film loop rather than a held pad. It is not a cover of any
+     * existing theme and must not drift towards one — no 5/4, no rising
+     * chromatic guitar line. Just the stock ingredients of the genre:
+     *
+     *   bass     a staccato D minor ostinato that jumps the octave on the
+     *            "and" of two, over a four-bar walk Dm, Bb, Gm, A. The last
+     *            bar slides A, A-flat, G back down into the top of the loop.
+     *   kit      brushed hats on the off-beats and a soft rim on two and four,
+     *            both noise through filters, so no samples.
+     *   stab     a muted D minor/major-seventh chord on the first bar of every
+     *            loop — the one chord every spy film agrees on.
+     *   pad      short chords locked to the bar instead of the slow crossfade
+     *            the other games use, because a crossfade under a groove smears.
+     *
+     * 100 bpm in 4/4. The groove replaces the pulse layer, which would only
+     * fight it, and keeps a few pentatonic pings over the top.
+     *
+     * It plays only on the shared board while the room is scanning in, and
+     * goes the moment the cards are dealt (see syncLobbyMusic in
+     * games/codenames/static/app.js).
      */
     codenames: {
       root: 73.42,                                   // D2
-      chords: [[0, 3, 7, 14], [-4, 0, 3, 7], [5, 8, 12, 15], [7, 10, 14, 17]],
+      chords: [[0, 3, 7, 11], [-4, 0, 3, 7], [5, 8, 12, 15], [7, 10, 14, 16]],
       scale: [0, 3, 5, 7, 10],                       // D minor pentatonic
-      pad: 'sine',
-      colour: 950,
-      level: 1.15,                                   // sine is thin; give it back
-      pulseLevel: 0.68,
-      sparkleLevel: 0.5,
-      chordMs: 14000,
-      pulseMs: 4200,
-      sparkleMs: 5600,
+      pad: 'triangle',
+      colour: 1300,
+      level: 0.9,
+      sparkleLevel: 0.45,
+      sparkleMs: 6200,
+      groove: {
+        bpm: 100,
+        // One row per bar, eight eighth-notes each, semitones from the root.
+        // null is a rest. Each bar's first entry is that bar's chord root.
+        bass: [
+          [0, null, 0, null, 12, 0, null, 10],
+          [-4, null, -4, null, 8, -4, null, 7],
+          [5, null, 5, null, 17, 5, null, 3],
+          [7, null, 7, null, 19, 7, 6, 5],
+        ],
+        stab: [0, 3, 7, 11, 14],                     // Dm(maj9)
+        bassLevel: 1.5,
+        hatLevel: 1,
+        rimLevel: 1,
+        stabLevel: 1,
+      },
     },
 
     /*
@@ -278,6 +311,8 @@ window.LobbyMusic = (() => {
   let master = null;
   /** One impulse response, generated once and shared by every run's convolver. */
   let impulse = null;
+  /** One second of white noise, for the hats and rim of a groove. */
+  let noise = null;
 
   let enabled = recall() !== 'off';
   /** True once the page has had a real gesture, so a context is allowed to run. */
@@ -329,6 +364,10 @@ window.LobbyMusic = (() => {
         tail[i] = gate * (Math.random() * 2 - 1) * (1 - t) ** 3.4;
       }
     }
+
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const grain = noise.getChannelData(0);
+    for (let i = 0; i < grain.length; i++) grain[i] = Math.random() * 2 - 1;
 
     return true;
   }
@@ -509,6 +548,121 @@ window.LobbyMusic = (() => {
     later(r, 'sparkle', sparkle, a.sparkleMs * (0.6 + Math.random() * 0.9));
   }
 
+  /**
+   * A burst of filtered noise: the hats and the rim. Cut from one shared
+   * second of white noise at a random offset, so no two hits are identical.
+   */
+  function hiss(r, spec) {
+    const t = ctx.currentTime + (spec.at || 0);
+    const end = t + spec.attack + spec.release;
+
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = spec.filter;
+    filter.frequency.value = spec.freq;
+    filter.Q.value = spec.q || 0.8;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(Math.max(spec.peak, 0.0002), t + spec.attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(r.bus);
+
+    src.start(t, Math.random() * 0.8);
+    src.stop(end + 0.05);
+    keep(r, src, end);
+  }
+
+  /**
+   * One bar of the groove, laid down on the audio clock.
+   *
+   * Unlike the other layers this has to keep time, and setTimeout alone
+   * wanders by tens of milliseconds — fine for a pad, audible in a bass line.
+   * So each bar's notes are scheduled at exact offsets from where the bar
+   * should start, and the timer only has to wake up a little before the next
+   * one. If the tab was throttled and the start has already gone by, the
+   * groove picks up from now rather than cramming the missed bar in.
+   */
+  function grooveStep(r) {
+    const a = r.accent;
+    const g = a.groove;
+    const eighth = 30 / g.bpm;
+    const bar = eighth * 8;
+
+    if (r.nextBar < ctx.currentTime + 0.02) r.nextBar = ctx.currentTime + 0.06;
+    const at = r.nextBar - ctx.currentTime;
+    const index = r.step % g.bass.length;
+    const line = g.bass[index];
+
+    // Bass: a short pluck with a sine underneath for weight.
+    line.forEach((note, i) => {
+      if (note === null) return;
+      const off = at + i * eighth;
+      const accent = i === 0 || i === 4 ? 1 : 0.78;
+      const peak = 0.22 * accent * (g.bassLevel ?? 1);
+      voice(r, { at: off, freq: semi(a.root, note), type: 'triangle', peak, attack: 0.008, hold: 0.07, release: 0.2 });
+      voice(r, { at: off, freq: semi(a.root, note) / 2, type: 'sine', peak: peak * 0.8, attack: 0.01, hold: 0.06, release: 0.22 });
+    });
+
+    // Kit: hats on every off-beat, a little longer on the last one so the bar
+    // breathes out; a rim on two and four.
+    for (let i = 1; i < 8; i += 2) {
+      hiss(r, {
+        at: at + i * eighth,
+        filter: 'highpass',
+        freq: 7200,
+        peak: 0.05 * (g.hatLevel ?? 1),
+        attack: 0.004,
+        release: i === 7 ? 0.16 : 0.05,
+      });
+    }
+    for (const beat of [2, 6]) {
+      hiss(r, {
+        at: at + beat * eighth,
+        filter: 'bandpass',
+        freq: 1900,
+        q: 3,
+        peak: 0.07 * (g.rimLevel ?? 1),
+        attack: 0.003,
+        release: 0.07,
+      });
+    }
+
+    // Pad: the bar's chord, held for the bar and gone before the next.
+    const chord = a.chords[index % a.chords.length];
+    for (const note of chord) {
+      const freq = semi(a.root * 2, note);
+      const spec = { at, freq, type: a.pad, peak: 0.032 * a.level, attack: 0.25, hold: bar - 0.9, release: 0.6, wet: 0.2 };
+      voice(r, { ...spec, detune: -6 });
+      voice(r, { ...spec, detune: 7 });
+    }
+
+    // Stab: once a loop, on the first bar, muted and dry-ish.
+    if (index === 0 && g.stab) {
+      for (const note of g.stab) {
+        voice(r, {
+          at: at + eighth * 0.02,
+          freq: semi(a.root * 4, note),
+          type: 'sawtooth',
+          peak: 0.022 * (g.stabLevel ?? 1),
+          attack: 0.01,
+          hold: 0.12,
+          release: 0.9,
+          wet: 0.45,
+        });
+      }
+    }
+
+    r.step += 1;
+    r.nextBar += bar;
+    later(r, 'groove', grooveStep, (r.nextBar - ctx.currentTime - 0.25) * 1000);
+  }
+
   // ---------------------------------------------------------------------------
   // Runs
   // ---------------------------------------------------------------------------
@@ -585,6 +739,15 @@ window.LobbyMusic = (() => {
       colour,
       send,
     };
+
+    if (accent.groove) {
+      // A groove keeps its own time and has its own beat, so it stands in for
+      // both the slow pad and the pulse.
+      run.nextBar = ctx.currentTime + 0.12;
+      grooveStep(run);
+      later(run, 'sparkle', sparkle, 6000);
+      return;
+    }
 
     chordStep(run);
     // The pulse and the arpeggio come in behind the first chord rather than on
