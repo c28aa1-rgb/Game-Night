@@ -153,3 +153,13 @@ html, body { height: 100%; overflow: hidden; background: var(--night); overscrol
 /* In the chooser every ticket starts unpicked, so unpicked stays readable. */
 .ph-pick button.el-ticket:not(.is-selected) { background: #F3EAD2; color: var(--ink); }
 .ph-pick button.el-ticket:not(.is-selected) .el-ticket__points { color: rgba(44,36,27,.55); }
+
+/* The host's map choice in the lobby. */
+.ph-maps { display: grid; gap: 8px; }
+.ph-maps h2 { margin: 6px 0 0; font: 700 20px/1 var(--slab); }
+.ph-mapchoice { display: grid; gap: 3px; text-align: left; padding: 12px 14px; border: 2px solid rgba(44,36,27,.18); border-radius: 12px;
+  background: #FBF3DD; color: var(--ink); cursor: pointer; }
+.ph-mapchoice b { font: 700 17px/1.1 var(--slab); }
+.ph-mapchoice small { font-size: 13px; color: var(--ink-soft); }
+.ph-mapchoice.is-on { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal); background: #FFF6DF; }
+.ph-mapchoice.is-on b::after { content: '  ✓'; color: var(--signal); }
