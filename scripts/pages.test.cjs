@@ -23,7 +23,10 @@ test('all game routes, metadata and local assets are present under the Pages pre
   const read = file => fs.readFileSync(path.join(output, file), 'utf8');
   const hub = read('index.html');
   const cards = Array.from(hub.matchAll(/<a class="card" href="([^"]+)"/g), match => match[1]);
-  assert.deepEqual(cards.slice(-2), ['/Game-Night/draft/', '/Game-Night/karaoke/']);
+  // Draft Night is a tool: an icon in the toolbar, not a card. Karaoke stays last.
+  assert.equal(cards.at(-1), '/Game-Night/karaoke/');
+  assert.ok(!cards.includes('/Game-Night/draft/'));
+  assert.match(hub, /<a class="tool" href="\/Game-Night\/draft\/"/);
   assert.ok(files.includes('hub/spy.html'));
   assert.ok(files.includes('herd-mentality/pasture.mp3'));
   for (const prefix of ['', 'samsung/']) {

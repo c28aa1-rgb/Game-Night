@@ -13,6 +13,8 @@
  *   art       poster shown on the hub, 16:9. Source images are optimised with
  *             scripts/build-art.js into hub/public/art/
  *   status    optional. 'draft' marks the card as unfinished on the hub
+ *   tool      optional. Not a game: left off the game cards and opened from
+ *             the small icon at the start of the hub's game toolbar
  *   basePath  the URL the game lives at
  *   href      where the card links to (defaults to basePath)
  *   type      'static' — served straight from games/<id>/static/
@@ -172,10 +174,12 @@ module.exports = [
     basePath: '/liars-dice',
     type: 'node',
   },
-  // Draft Night and Karaoke always stay the last two games on the hub.
-  // Add new games above this line. scripts/pages.test.cjs checks the order.
+  // Draft Night (a team picker, shown as an icon, not a card) and Karaoke
+  // always stay the last two entries. Add new games above this line.
+  // scripts/pages.test.cjs checks the order.
   {
     id: 'draft',
+    tool: true,
     name: 'Draft Night',
     tagline: 'Spin the wheel, split the room into two, three or four teams.',
     players: '2+ players · one screen',
