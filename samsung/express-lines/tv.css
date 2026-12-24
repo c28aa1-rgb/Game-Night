@@ -19,13 +19,9 @@ html, body { overflow: hidden; background: #0E181C; }
 .tv__code { display: flex; align-items: baseline; gap: 12px; font: 700 40px/1 var(--slab); letter-spacing: .12em; color: #FFE7A8; }
 .tv__code small { font: 700 16px/1 var(--sans); letter-spacing: .02em; color: rgba(246,235,207,.6); }
 
-.tv__gate {
   position: absolute; top:0;right:0;bottom:0;left:0; z-index: 50; display: grid; place-content: center; gap: 14px; text-align: center; border: 0; cursor: pointer;
   background: radial-gradient(60% 60% at 50% 45%, rgba(23,37,43,.75), rgba(14,24,28,.96)); color: var(--paper);
 }
-.tv__gate span { font: 700 96px/1 var(--slab); color: #FFE7A8; }
-.tv__gate b { justify-self: center; padding: 18px 42px 15px; border-radius: 99px; background: var(--signal); font: 800 30px/1 var(--sans); box-shadow: 0 6px 0 #7E2418; }
-.tv__gate small { font-size: 22px; color: rgba(246,235,207,.7); }
 .tv__offline { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 40; padding: 12px 24px; border-radius: 99px; background: var(--signal); color: #fff; font-weight: 800; font-size: 22px; }
 
 /* Toasts float over the top of the map like a station announcement. */
