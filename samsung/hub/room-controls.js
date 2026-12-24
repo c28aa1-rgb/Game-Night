@@ -35,24 +35,26 @@ window.RoomControls = (() => {
         footer { display:flex; gap:10px; justify-content:end }
         [role=alert] { color:#ffaaa8 }
         .row { display:inline-flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap }
-        .undo { background:#191823; font-size:13px; border-radius:24px; min-height:36px; padding:8px 15px;
-          box-shadow:0 1px 5px #0002; display:inline-flex; align-items:center; gap:7px; color:#faf9ff }
+        .undo { width:36px; min-height:36px; height:36px; padding:0; border-radius:50%; display:inline-grid; place-items:center;
+          background:#19182399; border-color:#ffffff1f; color:#faf9ffb8; box-shadow:none }
         .undo svg { width:16px; height:16px }
         .undo[hidden] { display:none }
-        .undo:disabled { opacity:.45; cursor:default }
-        .undo.armed { background:#ffd05e; color:#201925 }
-        .undo-msg { display:block; color:#ffaaa8; font:600 12px/1.3 system-ui; margin-top:4px }
+        .undo:disabled { opacity:.35; cursor:default }
+        .undo-msg { display:block; color:#c9c7d6; font:600 12px/1.3 system-ui; margin-top:4px }
+        .undo-msg.bad { color:#ffaaa8 }
         .undo-msg:empty { display:none }
+        .confirm-undo { color:#201925; background:#ffd05e }
       </style>
       <div class="row"><button class="open" aria-haspopup="dialog"><b>Host</b><span>Players</span></button>
-      <button class="undo" hidden aria-label="Undo the last move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      <button class="undo" hidden aria-label="Undo the last move" title="Undo the last move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/>
-        <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo move</span></button></div><span class="undo-msg" role="status"></span>
-      <dialog aria-label="Manage players"><header><h2>Players</h2><button>Close</button></header>
+        <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button></div><span class="undo-msg" role="status"></span>
+      <dialog aria-label="Host controls"><header><h2>Players</h2><button>Close</button></header>
         <div class="list"></div><div role="alert"></div></dialog>`;
     const dialog = root.querySelector('dialog');
     const list = root.querySelector('.list');
     const error = root.querySelector('[role=alert]');
+    const title = root.querySelector('h2');
     let roster, signature;
     const add = (parent, tag, text, handler, style) => {
       const el = document.createElement(tag);
@@ -83,6 +85,7 @@ window.RoomControls = (() => {
       }, kick ? 'kick' : 'pass');
     }
     function render() {
+      title.textContent = 'Players';
       list.replaceChildren();
       error.textContent = '';
       for (const p of roster.players) {
@@ -98,35 +101,38 @@ window.RoomControls = (() => {
       }
       if (roster.players.length === 1) add(list, 'p', 'More players will appear here as they join.');
     }
-    // Undo takes two taps, so a stray tap can't wipe out someone's move.
+    // Undo asks first, in the same sheet as the player controls, so a stray
+    // tap can't wipe out someone's move.
     const undoButton = root.querySelector('.undo');
-    const undoLabel = undoButton.querySelector('span');
     const undoMsg = root.querySelector('.undo-msg');
-    let armed = null;
-    const disarm = () => {
-      clearTimeout(armed);
-      armed = null;
-      undoButton.classList.remove('armed');
-      undoLabel.textContent = 'Undo move';
+    let undoTimer;
+    const note = (text, bad) => {
+      clearTimeout(undoTimer);
+      undoMsg.textContent = text;
+      undoMsg.classList.toggle('bad', !!bad);
+      undoTimer = setTimeout(() => { undoMsg.textContent = ''; }, bad ? 4000 : 2200);
     };
-    undoButton.onclick = async () => {
-      undoMsg.textContent = '';
-      if (!armed) {
-        undoButton.classList.add('armed');
-        undoLabel.textContent = 'Tap again to undo';
-        armed = setTimeout(disarm, 3500);
-        return;
-      }
-      disarm();
-      undoButton.disabled = true;
-      try {
-        await send('undo_move');
-      } catch (e) {
-        undoMsg.textContent = e.message;
-        setTimeout(() => { undoMsg.textContent = ''; }, 4000);
-      }
-      undoButton.disabled = !roster?.canUndo;
-    };
+    function confirmUndo() {
+      title.textContent = 'Undo';
+      list.replaceChildren();
+      error.textContent = '';
+      add(list, 'p', 'Undo the last move? The game goes back to just before it, on every screen.');
+      const footer = add(list, 'footer', '');
+      add(footer, 'button', 'Cancel', () => dialog.close()).focus();
+      const yes = add(footer, 'button', 'Undo move', async () => {
+        yes.disabled = true;
+        try {
+          await send('undo_move');
+          dialog.close();
+          note('Move undone');
+        } catch (e) {
+          error.textContent = e.message;
+          yes.disabled = false;
+        }
+      }, 'confirm-undo');
+      if (!dialog.open) dialog.showModal();
+    }
+    undoButton.onclick = () => { undoMsg.textContent = ''; confirmUndo(); };
     root.querySelector('header button').onclick = () => dialog.close();
     root.querySelector('.open').onclick = () => { render(); dialog.showModal(); };
     return {
@@ -142,8 +148,8 @@ window.RoomControls = (() => {
         root.querySelector('.open span').textContent = 'Players · ' + next.players.length;
         undoButton.hidden = !next.undoable;
         undoButton.disabled = !next.canUndo;
-        if (!next.canUndo) disarm();
-        if (dialog.open) render();
+        if (dialog.open && title.textContent !== 'Undo') render();
+        else if (dialog.open && !next.canUndo) dialog.close();
       },
       destroy() { dialog.close(); container.remove(); if (!mount) document.body.style.removeProperty('--controls-height'); },
     };
