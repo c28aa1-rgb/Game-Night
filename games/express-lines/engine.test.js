@@ -142,7 +142,7 @@ test('random matches always end with consistent scores', () => {
   }
 });
 
-test('connecting a ticket scores its points straight away, and tells the room only the points', () => {
+test('connecting a ticket scores its points straight away, and tells the room which ticket it was', () => {
   const g = setup(2, 7);
   const index = g.turn;
   const p = g.players[index];
@@ -156,5 +156,5 @@ test('connecting a ticket scores its points straight away, and tells the room on
   assert.equal(p.score, ticket.points);
   const scored = E.publicView(g).events.find((e) => e.kind === 'ticket_scored');
   assert.equal(scored.points, ticket.points);
-  assert.equal(scored.ticket, undefined);
+  assert.equal(scored.ticket, ticket.id);
 });

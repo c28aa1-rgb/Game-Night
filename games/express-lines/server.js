@@ -154,9 +154,9 @@ nsp.on('connection', (socket) => {
       if (!room || !player) return ack?.({ error: 'You are not in this game.' });
       if (!room.game) return ack?.({ error: 'The game has not started.' });
       try {
-        run(room, player, payload);
+        const out = run(room, player, payload);
         if (room.preview?.player === player.id) room.preview = null;
-        ack?.({ ok: true });
+        ack?.({ ok: true, ...(out?.card ? { card: out.card } : {}) });
         broadcast(room);
       } catch (error) {
         if (!error.rule) console.error(error);

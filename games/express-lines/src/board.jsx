@@ -17,13 +17,13 @@ const LABELS = {
   harlem: [-17, 6, 'end'], riverdale: [-16, -10, 'end'],
   hoboken: [-17, -9, 'end'], 'jersey-city': [-17, 10, 'end'], bayonne: [-16, 12, 'end'],
   secaucus: [-16, -10, 'end'],
-  newark: [-17, -10, 'end'], elizabeth: [-16, 14, 'end'], montclair: [-16, -10, 'end'], paterson: [-16, -10, 'end'],
+  newark: [-17, -10, 'end'], elizabeth: [-12, 44, 'start'], montclair: [-10, -20, 'start'], paterson: [-16, -10, 'end'],
   'downtown-brooklyn': [-16, 14, 'end'], 'park-slope': [-17, 8, 'end'], 'bay-ridge': [-16, 12, 'end'],
   'coney-island': [0, 32, 'middle'], rockaway: [0, 32, 'middle'], 'long-beach': [0, 32, 'middle'],
   'yankee-stadium': [17, 14, 'start'], 'long-island-city': [16, 16, 'start'], astoria: [16, -10, 'start'],
   williamsburg: [17, 2, 'start'], bushwick: [17, -9, 'start'], flatbush: [17, 12, 'start'],
   stamford: [0, -22, 'middle'], greenwich: [0, -22, 'middle'], 'white-plains': [0, -22, 'middle'],
-  'port-chester': [16, 14, 'start'], huntington: [-12, -20, 'end'], 'oyster-bay': [0, -22, 'middle'],
+  'port-chester': [16, 14, 'start'], huntington: [6, -22, 'middle'], 'oyster-bay': [-16, 30, 'end'],
 };
 
 export function geometry(route) {
@@ -223,9 +223,9 @@ function Slot({ x, y, w, angle, fill, stroke, dash }) {
   );
 }
 
-function Car({ x, y, w, angle, player, delay, animate }) {
+function Car({ x, y, w, angle, player, delay, animate, from }) {
   const p = PLAYERS[player] || PLAYERS[0];
-  const H = SLOT_H + 2;
+  const H = SLOT_H + 4;
   const L = w + 1;
   const left = x - L / 2;
   const top = y - H / 2;
@@ -233,9 +233,11 @@ function Car({ x, y, w, angle, player, delay, animate }) {
   const ventW = Math.max(3, (L - 18 - (vents - 1) * 3) / vents);
   return (
     <motion.g
-      initial={animate ? { opacity: 0, scale: 1.9, y: -46 } : false}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ type: 'spring', stiffness: 560, damping: 19, delay }}
+      // The whole train rolls in along the track from the first station and
+      // stops with a small jolt, as if the couplings had just taken up.
+      initial={animate ? { opacity: 0, x: from.x, y: from.y } : false}
+      animate={animate ? { opacity: [0, 1, 1, 1], x: [from.x, from.x * 0.25, -from.x * 0.04, 0], y: [from.y, from.y * 0.25, -from.y * 0.04, 0] } : { opacity: 1, x: 0, y: 0 }}
+      transition={animate ? { delay, duration: 1.05, times: [0, 0.55, 0.82, 1], ease: ['easeOut', 'easeOut', 'easeInOut'] } : undefined}
       style={{ transformOrigin: `${x}px ${y}px`, transformBox: 'view-box' }}
     >
       <g transform={`rotate(${angle} ${x} ${y})`}>
@@ -311,26 +313,53 @@ export function Board({
         const g = GEOMETRY[routeId];
         if (!g) return null;
         const animate = !reduced && fresh === routeId;
+        // Double routes sit close together: a narrower band keeps the other track clear.
+        const band = routeById[routeId]?.pair ? [9, 6, 3] : [17, 12, 6];
         return (
           <g key={routeId}>
             {animate && (
               <motion.line x1={g.from.x} y1={g.from.y} x2={g.to.x} y2={g.to.y} stroke={(PLAYERS[player] || PLAYERS[0]).fill}
                 strokeWidth="26" strokeLinecap="round" fill="none" pointerEvents="none"
                 initial={{ pathLength: 0, opacity: 0.9 }} animate={{ pathLength: 1, opacity: [0.9, 0.9, 0] }}
-                transition={{ pathLength: { delay: freshDelay, duration: 0.14 * g.slots.length, ease: 'easeInOut' }, opacity: { delay: freshDelay, duration: 0.14 * g.slots.length + 0.9, times: [0, 0.6, 1] } }}
+                transition={{ pathLength: { delay: freshDelay, duration: 0.6, ease: 'easeOut' }, opacity: { delay: freshDelay, duration: 1.4, times: [0, 0.6, 1] } }}
                 style={{ filter: 'blur(5px)' }} />
             )}
+            {/* A cream band with a dark edge under a claimed train, so it stands
+                out from the coloured routes still open around it. */}
+            <motion.g initial={animate ? { opacity: 0 } : false} animate={{ opacity: 1 }}
+              transition={{ delay: animate ? freshDelay + 0.55 : 0, duration: 0.35 }} pointerEvents="none">
+              <line x1={g.from.x} y1={g.from.y} x2={g.to.x} y2={g.to.y} stroke="#2C241B" strokeWidth={SLOT_H + band[0]} strokeLinecap="round" />
+              <line x1={g.from.x} y1={g.from.y} x2={g.to.x} y2={g.to.y} stroke="#FFF7E0" strokeWidth={SLOT_H + band[1]} strokeLinecap="round" />
+              <line x1={g.from.x} y1={g.from.y} x2={g.to.x} y2={g.to.y} stroke={(PLAYERS[player] || PLAYERS[0]).light} strokeWidth={SLOT_H + band[2]} strokeLinecap="round" opacity=".7" />
+            </motion.g>
             <g filter="url(#el-shadow)">
               {g.slots.map((s, i) => (
-                <Car key={i} x={s.x} y={s.y} w={g.slot} angle={g.angle} player={player} delay={animate ? freshDelay + 0.14 * i : 0} animate={animate} />
+                <Car key={i} x={s.x} y={s.y} w={g.slot} angle={g.angle} player={player} delay={animate ? freshDelay + 0.03 * (g.slots.length - 1 - i) : 0} animate={animate}
+                  from={{ x: g.from.x - g.to.x, y: g.from.y - g.to.y }} />
               ))}
             </g>
-            {animate && g.slots.map((s, i) => (
-              <motion.circle key={'p' + i} cx={s.x} cy={s.y} r="10" fill="none" stroke="#FFF7DC" strokeWidth="3" pointerEvents="none"
-                initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: [0.4, 2.2], opacity: [0, 0.9, 0] }}
-                transition={{ delay: freshDelay + 0.14 * i + 0.12, duration: 0.5 }}
-                style={{ transformOrigin: `${s.x}px ${s.y}px`, transformBox: 'view-box' }} />
+            {/* On arrival: both stations ring out and sparks fly from the train. */}
+            {animate && [g.from, g.to].map((pt, i) => (
+              <g key={'ring' + i} pointerEvents="none">
+                {[0, 0.18].map((lag) => (
+                  <motion.circle key={lag} cx={pt.x} cy={pt.y} r="18" fill="none" stroke={(PLAYERS[player] || PLAYERS[0]).fill} strokeWidth="5"
+                    initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: [0.5, 3.2], opacity: [0, 1, 0] }}
+                    transition={{ delay: freshDelay + 0.7 + lag + i * 0.08, duration: 0.8, ease: 'easeOut' }}
+                    style={{ transformOrigin: `${pt.x}px ${pt.y}px`, transformBox: 'view-box' }} />
+                ))}
+              </g>
             ))}
+            {animate && Array.from({ length: 14 }, (_, i) => {
+              const s0 = g.slots[i % g.slots.length];
+              const a = (i / 14) * Math.PI * 2 + i;
+              const d = 38 + (i % 4) * 14;
+              const colour = i % 3 ? '#FFE7A8' : (PLAYERS[player] || PLAYERS[0]).light;
+              return (
+                <motion.circle key={'spark' + i} cx={s0.x} cy={s0.y} r={i % 2 ? 4 : 6} fill={colour} pointerEvents="none"
+                  initial={{ x: 0, y: 0, opacity: 0 }} animate={{ x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: [0, 1, 0] }}
+                  transition={{ delay: freshDelay + 0.78, duration: 0.7, ease: 'easeOut' }} />
+              );
+            })}
           </g>
         );
       })}

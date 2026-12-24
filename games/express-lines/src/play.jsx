@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Board, routeById } from './board';
+import { Board, MAP, routeById } from './board';
 import { CARD, COLORS, PLAYERS } from './palette';
 import {
   Card, Celebration, SHARED_NAME, STORE_KEY, TicketCard, claimSeats, nameOf, routeName, seatOf, useRoomSocket,
@@ -212,11 +212,19 @@ function Game({ state, mine, player, emit }) {
     return () => clearTimeout(t);
   }, [error]);
 
+  const [drew, setDrew] = useState(null);
   async function run(event, payload) {
     const res = await emit(event, payload);
     if (res.error) { setError(res.error); sfx.miss(); buzz(120); return false; }
+    // A card from the pile turns face up for a moment before it joins the hand.
+    if (res.card) setDrew({ card: res.card, n: Date.now() });
     return true;
   }
+  useEffect(() => {
+    if (!drew) return;
+    const t = setTimeout(() => setDrew(null), 1700);
+    return () => clearTimeout(t);
+  }, [drew]);
 
   function pickRoute(id) {
     setRoute(id);
@@ -245,7 +253,7 @@ function Game({ state, mine, player, emit }) {
         {cheer && view.tickets.some((t) => t.id === cheer.ticket) && (() => {
           const ticket = view.tickets.find((t) => t.id === cheer.ticket);
           return (
-            <Celebration key={cheer.n} seat={seatOf(player)} title="Ticket connected!"
+            <Celebration key={cheer.n} seat={seatOf(player)} title={`${routeName({ a: ticket.a, b: ticket.b })}!`}
               sub="Its points are on the board." points={ticket.points}
               ticket={<TicketCard ticket={ticket} />} />
           );
@@ -335,8 +343,22 @@ function Game({ state, mine, player, emit }) {
       </AnimatePresence>
       <AnimatePresence>
         {view.offer.length > 0 && (
-          <TicketChooser key={view.offer.map((t) => t.id).join()} offer={view.offer} minKeep={view.minKeep} setup={g.phase === 'setup'}
+          <TicketChooser key={view.offer.map((t) => t.id).join()} claims={claims} offer={view.offer} minKeep={view.minKeep} setup={g.phase === 'setup'}
             onKeep={async (keep) => { if (await run('keep_tickets', { keep })) sfx.paper(keep.length); }} />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {drew && (
+          <motion.div key={drew.n} className="ph-drew" role="status" aria-label={`You drew ${CARD[drew.card].name}`}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}
+            onClick={() => setDrew(null)}>
+            <motion.div className="ph-drew__card" initial={{ rotateY: 180, scale: 0.6, y: 120 }} animate={{ rotateY: 0, scale: 1, y: 0 }}
+              exit={{ scale: 0.3, y: 360, opacity: 0, transition: { duration: 0.4, ease: 'easeIn' } }}
+              transition={{ type: 'spring', stiffness: 260, damping: 20 }}>
+              <Card colour={drew.card} />
+            </motion.div>
+            <p>You drew <b>{CARD[drew.card].name}</b></p>
+          </motion.div>
         )}
       </AnimatePresence>
       <AnimatePresence>
@@ -416,30 +438,103 @@ function RouteSheet({ route, hand, carsLeft, onClose, onPay }) {
   );
 }
 
-function TicketChooser({ offer, minKeep, setup, onKeep }) {
+// Choosing tickets: the whole map stays on screen, and the tickets come up
+// one at a time underneath. Each one zooms the map to its two stops.
+function TicketChooser({ offer, minKeep, setup, onKeep, claims }) {
   const [keep, setKeep] = useState(() => new Set(offer.map((t) => t.id)));
   const [busy, setBusy] = useState(false);
+  const [at, setAt] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const scroller = useRef(null);
+  const strip = useRef(null);
+  const ticket = offer[at];
+  const a = MAP.stops[ticket.a];
+  const b = MAP.stops[ticket.b];
+
+  // Zoom in as far as both stops still fit, then centre between them.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const fit = Math.min(
+      (0.72 * MAP.width) / Math.max(Math.abs(a.x - b.x), 1),
+      (0.62 * el.clientHeight * MAP.width) / (Math.max(Math.abs(a.y - b.y), 1) * el.clientWidth),
+    );
+    setZoom(Math.max(1, Math.min(3, Math.floor(fit * 2) / 2)));
+  }, [at]);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const el = scroller.current;
+      if (!el) return;
+      const cx = ((a.x + b.x) / 2 / MAP.width) * el.scrollWidth;
+      const cy = ((a.y + b.y) / 2 / MAP.height) * el.scrollHeight;
+      el.scrollTo({ left: cx - el.clientWidth / 2, top: cy - el.clientHeight / 2, behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [at, zoom]);
+
   const toggle = (id) => {
     sfx.flick();
     setKeep((prev) => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
   };
+  const go = (i) => {
+    const el = strip.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  function onStrip() {
+    const el = strip.current;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== at && offer[i]) { setAt(i); sfx.flick(); }
+  }
+
   return (
-    <motion.div className="ph-chooser" role="dialog" aria-label="Choose destination tickets" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <div className="ph-chooser__card">
+    <motion.div className="ph-pick" role="dialog" aria-label="Choose destination tickets" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <header className="ph-pick__head">
         <h2>{setup ? 'Your first tickets' : 'New tickets'}</h2>
-        <p>Keep at least {minKeep}. Connect the two stops with your own trains by the end to score the points. Any you miss count against you.</p>
-        <div className="ph-chooser__list">
+        <p>Keep at least {minKeep}. Connect both stops with your trains to score; missed tickets count against you.</p>
+      </header>
+      <div className="ph-map ph-pick__map">
+        <div className="ph-map__scroll" ref={scroller}>
+          <div className="ph-map__inner ph-pick__inner" style={{ width: `${zoom * 100}%` }}>
+            <Board claims={claims} ticketStops={[ticket.a, ticket.b]} />
+            <svg className="ph-pick__line" viewBox={`0 0 ${MAP.width} ${MAP.height}`} aria-hidden="true">
+              <motion.line key={ticket.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#C8412F" strokeWidth="9"
+                strokeDasharray="22 16" strokeLinecap="round" initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 0.9 }} transition={{ duration: 0.6 }} />
+            </svg>
+          </div>
+        </div>
+        <div className="ph-map__zoom" role="group" aria-label="Zoom">
+          {[1, 2, 3].map((z) => <button key={z} type="button" aria-pressed={zoom === z} onClick={() => setZoom(z)}>{z}×</button>)}
+        </div>
+      </div>
+      <section className="ph-pick__tray">
+        <div className="ph-pick__strip" ref={strip} onScroll={onStrip}>
           {offer.map((t, i) => (
-            <motion.div key={t.id} initial={{ y: 30, opacity: 0, rotate: -2 }} animate={{ y: 0, opacity: 1, rotate: 0 }} transition={{ delay: 0.08 * i }}>
-              <TicketCard ticket={t} selected={keep.has(t.id)} onClick={() => toggle(t.id)} />
-            </motion.div>
+            <div className="ph-pick__slide" key={t.id}>
+              <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 * i }}>
+                <TicketCard ticket={t} selected={keep.has(t.id)} onClick={() => toggle(t.id)} compact />
+              </motion.div>
+            </div>
           ))}
+        </div>
+        <div className="ph-pick__nav">
+          <button type="button" className="ph-pick__arrow" aria-label="Previous ticket" disabled={at === 0} onClick={() => go(at - 1)}>‹</button>
+          <div className="ph-pick__dots">
+            {offer.map((t, i) => (
+              <button key={t.id} type="button" aria-label={`Ticket ${i + 1}${keep.has(t.id) ? ', kept' : ''}`}
+                className={`${i === at ? 'is-at' : ''} ${keep.has(t.id) ? 'is-kept' : ''}`} onClick={() => go(i)} />
+            ))}
+          </div>
+          <button type="button" className={`ph-pick__keep${keep.has(ticket.id) ? ' is-kept' : ''}`} onClick={() => toggle(ticket.id)}>
+            {keep.has(ticket.id) ? '✓ Keeping' : 'Skipped'}
+          </button>
+          <button type="button" className="ph-pick__arrow" aria-label="Next ticket" disabled={at === offer.length - 1} onClick={() => go(at + 1)}>›</button>
         </div>
         <button className="ph-btn is-primary" disabled={busy || keep.size < minKeep}
           onClick={async () => { setBusy(true); await onKeep([...keep]); setBusy(false); }}>
           {keep.size < minKeep ? `Pick ${minKeep - keep.size} more` : `Keep ${keep.size} ${keep.size === 1 ? 'ticket' : 'tickets'}`}
         </button>
-      </div>
+      </section>
     </motion.div>
   );
 }

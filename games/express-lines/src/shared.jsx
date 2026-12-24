@@ -49,6 +49,12 @@ export function nameOf(state, id) {
   return state?.players?.find((p) => p.id === id)?.name || 'Someone';
 }
 
+export const TICKET_BY_ID = Object.fromEntries(MAP.tickets.map((t) => [t.id, t]));
+export function ticketName(id) {
+  const t = TICKET_BY_ID[id];
+  return t ? `${stopName(t.a)} to ${stopName(t.b)}` : null;
+}
+
 export function stopName(id) {
   return MAP.stops[id]?.name || id;
 }
@@ -202,7 +208,9 @@ export function describe(state, e) {
   const route = e.route && MAP.routes.find((r) => r.id === e.route);
   switch (e.kind) {
     case 'claim': return `${who} claimed ${routeName(route)}`;
-    case 'ticket_scored': return `${who} connected a ticket for ${e.points} points`;
+    case 'ticket_scored': return e.ticket && TICKET_BY_ID[e.ticket]
+      ? `${who} connected ${stopName(TICKET_BY_ID[e.ticket].a)} to ${stopName(TICKET_BY_ID[e.ticket].b)} for ${e.points} points`
+      : `${who} connected a ticket for ${e.points} points`;
     case 'draw': return e.card ? `${who} took a face-up ${CARD[e.card].name} card` : `${who} drew from the pile`;
     case 'tickets_drawn': return `${who} is looking at new tickets`;
     case 'tickets_kept': return `${who} kept ${e.count} ${e.count === 1 ? 'ticket' : 'tickets'}`;

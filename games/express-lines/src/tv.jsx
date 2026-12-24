@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { Board, GEOMETRY, MAP, routeById } from './board';
 import { CARD, PLAYERS } from './palette';
-import { Card, Celebration, claimSeats, describe, nameOf, routeName, seatOf, useRoomSocket } from './shared';
+import { Card, Celebration, TICKET_BY_ID, TicketCard, claimSeats, describe, nameOf, routeName, seatOf, ticketName, useRoomSocket } from './shared';
 import * as sfx from './sfx';
 
 const CODE_KEY = 'express-lines.tv';
@@ -98,7 +98,7 @@ function App() {
         }
         setTimeout(() => sfx.clacks(route.length), zoom);
         if (scored.length) {
-          setTimeout(() => setCelebrate({ n: e.n, player: e.player, points: scored.reduce((sum, x) => sum + x.points, 0), count: scored.length }), landed + 1300);
+          setTimeout(() => setCelebrate({ n: e.n, player: e.player, points: scored.reduce((sum, x) => sum + x.points, 0), count: scored.length, tickets: scored.map((x) => x.ticket).filter(Boolean) }), landed + 1300);
         }
         setTimeout(() => (scored.length ? sfx.ticketDone() : sfx.chime(route.length)), landed);
         if (route.length >= 5) setTimeout(() => sfx.whistle(), landed + 700);
@@ -107,7 +107,7 @@ function App() {
       } else if (e.kind === 'ticket_scored') {
         // A claim announces its own tickets; this is a ticket kept already connected.
         if (!fresh.some((x) => x.kind === 'claim')) {
-          setCelebrate({ n: e.n, player: e.player, points: e.points, count: 1 });
+          setCelebrate({ n: e.n, player: e.player, points: e.points, count: 1, tickets: e.ticket ? [e.ticket] : [] });
         }
       } else if (e.kind === 'turn') {
         // Say what the last player did, unless a claim already said it.
@@ -180,7 +180,11 @@ function App() {
             <AnimatePresence>
               {celebrate && (
                 <Celebration key={celebrate.n} seat={seatOf(state.players.find((p) => p.id === celebrate.player))}
-                  title={`${nameOf(state, celebrate.player)} connected ${celebrate.count > 1 ? `${celebrate.count} tickets` : 'a ticket'}!`}
+                  title={celebrate.tickets?.length === 1
+                    ? `${nameOf(state, celebrate.player)} connected ${ticketName(celebrate.tickets[0])}!`
+                    : `${nameOf(state, celebrate.player)} connected ${celebrate.count > 1 ? `${celebrate.count} tickets` : 'a ticket'}!`}
+                  sub={celebrate.tickets?.length > 1 ? celebrate.tickets.map(ticketName).join(' · ') : undefined}
+                  ticket={celebrate.tickets?.[0] && TICKET_BY_ID[celebrate.tickets[0]] ? <TicketCard ticket={TICKET_BY_ID[celebrate.tickets[0]]} /> : null}
                   points={celebrate.points} />
               )}
             </AnimatePresence>
@@ -231,7 +235,8 @@ function turnsOf(events) {
 function summarise(moves) {
   const scored = moves.filter((m) => m.kind === 'ticket_scored');
   const points = scored.reduce((sum, m) => sum + m.points, 0) || null;
-  const connected = scored.length ? ` and connected ${scored.length === 1 ? 'a ticket' : `${scored.length} tickets`}` : '';
+  const named = scored.length === 1 && ticketName(scored[0].ticket);
+  const connected = scored.length ? ` and connected ${named || (scored.length === 1 ? 'a ticket' : `${scored.length} tickets`)}` : '';
   const claim = moves.find((m) => m.kind === 'claim');
   if (claim) {
     const route = routeById[claim.route];
@@ -264,7 +269,7 @@ function moveLine(e) {
   if (e.kind === 'tickets_drawn') return <>Looking at {e.count || 3} new tickets</>;
   if (e.kind === 'tickets_kept') return <>Kept {e.count} {e.count === 1 ? 'ticket' : 'tickets'}</>;
   if (e.kind === 'claim') return <>Claimed {routeName(routeById[e.route])}</>;
-  if (e.kind === 'ticket_scored') return <>Connected a ticket <b className="tv-turn__points">+{e.points}</b></>;
+  if (e.kind === 'ticket_scored') return <>Connected {ticketName(e.ticket) ? <b>{ticketName(e.ticket)}</b> : 'a ticket'} <b className="tv-turn__points">+{e.points}</b></>;
   return null;
 }
 

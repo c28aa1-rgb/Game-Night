@@ -182,9 +182,14 @@ function drawDeck(g, id) {
   if (!card) fail('The draw pile is empty.');
   player.hand[card]++;
   event(g, { kind: 'draw', player: id, card: null, slot: null });
-  if (g.drawn === 1) return endTurn(g);
+  // Only the drawer learns the card; it goes back to their phone alone.
+  if (g.drawn === 1) {
+    endTurn(g);
+    return { card };
+  }
   g.drawn = 1;
   if (!canDrawAgain(g)) endTurn(g);
+  return { card };
 }
 
 function canDrawAgain(g) {
@@ -264,7 +269,8 @@ function scoreTickets(g, index) {
       player.done = [...(player.done || []), ticket];
       player.score += TICKETS[ticket].points;
       event(g, { kind: 'ticket_done', player: player.id, ticket, private: true });
-      event(g, { kind: 'ticket_scored', player: player.id, points: TICKETS[ticket].points });
+      // Which ticket it was goes public too, so the TV can say where it ran.
+      event(g, { kind: 'ticket_scored', player: player.id, points: TICKETS[ticket].points, ticket });
     }
   }
 }
