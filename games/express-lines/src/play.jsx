@@ -441,7 +441,8 @@ function RouteSheet({ route, hand, carsLeft, onClose, onPay }) {
 // Choosing tickets: the whole map stays on screen, and the tickets come up
 // one at a time underneath. Each one zooms the map to its two stops.
 function TicketChooser({ offer, minKeep, setup, onKeep, claims }) {
-  const [keep, setKeep] = useState(() => new Set(offer.map((t) => t.id)));
+  // Nothing is kept until you tap it.
+  const [keep, setKeep] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
   const [at, setAt] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -490,7 +491,7 @@ function TicketChooser({ offer, minKeep, setup, onKeep, claims }) {
     <motion.div className="ph-pick" role="dialog" aria-label="Choose destination tickets" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <header className="ph-pick__head">
         <h2>{setup ? 'Your first tickets' : 'New tickets'}</h2>
-        <p>Keep at least {minKeep}. Connect both stops with your trains to score; missed tickets count against you.</p>
+        <p>Tap the tickets you want to keep: at least {minKeep}. Connect both stops with your trains to score; missed tickets count against you.</p>
       </header>
       <div className="ph-map ph-pick__map">
         <div className="ph-map__scroll" ref={scroller}>
@@ -526,7 +527,7 @@ function TicketChooser({ offer, minKeep, setup, onKeep, claims }) {
             ))}
           </div>
           <button type="button" className={`ph-pick__keep${keep.has(ticket.id) ? ' is-kept' : ''}`} onClick={() => toggle(ticket.id)}>
-            {keep.has(ticket.id) ? '✓ Keeping' : 'Skipped'}
+            {keep.has(ticket.id) ? '✓ Keeping' : 'Keep this'}
           </button>
           <button type="button" className="ph-pick__arrow" aria-label="Next ticket" disabled={at === offer.length - 1} onClick={() => go(at + 1)}>›</button>
         </div>
