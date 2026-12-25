@@ -173,6 +173,19 @@ module.exports = [
     basePath: '/liars-dice',
     type: 'node',
   },
+  {
+    id: 'farkle',
+    name: 'Farkle',
+    tagline: 'Roll six dice, keep what scores, and bank before you bust.',
+    players: '2–10 players · TV + phones',
+    age: '8+',
+    time: '20–40 min',
+    accent: '#FFC803',
+    art: '/hub/art/farkle.webp',
+    status: 'draft',
+    basePath: '/farkle',
+    type: 'node',
+  },
   // Draft Night (a team picker, opened from the team games) and Karaoke
   // always stay the last two entries. Add new games above this line.
   // scripts/pages.test.cjs checks the order.

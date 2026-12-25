@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Advance, nameOf, tv } from '../party/src/common';
 import { faces, minimum, matches } from './rules';
+import { buzz } from '../party/src/haptics';
 
 // Phones roll their own dice silently: a buzz that follows the roll. The TV
 // plays the rattle for the room.
@@ -24,32 +25,8 @@ function buzzPattern() {
   return pattern;
 }
 
-// iPhone: Safari ignores navigator.vibrate, but since iOS 18 toggling a
-// switch control gives a light tap. Tap rapidly through each shake.
-let haptic = null;
-function tapHaptic() {
-  if (!haptic) {
-    const label = document.createElement('label');
-    label.setAttribute('aria-hidden', 'true');
-    label.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.setAttribute('switch', '');
-    input.tabIndex = -1;
-    label.append(input);
-    document.body.append(label);
-    haptic = label;
-  }
-  haptic.click();
-}
 function rollFeel() {
-  try {
-    if (navigator.vibrate) navigator.vibrate(buzzPattern());
-  } catch { /* not supported */ }
-  if (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) {
-    const taps = [...SHAKES.flatMap(at => [0, 45, 90, 135].map(d => at + d)), SLAM_MS, ...BOUNCES.slice(0, 6)];
-    taps.forEach(at => setTimeout(tapHaptic, at));
-  }
+  buzz(buzzPattern(), [...SHAKES.flatMap(at => [0, 45, 90, 135].map(d => at + d)), SLAM_MS, ...BOUNCES.slice(0, 6)]);
 }
 
 const pips = ['', '4', '26', '246', '0268', '02468', '023568'];

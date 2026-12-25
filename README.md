@@ -141,6 +141,12 @@ the start screen or during a round for the scoring and win conditions.
 - Dixit supports 3–8 players. Each player contributes one painting. Everyone
   except the storyteller votes for the painting that inspired the clue.
 
+Farkle (`/farkle`) runs in the same rooms. 2–10 players race to 10,000 with
+six dice. Scoring lives in `games/farkle/rules.js`, shared by the server and
+the phones. The next roll is drawn in advance and kept on the server, so the
+host's Undo returns the same dice. Its sounds come from
+`scripts/farkle-sfx.py`, and `games/farkle/PHILOSOPHY.md` covers its look.
+
 The game folders contain server rules in `engine.js` and round views in
 `game.jsx`. Shared room code and React components live under `games/party/`.
 The TV and each phone receive separate views. A disconnected host gets 12

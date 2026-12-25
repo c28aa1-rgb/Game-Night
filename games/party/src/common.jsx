@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { useRef, useState, useEffect } from 'react';
+import { ScoreSheet } from '../../farkle/sheet';
 
 export const { game, page, base = '/' } = document.documentElement.dataset;
 export const info = document.getElementById('root').dataset;
@@ -13,6 +14,14 @@ const rules = {
     'On your turn, raise the quantity or keep it and pick a higher face. You can bluff!',
     'Anyone can call “Liar!” on the latest bid at any time, except the player who made it. All dice are revealed. If there are at least as many matches as bid, the caller loses a die. Otherwise the bidder loses one.',
     'Roll again in a fresh random seating order. Whoever was right starts the next round: the caller if they caught a liar, or the bidder if they told the truth. Last player with dice wins.',
+  ],
+  'farkle': [
+    'On your turn, roll all six dice. Tap the ones you want to keep. Every die you keep has to score.',
+    'Then choose: bank your points and end your turn, or roll the dice you have left to add more.',
+    'If a roll has nothing that scores, that’s a farkle. You lose everything you haven’t banked this turn.',
+    'Score with all six dice and they’re hot: roll all six again and keep adding.',
+    'Your first bank has to be at least 500 points. After that, bank any amount.',
+    'When someone reaches 10,000, everyone else gets one last turn. Highest score wins.',
   ],
   'quiplash': [
     'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',
@@ -40,6 +49,7 @@ export function Rules() {
       <div className="eyebrow">{info.title} · House rules</div>
       <h2>How to play</h2>
       <ol>{rules[game].map(line => <li key={line}>{line}</li>)}</ol>
+      {game === 'farkle' && <ScoreSheet />}
       <button className="primary" onClick={() => dialog.current.close()}>Got it</button>
     </dialog>
   </>;
