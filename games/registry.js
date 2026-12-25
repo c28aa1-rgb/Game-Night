@@ -13,8 +13,8 @@
  *   art       poster shown on the hub, 16:9. Source images are optimised with
  *             scripts/build-art.js into hub/public/art/
  *   status    optional. 'draft' marks the card as unfinished on the hub
- *   tool      optional. Not a game: left off the game cards and opened from
- *             the small icon at the start of the hub's game toolbar
+ *   tool      optional. Not a game: left off the hub's game cards. Draft Night
+ *             is opened from the team games instead
  *   basePath  the URL the game lives at
  *   href      where the card links to (defaults to basePath)
  *   type      'static' — served straight from games/<id>/static/
@@ -174,7 +174,7 @@ module.exports = [
     basePath: '/liars-dice',
     type: 'node',
   },
-  // Draft Night (a team picker, shown as an icon, not a card) and Karaoke
+  // Draft Night (a team picker, opened from the team games) and Karaoke
   // always stay the last two entries. Add new games above this line.
   // scripts/pages.test.cjs checks the order.
   {

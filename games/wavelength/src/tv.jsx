@@ -130,6 +130,7 @@ function Winner({ state }) {
 function Lobby({ state, join, notice }) {
   return <div className="tv-lobby">
     <div className="tv-lobby__copy"><span className="readout">CALIBRATION ROOM</span><h1>Find the point where two minds meet.</h1><p>Four phones. Two clue givers. Two guessing controls. One shared spectrum.</p>
+      <a className="tv-lobby__teams" href="/draft">Need teams? Spin for them</a>
       <div className="team-lights">{state.teams.flatMap((team, index) => [<span key={`${index}-clue`} className={team.clueConnected ? 'ready' : ''}>{teamName(index)} CLUE {team.clueConnected ? 'READY' : 'WAITING'}</span>, <span key={`${index}-guess`} className={team.guessConnected ? 'ready' : ''}>{teamName(index)} GUESS {team.guessConnected ? 'READY' : 'WAITING'}</span>])}</div>
     </div>
     <div className="qr-panel">{join?.qr ? <img src={join.qr} alt={`QR code to join room ${state.code}`} /> : <div className="qr-placeholder" />}
