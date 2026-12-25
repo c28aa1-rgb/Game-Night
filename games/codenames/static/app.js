@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import * as rawSfx from "./audio.js?v=agency3";
-import { spyMusic } from "./music.js?v=spy2";
+import { spyMusic } from "./music.js?v=spy3";
 import { deal, showAssassin, assassinDuration } from "./motion.js?v=agency3";
 import { WORD_BANK } from "./words.js";
 
@@ -1326,7 +1326,7 @@ function renderBoardScreen() {
 
   el.boardWaitingMessage.textContent = waitingMessage(room);
 
-  // The music drops to its quieter in-game level once the round is dealt.
+  // The music plays behind the waiting plate and fades out when the round is dealt.
   syncLobbyMusic();
 
   if (started) {
@@ -1957,8 +1957,8 @@ function handleGlobalPointer(event) {
 /**
  * Spy music on the public board.
  *
- * It plays only on the board screen: behind the waiting plate and join code,
- * then at a quieter level once the round is dealt. The home, join and team
+ * It plays only on the board's waiting screen, behind the join code, and
+ * fades out when the round is dealt so the game itself is quiet. The home, join and team
  * screens are usually somebody's phone, and a phone that starts humming in a
  * pocket is a fault report, not a feature.
  *
@@ -1974,9 +1974,9 @@ function handleGlobalPointer(event) {
 function syncLobbyMusic() {
   if (!music) return;
 
-  const onBoard = view.screen === "board";
+  const waiting = view.screen === "board" && !view.room?.gameStarted;
 
-  if (onBoard && !rawSfx.isMuted()) music.play(view.room?.gameStarted ? "game" : "lobby");
+  if (waiting && !rawSfx.isMuted()) music.play("lobby");
   else music.stop();
 }
 

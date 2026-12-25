@@ -5,10 +5,11 @@ import { instruments } from './band';
 import { announcement, hostRotation, stageKey, timed, verdict } from './cues.mjs';
 
 const comedy = game === 'quiplash';
-// Background loops. Only Quiplash has one (its late-night band); Liar's Dice
-// is deliberately silent apart from the dice and effects.
-const MUSIC = { quiplash: ['late-set', 1] };
-const [track, trackLevel] = MUSIC[game] || [null, 1];
+// Background loops: Quiplash's late-night band plays throughout. Liar's Dice
+// plays a saloon loop (an ElevenLabs sound-effects loop) in the lobby only,
+// mixed lower, and goes quiet once the dice are rolled.
+const MUSIC = { quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75, 'lobby'] };
+const [track, trackLevel, onlyIn] = MUSIC[game] || [null, 1];
 const preference = game + '.sound';
 const defaults = { effects: true, music: true, voice: true };
 function load() {
@@ -31,10 +32,17 @@ function mixer(ctx, initial, onFailure) {
   const music = bus(ctx.destination);
   music.gain.value = 0;
   let band;
+  const musicAllowed = () => !onlyIn || scene?.phase === onlyIn;
+  function stopMusic() {
+    if (!band) return;
+    music.gain.setTargetAtTime(0, ctx.currentTime, .3);
+    band.stop(ctx.currentTime + 1.5);
+    band = null;
+  }
   async function startMusic() {
-    if (!track || !options.music || band) return;
+    if (!track || !options.music || band || !musicAllowed()) return;
     const data = await clip(track);
-    if (!scene || !data || band || !options.music) return;
+    if (!scene || !data || band || !options.music || !musicAllowed()) return;
     band = ctx.createBufferSource();
     band.buffer = data;
     band.loop = true;
@@ -69,7 +77,7 @@ function mixer(ctx, initial, onFailure) {
   function setLevels() {
     if (!scene) return;
     const now = ctx.currentTime;
-    music.gain.setTargetAtTime(options.music ? (scene.speaking && options.voice ? .09 : scene.level * trackLevel) : 0, now, .06);
+    music.gain.setTargetAtTime(options.music && musicAllowed() ? (scene.speaking && options.voice ? .09 : scene.level * trackLevel) : 0, now, .06);
     scene.voice.gain.setTargetAtTime(options.voice ? .88 : 0, now, .02);
     scene.effects.gain.setTargetAtTime(options.effects ? .8 : 0, now, .02);
   }
@@ -127,9 +135,9 @@ function mixer(ctx, initial, onFailure) {
     previousTime = null;
     const output = bus(ctx.destination);
     const effects = bus(output);
-    scene = { key, count, take: 0, reading: s.reading, output, effects, voice: bus(output), level: ({ write: .36, vote: .23, end: .41 })[s.phase] || .27,
+    scene = { key, count, take: 0, phase: s.phase, reading: s.reading, output, effects, voice: bus(output), level: ({ write: .36, vote: .23, end: .41 })[s.phase] || .27,
       sound: instruments(ctx, effects, game, clip), sources: new Set() };
-    startMusic();
+    if (musicAllowed()) startMusic(); else stopMusic();
     setLevels();
     if (key === lastStage && !scene.reading) return;
     onFailure(false);

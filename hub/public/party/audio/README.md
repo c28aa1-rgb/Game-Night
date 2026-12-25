@@ -16,6 +16,13 @@ All three games synthesize their short sound effects on the shared screen using 
 from Pixabay's "Dice roll" (pixabay.com/sound-effects/film-special-effects-dice-roll-201898,
 Pixabay Content License), joined and loudness-matched with ffmpeg.
 
+`saloon.mp3` (Liar's Dice background music) is a 30-second seamless loop made
+with ElevenLabs' sound-effects model (loop on): "Spaghetti western saloon
+background music loop: sneaky twangy guitar plucking a minor melody, soft
+whistling, walking upright bass, brushed snare and a shaker, slow
+mischievous groove, instrumental, low and steady". Loudness-normalised
+to -19 LUFS with ffmpeg.
+
 Codenames' board music (`games/codenames/static/music/`) is tracks the
 site owner downloaded from Pixabay: "Jazz Spy Music" by Tunetank
 (`jazz-spy.mp3`), "Secret Double Agent (Spy)" by Alana Jordan
