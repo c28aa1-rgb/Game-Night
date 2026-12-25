@@ -146,8 +146,6 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .cover p { display:none }
   .cover .actions { margin-top:10vw; width:min(100%,362px); gap:10px; flex-wrap:nowrap }
   .cover .action { flex:auto; padding:10px 5px; font-size:clamp(13px,3.8vw,16px) }
-  .cover .sound-test { flex:none; width:44px; padding:10px 0; justify-content:center }
-  .cover .sound-test span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
   .toolbar { display:grid; grid-template-columns:1fr 1fr; row-gap:16px; margin-top:25px }
   .toolbar h2 { white-space:nowrap; font-size:min(6.8vw,26px) }
   #count { text-align:right; font-size:14px }
@@ -184,4 +182,4 @@ dialog#scanner[open] { display:grid; place-items:center }
 
 /* Phones scan the TV's code; computers get the TV setup guide. */
 @media not (pointer: coarse) { #scan { display:none } }
-@media (pointer: coarse) { #tv-setup { display:none } }
+@media (pointer: coarse) { #tv-setup, #sound-test { display:none } }
