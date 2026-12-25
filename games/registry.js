@@ -182,6 +182,7 @@ module.exports = [
     time: '20–40 min',
     accent: '#FFC803',
     art: '/hub/art/farkle.webp',
+    status: 'draft',
     basePath: '/farkle',
     type: 'node',
   },
