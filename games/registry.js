@@ -123,7 +123,6 @@ module.exports = [
     art: '/hub/art/quiplash.webp',
     basePath: '/quiplash',
     type: 'node',
-    status: 'draft',
   },
   {
     id: 'secret-hitler',
