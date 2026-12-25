@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { clipUrl, readingFor } from '../party/src/recordings';
 import { verdict } from '../party/src/cues.mjs';
 import { Advance, Progress, tv, nameOf } from '../party/src/common';
 
@@ -37,23 +36,6 @@ function Writer({ s, act }) {
   }
   useEffect(() => () => clearTimeout(saving.current), []);
   const limit = 76;
-  const audio = useRef();
-  const [reading, setReading] = useState(null);
-  const [failed, setFailed] = useState(null);
-  useEffect(() => () => audio.current?.pause(), []);
-  function listen(prompt) {
-    audio.current?.pause();
-    audio.current = null;
-    setFailed(null);
-    if (reading === prompt) return setReading(null);
-    const clip = new Audio(clipUrl(readingFor(prompt)));
-    audio.current = clip;
-    setReading(prompt);
-    clip.onended = () => { if (audio.current === clip) setReading(null); };
-    clip.play().catch(() => {
-      if (audio.current === clip) { setReading(null); setFailed(prompt); }
-    });
-  }
   return <form className="writer" onSubmit={e => { e.preventDefault(); clearTimeout(saving.current); act({ lines }); }}>
     <Countdown s={s} />
     {s.tasks.map((prompt, i) => <div className="prompt-paper" key={prompt}>
@@ -61,9 +43,6 @@ function Writer({ s, act }) {
       <textarea id={'line-' + i} required rows="2" maxLength={limit} value={lines[i]} placeholder={'Your punchline…'}
         onChange={e => set(lines.map((line, j) => j === i ? e.target.value : line))} />
       <div className="prompt-tools">
-        {readingFor(prompt) && <button type="button" onClick={() => listen(prompt)}>
-          {reading === prompt ? '■ Stop' : failed === prompt ? 'Try again' : '▶ Read aloud'}
-        </button>}
         <small>{lines[i].length} / {limit}</small>
       </div>
     </div>)}

@@ -422,8 +422,7 @@ summary{cursor:pointer;font-weight:700}
  [data-game=quiplash] .ending>p{font-size:min(1.45vw,2vh)}
 }
 @media(prefers-reduced-motion:reduce){.shower{display:none}}
-.prompt-tools{display:flex;align-items:center;justify-content:space-between}
-.prompt-tools button{font:800 .88rem DM,sans-serif;background:#f5dfbc;border:1px solid #8f602955;color:#681328;border-radius:10px;padding:.6em .85em}
+.prompt-tools{display:flex;align-items:center;justify-content:flex-end}
 .host-cue{color:var(--gold);font-weight:800}
 .host-cue.needs-input{color:var(--ink);background:var(--gold);border:2px solid #fff2aa}
 
