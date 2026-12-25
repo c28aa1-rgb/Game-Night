@@ -41,3 +41,7 @@
   .confetti-field { display: none; }
   .winner-card::before, .winner-card::after { animation: none; opacity: .22; }
 }
+/* A way out to Draft Night's wheel when the room needs splitting. */
+.tv-lobby__teams { display:inline-block; margin-top:18px; padding:10px 18px; border:1px solid currentColor; border-radius:99px;
+  color:inherit; opacity:.75; font-weight:700; font-size:18px; text-decoration:none; }
+.tv-lobby__teams:hover, .tv-lobby__teams:focus-visible { opacity:1; }

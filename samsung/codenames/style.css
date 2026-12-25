@@ -44,7 +44,7 @@ body:has(#boardScreen.active[data-playing=true]) .city {
 
 /* Front cover */
 #homeScreen { align-items:center; text-align:center }
-.back,.resources button,.mirror {
+.back,.resources button,.resources a,.mirror {
   align-items:center; display:inline-flex; justify-content:center; gap:10px; min-height:44px;
   text-decoration:none; font-weight:700; font-size:15px; color:var(--film);
 }
@@ -79,9 +79,9 @@ body:has(#boardScreen.active[data-playing=true]) .city {
 .entry-card:disabled { opacity:.8 }
 .mirror { justify-self:center; background:#38090ac9; border-radius:4px; padding:0 16px; font-size:14px }
 .resources { display:flex; gap:26px; justify-content:center; margin-top:4px }
-.resources button { color:var(--film); text-shadow:0 2px 6px #050712 }
+.resources button,.resources a { color:var(--film); text-shadow:0 2px 6px #050712 }
 .resources svg { width:19px; height:19px; color:var(--gold) }
-.resources button:hover,.back:hover,.mirror:hover { color:#ffcb68 }
+.resources button:hover,.resources a:hover,.back:hover,.mirror:hover { color:#ffcb68 }
 
 /* Paper dossier */
 .slab,.overlay-plate,.action-dialog {
@@ -540,7 +540,7 @@ button.card:enabled:active { transform:scale(.95) }
   .home-sub { margin-top:18px; font-size:14px }
   .wordmark { font-size:min(10vw,14vh) }
   .entry-card { padding:9px 14px }
-  .mirror,.resources button,.back { min-height:36px }
+  .mirror,.resources button,.resources a,.back { min-height:36px }
   #boardScreen,#spymasterScreen { --edge:6px; gap:5px }
   #boardScreen .bar { padding-block:2px }
   #boardScreen[data-playing=true] .occupancy-strip,.spy-status { display:none }

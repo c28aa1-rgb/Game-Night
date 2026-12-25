@@ -668,6 +668,9 @@ function finishDraft() {
     ? squads[0] + '<div class="versus" data-stagger><span>vs</span></div>' + squads[1]
     : squads.join('');
 
+  // Both team games are two-a-side: offer them straight from the results.
+  $('finalPlay').hidden = state.teamCount !== 2;
+
   SFX.complete();
   goto('final');
 }

@@ -71,27 +71,6 @@ h2 { font-family:Bowlby,Impact,sans-serif; font-weight:400 }
 .toolbar { display:flex; align-items:center; gap:14px; margin:clamp(24px,2.4vw,38px) 0 22px }
 h2 { font-size:clamp(25px,2.45vw,38px); line-height:1.14; letter-spacing:-.03em }
 #count { color:#c7bec6; font-size:15px; font-weight:600; margin-top:3px }
-/* Make teams (Draft Night): a tab stuck to the left edge of the screen, out
-   past the games, level with the toolbar. Narrower screens have no room
-   beside the toolbar, so the tab sits just above it, still on the edge. */
-.toolrow { position:relative; height:0 }
-.tool { position:absolute; left:0; top:calc(clamp(24px,2.4vw,38px) + 22px); translate:0 -50%; z-index:2;
-  display:flex; flex-direction:column; align-items:center; gap:7px; width:92px; padding:12px 8px 11px 6px;
-  border:1.5px solid #3aa0ff66; border-left:0; border-radius:0 18px 18px 0; background:#1d2a3a; color:#d9ecff;
-  font-weight:700; font-size:13px; line-height:1.15; text-align:center; box-shadow:0 8px 22px #0006;
-  transition:padding .18s, background .18s }
-.tool:hover { padding-left:12px; background:#233650 }
-.tool__icon { display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:#3aa0ff2e; color:#9fd6ff }
-.tool svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
-@media (max-width:1459px) {
-  .toolrow { height:auto; padding-top:20px }
-  .tool { position:static; translate:none; display:inline-flex; flex-direction:row; width:auto; gap:8px;
-    padding:6px 16px 6px 10px; border-radius:0 99px 99px 0; font-size:14px }
-  .tool:hover { padding-left:14px }
-  .tool__icon { width:30px; height:30px }
-  .tool svg { width:19px; height:19px }
-  .toolrow + main .toolbar { margin-top:16px }
-}
 .filter,.toolbar button,#again { border:1.5px solid var(--line); background:#272430; font-size:15px; padding:0 17px }
 .filter { margin-left:auto; position:relative; padding:0 }
 .filter svg { position:absolute; left:14px; pointer-events:none }

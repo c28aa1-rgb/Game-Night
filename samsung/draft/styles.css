@@ -645,3 +645,9 @@ game-menu { position:fixed; top:clamp(.9rem,2vh,1.6rem); left:clamp(.9rem,2vw,1.
   .pair-grid{display:flex;flex-direction:column;gap:20px;text-align:center}
   .pair-code{width:min(60vw,32vh)}
 }
+
+/* Straight into a team game with the teams just drafted. */
+.final-play{display:flex;align-items:center;justify-content:center;gap:clamp(.8rem,2vw,1.4rem);flex-wrap:wrap;flex-shrink:0}
+.final-play[hidden]{display:none}
+.final-play>span{font-weight:700;letter-spacing:.04em;opacity:.75}
+.final-play .btn{text-decoration:none}
