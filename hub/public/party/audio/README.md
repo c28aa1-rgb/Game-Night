@@ -22,3 +22,8 @@ background music loop: sneaky twangy guitar plucking a minor melody, soft
 whistling, walking upright bass, brushed snare and a shaker, slow
 mischievous groove, instrumental, low and steady". Loudness-normalised
 to -19 LUFS with ffmpeg.
+
+Codenames' board music (`games/codenames/static/music/`) is two tracks the
+site owner downloaded from Pixabay: "Jazz Spy Music" by Tunetank
+(`jazz-spy.mp3`) and "Far Nights (Spy)" by Leberch (`far-nights.mp3`), both
+loudness-normalised to -18 LUFS.
