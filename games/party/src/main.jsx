@@ -191,6 +191,10 @@ function Room() {
   useEffect(() => {
     if (menu.current) menu.current.actions = { lobby: () => send('lobby'), fresh: () => send('fresh') };
   }, [!!s]);
+  // No confirmation needed in the menu unless a game is underway.
+  useEffect(() => {
+    if (menu.current) menu.current.active = !!s && s.phase !== 'lobby' && s.phase !== 'end';
+  }, [s?.phase, !!s]);
   // A steady board only jumps to the top for a new player, not after each card.
   useEffect(() => { window.scrollTo(0, 0); }, [steady ? s?.phase + ':' + s?.active : s?.turn]);
   const act = data => send('act', { ...data, match: s.match, turn: s.turn });

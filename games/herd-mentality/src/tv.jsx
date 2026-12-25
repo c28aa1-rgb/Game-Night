@@ -69,7 +69,7 @@ function TVApp() {
       <div className="tvbar__round"><small>{state.phase === 'lobby' ? 'Room' : 'Round'}</small><b>{state.phase === 'lobby' ? state.code : state.roundNo}</b></div>
       <div className="tvbar__status"><span>{phaseLabel(state.phase)}</span><i aria-hidden="true" className={`connection ${connected ? 'is-on' : ''}`} /></div>
       <button className="soundbtn" type="button" data-screen-sound="" onClick={effects.toggle} aria-pressed={effects.active}>{effects.label}</button>
-      <game-menu actions={actions} />
+      <game-menu actions={actions} active={!!state && state.phase !== 'lobby' && state.phase !== 'game_over'} />
     </header>
     {!['lobby', 'game_over'].includes(state.phase) && <ScoreRail state={state} compact />}
     <AnimatePresence mode="wait">

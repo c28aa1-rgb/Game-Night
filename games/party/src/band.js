@@ -21,14 +21,17 @@ export function instruments(ctx, bus, game, load) {
     }).catch(() => {});
   }
   if (game === 'farkle') for (const name of ['throw', 'lose', 'bank', 'hot', 'last', 'win']) load('sfx/farkle-' + name);
-  // Liar's Dice plays a recorded dice roll (made with ElevenLabs) on the TV
-  // and phones; the synthesized roll below stands in until it has loaded.
+  // Liar's Dice plays a recorded dice roll on the TV. The TV builds these
+  // instruments afresh at every stage and plays the roll at once, so the roll
+  // waits briefly for the recording (cached after the first load) rather
+  // than falling back to the synthesized roll below, which only stands in if
+  // the file can't be had within a second.
   let diceRoll = null;
   if (game === 'liars-dice') {
     const get = load || (name => fetch(clipUrl(name))
       .then(res => res.ok ? res.arrayBuffer() : null)
       .then(bytes => bytes && ctx.decodeAudioData(bytes)));
-    Promise.resolve(get('sfx/dice-roll')).then(data => { diceRoll = data || null; }).catch(() => {});
+    diceRoll = Promise.resolve(get('sfx/dice-roll')).catch(() => null);
   }
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const samples = noise.getChannelData(0);
@@ -100,15 +103,18 @@ export function instruments(ctx, bus, game, load) {
   // Dice in a cup: four shakes, the cup slammed down, then the dice tumbling
   // out across the table and settling. About two and a half seconds.
   function roll() {
-    if (diceRoll) {
+    const late = new Promise(resolve => setTimeout(() => resolve(null), 1000));
+    Promise.race([diceRoll || Promise.resolve(null), late]).then(buffer => {
+      if (!buffer) return synthRoll();
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
-      source.buffer = diceRoll;
+      source.buffer = buffer;
       gain.gain.value = .9;
       source.connect(gain).connect(bus);
       source.start();
-      return;
-    }
+    });
+  }
+  function synthRoll() {
     for (let shake = 0; shake < 4; shake++) {
       const at = shake * .37;
       hit(230, at, .09, .13, 'triangle', 150);

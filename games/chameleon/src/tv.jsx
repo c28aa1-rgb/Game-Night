@@ -68,7 +68,7 @@ function TV() {
       {state.phaseMs > 0 && <div className="deadline" style={{ transform: `scaleX(${Math.min(1,clock / state.phaseMs)})` }} />}
       <div className="tvbar__actions">
         {state.phase !== 'lobby' && state.phase !== 'game_over' && (state.phaseMs > 0 || state.paused) && <span className={`clock ${clock > 0 && clock < 10000 ? 'is-urgent' : ''}`}>{state.paused ? 'PAUSED' : formatClock(clock)}</span>}
-        <game-menu actions={actions} />
+        <game-menu actions={actions} active={!!state && state.phase !== 'lobby' && state.phase !== 'game_over'} />
         <button className="soundbtn" type="button" data-screen-sound="" onClick={effects.toggle} aria-pressed={effects.active}>{effects.label}</button>
         <span className={`connection ${connected ? 'is-on' : ''}`} aria-label={connected ? 'Connected' : 'Reconnecting'} />
       </div>

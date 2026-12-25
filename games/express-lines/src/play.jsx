@@ -6,7 +6,8 @@ import { CARD, COLORS, PLAYERS } from './palette';
 import {
   Card, Celebration, SHARED_NAME, STORE_KEY, TicketCard, claimSeats, nameOf, routeName, seatOf, useRoomSocket,
 } from './shared';
-import * as sfx from './sfx';
+// Phones stay silent (they still vibrate); the TV makes all the sound.
+const sfx = new Proxy({}, { get: () => () => {} });
 
 const HAND_ORDER = [...COLORS, 'express'];
 
