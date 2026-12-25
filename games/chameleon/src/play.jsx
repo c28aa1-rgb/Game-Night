@@ -2,7 +2,7 @@ import {
   React, AnimatePresence, MotionConfig, motion, useEffect, useState,
   Brand, PhaseShell, PlayerChip, ScoreStrip, WordGrid,
   formatClock, playerById, readIdentity, resultCopy, roomFromUrl, saveIdentity,
-  SHARED_NAME, useChameleonAudio, useClock, useRoomSocket,
+  SHARED_NAME, useClock, useRoomSocket,
 } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
 
@@ -12,7 +12,6 @@ function Phone() {
   const [identity, setIdentity] = useState(() => readIdentity());
   const [notice, setNotice] = useState('');
   const [guess, setGuess] = useState(null);
-  const [sound, setSound] = useState(() => localStorage.getItem('chameleon.sound.phone') !== 'off');
   const { connected, emit } = useRoomSocket((packet) => {
     if (packet.state) setState(packet.state);
     if (packet.privateState) setPriv(packet.privateState);
@@ -29,7 +28,7 @@ function Phone() {
     }
   });
   const clock = useClock(state);
-  useChameleonAudio(state, sound, { music: false, cues: false });
+  // Phones stay silent: the sound engine isn't loaded on this page.
 
   useEffect(() => {
     if (!connected || !identity?.playerId) return;
@@ -82,12 +81,6 @@ function Phone() {
     <header className="phonebar">
       <PlayerChip player={me} compact />
       <span className="phonebar__code">{state.code}</span>
-      <button type="button" className="sounddot" onClick={() => {
-        const next = !sound;
-        if (next) window.ChameleonAudio?.unlock();
-        setSound(next);
-        localStorage.setItem('chameleon.sound.phone', next ? 'on' : 'off');
-      }} aria-label={sound ? 'Mute sound' : 'Enable sound'} aria-pressed={sound}>{sound ? '♪' : '×'}</button>
     </header>
 
     {!['lobby', 'game_over'].includes(state.phase) && <ScoreStrip state={state} playerId={priv.playerId} />}

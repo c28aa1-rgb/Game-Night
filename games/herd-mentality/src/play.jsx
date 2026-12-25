@@ -1,7 +1,7 @@
 import {
   React, AnimatePresence, motion, useEffect, useRef, useState,
   Brand, CowToken, EarTag, Phase, PlayerAnswer, ScoreRail,
-  answerLabels, playerById, resultHeadline, roomFromUrl, seatKey, useClock, useHerdAudio, useRoomSocket,
+  answerLabels, playerById, resultHeadline, roomFromUrl, seatKey, useClock, useRoomSocket,
 } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
 
@@ -15,7 +15,6 @@ function PhoneApp() {
   const [priv, setPriv] = useState(null);
   const [notice, setNotice] = useState('');
   const [closed, setClosed] = useState(false);
-  const [sound, setSound] = useState(() => localStorage.getItem('herd-mentality.sound.phone') !== 'off');
   const rejoinAttempt = useRef(false);
   const { connected, emit } = useRoomSocket({
     state: setState,
@@ -32,7 +31,7 @@ function PhoneApp() {
       setState(null);
     },
   });
-  useHerdAudio(state, sound);
+  // Phones stay silent: the sound engine isn't loaded on this page.
 
   useEffect(() => {
     if (!connected) {
@@ -83,7 +82,7 @@ function PhoneApp() {
   if (!state) return <main className="phone phone--center"><Brand /><div className="loadingdots"><i /><i /><i /></div><p>Finding the herd...</p></main>;
 
   return <main className={`phone phone--${state.phase}`}>
-    <PhoneHeader state={state} connected={connected} priv={priv} act={act} sound={sound} setSound={setSound} />
+    <PhoneHeader state={state} connected={connected} priv={priv} act={act} />
     <AnimatePresence>{notice && <motion.div key="notice" className="notice" role="alert" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: .28 }}>{notice}</motion.div>}</AnimatePresence>
     {!['lobby', 'game_over'].includes(state.phase) && <ScoreRail state={state} compact />}
     <AnimatePresence mode="wait">
@@ -124,17 +123,11 @@ function JoinScreen({ code: initialCode, connected, notice, onJoin }) {
   </main>;
 }
 
-function PhoneHeader({ state, connected, priv, act, sound, setSound }) {
+function PhoneHeader({ state, connected, priv, act }) {
   const [confirming, setConfirming] = useState(false);
   return <header className="phonebar">
     <Brand compact />
     <div className="phonebar__room"><small>Room</small><b>{state.code}</b></div>
-    <button type="button" className="soundtoggle" onClick={() => {
-      const next = !sound;
-      if (next) window.HerdAudio?.unlock();
-      setSound(next);
-      localStorage.setItem('herd-mentality.sound.phone', next ? 'on' : 'off');
-    }} aria-label={sound ? 'Mute sound effects' : 'Enable sound effects'} aria-pressed={sound}>{sound ? 'SFX on' : 'SFX off'}</button>
     <span className={`connection ${connected ? 'is-on' : ''}`} aria-label={connected ? 'Connected' : 'Reconnecting'} />
     {priv.isHost && <details className="hostmenu">
       <summary>Menu</summary>

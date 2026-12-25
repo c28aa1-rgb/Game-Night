@@ -1,24 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Advance, nameOf, tv } from '../party/src/common';
 import { faces, minimum, matches } from './rules';
-import { instruments } from '../party/src/band';
 
-// Phones roll their own dice: the cup rattle from the TV, and a buzz that
-// follows the roll. The sound needs one tap on the page first (a browser rule).
-let phoneAudio = null;
-function unlockPhoneAudio() {
-  if (tv || phoneAudio) return;
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return;
-  const ctx = new Ctx();
-  const level = ctx.createGain();
-  level.gain.value = .8;
-  level.connect(ctx.destination);
-  phoneAudio = { ctx, play: instruments(ctx, level, 'liars-dice') };
-}
-if (typeof window !== 'undefined' && !tv) {
-  for (const type of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(type, unlockPhoneAudio, { once: true, capture: true });
-}
+// Phones roll their own dice silently: a buzz that follows the roll. The TV
+// plays the rattle for the room.
 
 // The roll, matched to the sound: four shakes, the slam, then the dice settling.
 const ROLL_MS = 2500;
@@ -64,10 +49,6 @@ function rollFeel() {
   if (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) {
     const taps = [...SHAKES.flatMap(at => [0, 45, 90, 135].map(d => at + d)), SLAM_MS, ...BOUNCES.slice(0, 6)];
     taps.forEach(at => setTimeout(tapHaptic, at));
-  }
-  if (phoneAudio) {
-    phoneAudio.ctx.resume?.();
-    phoneAudio.play('roll');
   }
 }
 
