@@ -1,6 +1,7 @@
 /**
  * Spy music for the shared board: a playlist of recorded tracks that plays
- * behind the waiting screen and, quieter, through the game itself.
+ * behind the waiting screen. It fades out when the round is dealt; stop()
+ * keeps the song's place, so the next lobby carries on from there.
  *
  * Tracks live in ./music/ (loudness-normalised to -18 LUFS). To add a song,
  * drop the file there and add its name to TRACKS. They play in turn, one after
@@ -12,9 +13,7 @@
 
 const TRACKS = ["jazz-spy", "double-agent", "far-nights"];
 
-// Waiting for agents: the music can be heard. Mid-game: it sits under the
-// card flips and the room's arguing.
-const LEVELS = { lobby: 0.55, game: 0.3 };
+const LEVELS = { lobby: 0.55 };
 const FADE_MS = 900;
 const STORE = "codenames.music.next";
 
