@@ -5,10 +5,9 @@ import { instruments } from './band';
 import { announcement, hostRotation, stageKey, timed, verdict } from './cues.mjs';
 
 const comedy = game === 'quiplash';
-// Background loops: Quiplash's late-night band, and a spaghetti-western
-// saloon tune for Liar's Dice (an ElevenLabs sound-effects loop), mixed lower
-// so the dice stay up front.
-const MUSIC = { quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75] };
+// Background loops. Only Quiplash has one (its late-night band); Liar's Dice
+// is deliberately silent apart from the dice and effects.
+const MUSIC = { quiplash: ['late-set', 1] };
 const [track, trackLevel] = MUSIC[game] || [null, 1];
 const preference = game + '.sound';
 const defaults = { effects: true, music: true, voice: true };
