@@ -170,8 +170,8 @@ export default function Dice({ s, act }) {
       <h2>{nameOf(s,result.caller)} called Liar!</h2>
       <div className="ld-row ld-count"><Die value={s.bid.face}/> {result.actual} found · {s.bid.qty} bid</div>
       <p>{nameOf(s,result.loser)} {scores[result.loser] ? 'loses a die' : 'is out'}!
-        {!final && ' ' + (result.right ? nameOf(s,result.caller) + ' was right and starts the next round.'
-          : nameOf(s,s.bid.id) + ' told the truth and starts the next round.')}</p>
+        {!final && ' ' + (result.right ? nameOf(s,result.caller) + ' was right and starts the next round, in a new seating order.'
+          : nameOf(s,s.bid.id) + ' told the truth and starts the next round, in a new seating order.')}</p>
       <Roster s={s}/>
       <Advance s={s} act={act} label={final ? 'Show winner' : 'Roll again'}/>
     </> : <>

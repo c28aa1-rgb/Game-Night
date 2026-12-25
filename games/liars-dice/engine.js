@@ -64,10 +64,23 @@ function challenge(g, id) {
   turn(g, 'reveal', 10);
 }
 
+// After every reveal the table is reseated in a random order. Whoever was
+// proved right still starts, so the order is turned to begin with them.
+function reseat(g) {
+  const ids = [...g.ids];
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  const at = ids.indexOf(g.active);
+  g.ids = at > 0 ? [...ids.slice(at), ...ids.slice(0, at)] : ids;
+}
+
 function advance(g) {
   if (g.phase !== 'reveal') return;
   if (Object.values(g.scores).filter(Boolean).length === 1) return finish(g);
   g.round++;
+  reseat(g);
   roll(g);
 }
 

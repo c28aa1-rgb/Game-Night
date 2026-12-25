@@ -117,3 +117,20 @@ test('the host can choose how many dice everyone starts with', () => {
   assert.equal(g.total, 9);
   assert.ok(Object.values(g.hands).every(hand => hand.length === 3));
 });
+
+test('the table is reseated at random after every round, starting with whoever was right', () => {
+  const g = match(6);
+  const orders = new Set();
+  for (let round = 0; round < 12 && g.phase !== 'end'; round++) {
+    claim(g, 1, 2);
+    challenge(g);
+    const starter = g.active;
+    advance(g);
+    if (g.phase === 'end') break;
+    assert.equal(g.ids[0], starter);
+    assert.equal(g.active, starter);
+    assert.deepEqual([...g.ids].sort(), ['p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
+    orders.add(g.ids.join());
+  }
+  assert.ok(orders.size > 3, 'the order should change from round to round');
+});
