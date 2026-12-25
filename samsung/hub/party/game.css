@@ -570,3 +570,137 @@ summary{cursor:pointer;font-weight:700}
 .ld-chip.ld-wild small{text-align:left;font-size:.62em;color:#fff7e2}
 .ld-table>.eyebrow:before,.ld-table>.eyebrow:after{content:"✦";padding:0 1em}
 [data-page=play] .ld-table>.eyebrow{letter-spacing:.07em}
+
+/* Farkle • the cover's violet, comet trails and six dice.
+   Letters are Carter One; its 1 reads as an I, so numbers are Sansita One. */
+@font-face{font-family:Farkle;src:url(/Game-Night/hub/fonts/carter-one.woff2);font-display:swap}
+@font-face{font-family:Farkle;src:url(/Game-Night/hub/fonts/sansita-one.woff2);unicode-range:U+30-39,U+2C;font-display:swap}
+[data-game=farkle]{--font:Farkle,Bowlby,sans-serif;--gold:#ffc803;--red:#e11e09;--second:#4ccfca;--teal:#34bdbd;--orange:#fb8105;
+  --ink:#210840;--tone:#330f5c;--cream:#fdebc6;--shape:1.1;--radius:14px;--stage:url(/Game-Night/farkle/stage.webp);
+  --rise:.035em .035em var(--red),.07em .07em var(--red),.1em .11em var(--red)}
+[data-game=farkle] body:before{background:var(--stage) center/cover}
+[data-game=farkle] :is(h1,h2){letter-spacing:0;text-shadow:none}
+[data-game=farkle] .ending h1,[data-game=farkle] .roll h1{color:var(--gold)}
+[data-game=farkle] :is(p,li){text-shadow:none}
+[data-game=farkle] :is(.eyebrow,.facts,.back,small){letter-spacing:.02em;text-transform:none}
+[data-game=farkle] :is(.ticket,.roll){background:#2b0d50f2;border:3px solid var(--ink);box-shadow:0 0 0 3px var(--orange)}
+[data-game=farkle] .primary{box-shadow:0 6px 0 var(--red);transition:transform .1s,box-shadow .1s,filter .16s}
+[data-game=farkle] .primary:not(:disabled):active{transform:translateY(5px);box-shadow:0 1px 0 var(--red)}
+[data-game=farkle] .poster{outline:none;border-radius:14px;box-shadow:0 0 0 4px var(--ink),0 0 0 7px var(--orange)}
+[data-game=farkle] .opening .poster{max-width:min(82vw,460px);margin:auto}
+[data-game=farkle] body{overflow-x:clip}
+[data-game=farkle][data-page=tv] main.phase{padding:1.5vh 0}
+.fk-cover{display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:4vw}
+
+/* Table: the player's dice on the left, the race on the right */
+.fk-board{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:3.4vw;width:min(93vw,1720px);margin:auto;align-items:center;text-align:left}
+.fk-play{display:grid;justify-items:center;gap:1.4vh;min-width:0;text-align:center}
+.fk-play h2{font-size:clamp(1.9rem,min(4vw,7.2vh),6rem);color:var(--cream);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 .1em}
+.fk-last{font-weight:800;color:var(--second)}
+.fk-stage{--die:min(7vw,12vh);font-size:var(--die);position:relative;width:100%;height:min(51vh,36vw)}
+.fk-tray{position:absolute;left:0;right:0;top:88%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;padding:.1em 0;border-radius:.26em;background:#17052f;box-shadow:inset 0 0 0 3px var(--orange)}
+.fk-tray span{width:.84em;height:.84em;border-radius:.15em;background:#3d1a69;box-shadow:inset 0 .04em 0 #0d021f}
+/* Dice fly in from the screen's left edge. The clipped layer keeps their
+   boxes from stretching the page; the ground inside it lines up with the stage. */
+.fk-air{position:absolute;top:-14vh;right:-1.5vw;bottom:-1vh;left:-24vw;overflow:hidden;overflow:clip;pointer-events:none}
+.fk-ground{position:absolute;top:14vh;right:1.5vw;bottom:1vh;left:24vw}
+.fk-slot{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}
+.fk-die{position:absolute;left:0;top:0;width:1em;height:1em;margin:-.5em 0 0 -.5em;padding:0;min-height:0;background:none;border-radius:.2em;font-size:inherit;transition:transform .2s cubic-bezier(.2,1.6,.4,1),filter .25s;
+  --face:#fbe4b4;--low:#cda970;--side:#e0bf86;--pip:#260b47}
+.fk-die.teal{--face:#3fcac8;--low:#17848c;--side:#28a5a8;--pip:#1c0838}
+.fk-die.red{--face:#e93a2a;--low:#97130c;--side:#bf2417;--pip:#fdebc6}
+button.fk-die{pointer-events:auto;cursor:pointer}
+/* A finger-sized target around each die */
+button.fk-die:after{content:"";position:absolute;top:-.16em;right:-.16em;bottom:-.16em;left:-.16em}
+.fk-die>span,.fk-turn,.fk-tilt,.fk-cube,.fk-face{position:absolute;top:0;right:0;bottom:0;left:0;display:block}
+.fk-turn{perspective:5em}
+.fk-tilt{transform:rotateX(23deg) rotateY(-13deg)}
+.fk-tilt,.fk-cube{transform-style:preserve-3d}
+.fk-cube{transform-origin:50% 50%}
+.fk-face{display:grid!important;transition:background .3s;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;padding:.11em;border-radius:.1em;background:var(--side);box-shadow:inset 0 0 .06em .025em var(--low);backface-visibility:hidden}
+.fk-face.top{background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--face) 82%,#fff),var(--face) 62%);box-shadow:inset 0 0 .02em .022em color-mix(in srgb,var(--face) 55%,#fff)}
+.fk-face i{width:.185em;height:.185em;border-radius:50%;background:var(--pip)}
+.fk-face.f1 i{width:.25em;height:.25em}
+.fk-face.f1{transform:translateZ(.5em)}
+.fk-face.f6{transform:rotateY(180deg) translateZ(.5em)}
+.fk-face.f3{transform:rotateY(90deg) translateZ(.5em)}
+.fk-face.f4{transform:rotateY(-90deg) translateZ(.5em)}
+.fk-face.f2{transform:rotateX(90deg) translateZ(.5em)}
+.fk-face.f5{transform:rotateX(-90deg) translateZ(.5em)}
+.fk-shade{border-radius:.3em;background:#0f0222;transform:translate(.07em,.17em) scale(.98);filter:blur(.05em);opacity:.75}
+.fk-wake{top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;right:50%!important;top:-.1em!important;width:4em;height:1.4em;transform-origin:100% 50%}
+.fk-trail{width:100%;height:100%;fill:var(--orange);transform:rotate(7deg);transform-origin:100% 50%}
+.fk-trail.cool{fill:var(--teal)}
+.fk-die.picked{transform:scale(1.09) translateY(-.04em)}
+.fk-die.picked .top{box-shadow:inset 0 0 0 .075em var(--gold),inset 0 0 0 .095em var(--ink)}
+.fk-die.picked .fk-shade{opacity:0}
+.fk-die.kept{transform:translate(.03em,-.03em) scale(.64)}
+.fk-die.kept .fk-shade{opacity:0}
+.fk-die.dud,.fk-die.spent{filter:brightness(.42) saturate(.7)}
+.farkle .fk-die{filter:grayscale(1) brightness(.4)}
+/* The number the turn hangs on, built like the cover's lettering */
+.fk-pot{display:grid;justify-items:center;line-height:1;gap:.3rem;min-height:min(16.5vh,14rem);align-content:start}
+.fk-pot>span{font-weight:800;font-size:clamp(.95rem,1.35vw,1.7rem)}
+.fk-pot>strong{font:400 clamp(3.4rem,min(7vw,12.5vh),9rem)/.95 var(--font);color:var(--gold);text-shadow:var(--rise)}
+.fk-pot ul{display:flex;flex-wrap:wrap;justify-content:center;gap:.2em 1.1em;list-style:none;margin:.5em 0 0;padding:0;min-height:1.3em;font-size:clamp(1rem,1.5vw,1.9rem);font-weight:700}
+.fk-pot li{padding:0}
+.fk-pot li b{color:var(--gold)}
+.fk-slam{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-content:center;justify-items:center;z-index:3;pointer-events:none;line-height:1;gap:.12em}
+.fk-slam strong{font:400 clamp(4rem,min(13vw,24vh),17rem)/.95 var(--font);color:var(--gold);text-shadow:var(--rise)}
+.fk-slam span{background:var(--cream);color:var(--ink);font:800 clamp(1rem,1.9vw,2.4rem)/1.2 DM;padding:.3em .8em;border-radius:.4em}
+.fk-slam.hot strong{font-size:clamp(3rem,min(9vw,17vh),12rem);color:var(--cream)}
+.fk-slam.hot{animation:fk-off .3s 1.5s both}
+@keyframes fk-off{to{opacity:0;visibility:hidden}}
+
+/* The race to 10,000 */
+.fk-board aside{display:grid;gap:min(1.8vh,1rem);min-width:0;background:#1a0634;border-radius:22px;padding:min(2.6vh,1.6rem) clamp(1rem,1.7vw,2rem)}
+.fk-goal{text-align:right;font-weight:700;font-size:clamp(.95rem,1.25vw,1.6rem)}
+.fk-goal b{font:400 1.25em/1 var(--font);color:var(--gold)}
+.fk-race{list-style:none;margin:0;padding:0;display:grid;gap:min(1.35vh,.9rem);width:100%;text-align:left}
+.fk-race li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.18em .8em;align-items:baseline;padding:0;font-size:clamp(1.05rem,min(1.75vw,3.05vh),2.4rem);line-height:1.1}
+.fk-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fk-race b{font:400 1.1em/1 var(--font)}
+.fk-race .active :is(.fk-name,b){color:var(--gold)}
+.fk-lane{--comet:var(--orange);grid-column:1/-1;height:.58em;position:relative;border-bottom:2px solid #6a3fa066}
+.fk-lane.teal{--comet:var(--teal)}
+.fk-lane.red{--comet:#ee3a26}
+.fk-lane i{position:absolute;left:0;bottom:0;height:100%;display:block}
+.fk-comet{background:var(--comet);clip-path:polygon(0 88%,100% 12%,100% 88%)}
+.fk-comet:after{content:"";position:absolute}
+.fk-pending{background:repeating-linear-gradient(115deg,var(--gold) 0 .16em,transparent .16em .36em);clip-path:polygon(0 88%,100% 12%,100% 88%)}
+.fk-sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42em 1.4em;margin:.4em 0 0;padding-top:.9em;border-top:2px solid #6a3fa066;font-size:clamp(.82rem,min(1.02vw,1.85vh),1.35rem);line-height:1.2}
+.fk-sheet>div{display:flex;justify-content:space-between;align-items:center;gap:.5em}
+.fk-sheet dt span[role=img]{display:flex;gap:.2em;padding:.1em 0}
+.fk-sheet dd{margin:0;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.fk-mini{width:1.3em;height:1.3em;border-radius:.26em;background:#fbe4b4;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;padding:.13em}
+.fk-mini i{width:.27em;height:.27em;border-radius:50%;background:var(--ink)}
+dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
+
+.fk-win{width:min(92vw,1000px);margin:auto;display:grid;gap:4vh;justify-items:center}
+.fk-win .fk-slam{position:static;margin:4vh 0 2vh}
+.fk-win .fk-slam strong{font-size:clamp(3rem,min(9vw,17vh),11rem);text-align:center}
+.fk-win .fk-race{background:#1a0634;border-radius:22px;padding:min(3vh,1.8rem) clamp(1rem,2.4vw,2.6rem)}
+.fk-race .won :is(.fk-name,b){color:var(--gold)}
+
+/* Phones, and narrow windows */
+.fk-actions{display:grid;grid-template-columns:1fr 1fr;gap:.9rem .7rem;width:100%}
+.fk-actions p{grid-column:1/-1;font-size:1rem;font-weight:600;min-height:1.4em}
+.fk-actions .primary{min-height:60px;font:400 1.28rem/1.1 var(--font);padding:.5em}
+.fk-actions .fk-roll{background:var(--teal);box-shadow:0 6px 0 #14666e}
+[data-game=farkle] .fk-actions .fk-roll:not(:disabled):active{box-shadow:0 1px 0 #14666e}
+.fk-actions .fk-roll:first-child:nth-last-child(-n+2):not(:has(~.fk-bank)){grid-column:1/-1}
+.fk-actions .minor{grid-column:1/-1;justify-self:center}
+[data-page=play] .fk-board,[data-page=play] .fk-play{grid-template-columns:minmax(0,1fr);width:100%;max-width:480px;margin:auto}
+[data-page=play] .fk-board{gap:1.4rem;align-content:start}
+[data-page=play] .fk-play{gap:.7rem}
+[data-page=play] .fk-play h2{font-size:clamp(1.5rem,7.4vw,2.2rem)}
+[data-page=play] .fk-stage{--die:min(18.4vw,10.4vh,80px);height:min(74vw,42vh,330px)}
+[data-page=play] .fk-tray span{width:.66em;height:.66em}
+[data-page=play] .fk-die.kept{transform:translate(.03em,-.03em) scale(.52)}
+[data-page=play] .fk-pot{min-height:0;gap:.1rem}
+[data-page=play] .fk-pot>strong{font-size:clamp(2.6rem,min(14vw,8vh),4rem)}
+[data-page=play] .fk-pot ul{margin-top:.3em;font-size:1rem}
+[data-page=play] .fk-slam strong{font-size:min(19vw,6rem)}
+[data-page=play] .fk-win .fk-slam strong{font-size:min(15vw,4.6rem)}
+[data-game=farkle][data-page=play] main.phase{align-content:start;padding:1rem 0 2rem}
+@media(max-width:800px){.fk-cover,[data-page=tv] .fk-board{grid-template-columns:minmax(0,1fr)}.fk-cover{gap:1.8rem}}
