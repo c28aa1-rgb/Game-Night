@@ -41,8 +41,10 @@ function start(g, deck = createDeck()) {
 
 function intro(g) {
   g.before = { ...g.scores };
-  // Long enough for the host's intro to finish (round 1 explains the game).
-  turn(g, 'intro', g.round === 1 ? 26 : 18);
+  // Each round's intro lasts as long as the host's recording for it, plus a
+  // breath, so the prompts reach the phones just as the host finishes:
+  // intro1.mp3 22.2s (explains the game), intro2.mp3 7.5s, intro3.mp3 14.6s.
+  turn(g, 'intro', ({ 1: 25, 2: 10, 3: 17 })[g.round] || 17);
 }
 
 function write(g) {
