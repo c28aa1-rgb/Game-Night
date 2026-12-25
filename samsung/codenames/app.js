@@ -12,6 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import * as rawSfx from "./audio.js?v=agency3";
+import { spyMusic } from "./music.js?v=spy1";
 import { deal, showAssassin, assassinDuration } from "./motion.js?v=agency3";
 import { WORD_BANK } from "./words.js";
 
@@ -21,10 +22,9 @@ import { WORD_BANK } from "./words.js";
 // pass through since they aren't playback.
 const SFX_CONTROL_FNS = new Set(["toggleMute", "unlockAudio", "onMuteChange", "isMuted"]);
 
-// The shared lobby bed, loaded from /hub/lobby-music.js by index.html. Absent
-// on the standalone Firebase deploy, where there is no hub to serve it, so
-// everything below goes through syncLobbyMusic() and never touches it directly.
-const music = window.LobbyMusic || null;
+// Recorded spy tracks for the board (see music.js). Everything below goes
+// through syncLobbyMusic() and never touches it directly.
+const music = spyMusic;
 const sfx = new Proxy(rawSfx, {
   get(target, prop) {
     const original = target[prop];
@@ -1326,8 +1326,7 @@ function renderBoardScreen() {
 
   el.boardWaitingMessage.textContent = waitingMessage(room);
 
-  // The music follows that same flag exactly: it plays behind the waiting
-  // plate and is gone by the time the deck is shuffled.
+  // The music drops to its quieter in-game level once the round is dealt.
   syncLobbyMusic();
 
   if (started) {
@@ -1956,15 +1955,12 @@ function handleGlobalPointer(event) {
 /* ── Screen + chrome ──────────────────────────────────────── */
 
 /**
- * Music while the room fills up.
+ * Spy music on the public board.
  *
- * "The lobby" here is one exact thing: the public board, showing the waiting
- * plate and the join code, with no round dealt. That is the stretch where
- * people are reading a code off a TV and typing it into a phone, and it is the
- * only screen this may play on — the home, join and team screens are usually
- * somebody's phone, and a phone that starts humming in a pocket is a fault
- * report, not a feature. It stops on the same flag the board itself uses, so
- * the shuffle is the first thing heard in a round and nothing sits under it.
+ * It plays only on the board screen: behind the waiting plate and join code,
+ * then at a quieter level once the round is dealt. The home, join and team
+ * screens are usually somebody's phone, and a phone that starts humming in a
+ * pocket is a fault report, not a feature.
  *
  * The board's own sound button silences this too, but only for as long as the
  * board is muted: that mute is deliberately not remembered (see audio.js), and
@@ -1972,15 +1968,15 @@ function handleGlobalPointer(event) {
  * music off in every other game as well.
  *
  * Called from everywhere a screen or a room changes. Safe to call as often as
- * that happens — start() only acts on the first call and stop() only acts if
+ * that happens — play() only acts when the level changes and stop() only acts if
  * something is playing.
  */
 function syncLobbyMusic() {
   if (!music) return;
 
-  const waiting = view.screen === "board" && !view.room?.gameStarted;
+  const onBoard = view.screen === "board";
 
-  if (waiting && !rawSfx.isMuted()) music.start({ key: "codenames" });
+  if (onBoard && !rawSfx.isMuted()) music.play(view.room?.gameStarted ? "game" : "lobby");
   else music.stop();
 }
 
