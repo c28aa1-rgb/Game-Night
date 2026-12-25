@@ -5,6 +5,11 @@ import { instruments } from './band';
 import { announcement, hostRotation, stageKey, timed, verdict } from './cues.mjs';
 
 const comedy = game === 'quiplash';
+// Background loops: Quiplash's late-night band, and a spaghetti-western
+// saloon tune for Liar's Dice (an ElevenLabs sound-effects loop), mixed lower
+// so the dice stay up front.
+const MUSIC = { quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75] };
+const [track, trackLevel] = MUSIC[game] || [null, 1];
 const preference = game + '.sound';
 const defaults = { effects: true, music: true, voice: true };
 function load() {
@@ -28,8 +33,8 @@ function mixer(ctx, initial, onFailure) {
   music.gain.value = 0;
   let band;
   async function startMusic() {
-    if (!comedy || !options.music || band) return;
-    const data = await clip('late-set');
+    if (!track || !options.music || band) return;
+    const data = await clip(track);
     if (!scene || !data || band || !options.music) return;
     band = ctx.createBufferSource();
     band.buffer = data;
@@ -65,7 +70,7 @@ function mixer(ctx, initial, onFailure) {
   function setLevels() {
     if (!scene) return;
     const now = ctx.currentTime;
-    music.gain.setTargetAtTime(options.music ? (scene.speaking && options.voice ? .09 : scene.level) : 0, now, .06);
+    music.gain.setTargetAtTime(options.music ? (scene.speaking && options.voice ? .09 : scene.level * trackLevel) : 0, now, .06);
     scene.voice.gain.setTargetAtTime(options.voice ? .88 : 0, now, .02);
     scene.effects.gain.setTargetAtTime(options.effects ? .8 : 0, now, .02);
   }
@@ -238,7 +243,8 @@ export default function AudioControls({ s, sound }) {
     try { localStorage.setItem(preference, JSON.stringify(next)); } catch { /* Session only. */ }
     sound.current?.configure(next, s, key);
   }
-  const channels = comedy ? { music: 'Background music', effects: 'Sound effects', voice: 'Announcer' } : { effects: 'Sound effects' };
+  const channels = comedy ? { music: 'Background music', effects: 'Sound effects', voice: 'Announcer' }
+    : MUSIC[game] ? { music: 'Background music', effects: 'Sound effects' } : { effects: 'Sound effects' };
   const enabled = Object.keys(channels).some(k => prefs[k]);
   return <>
     {comedy && prefs.voice && s && (locked || failed || s.prompt || s.phase === 'intro' || s.phase === 'lobby') &&
