@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import * as rawSfx from "./audio.js?v=agency3";
-import { spyMusic } from "./music.js?v=spy1";
+import { spyMusic } from "./music.js?v=spy2";
 import { deal, showAssassin, assassinDuration } from "./motion.js?v=agency3";
 import { WORD_BANK } from "./words.js";
 

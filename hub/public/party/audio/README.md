@@ -23,7 +23,8 @@ whistling, walking upright bass, brushed snare and a shaker, slow
 mischievous groove, instrumental, low and steady". Loudness-normalised
 to -19 LUFS with ffmpeg.
 
-Codenames' board music (`games/codenames/static/music/`) is two tracks the
+Codenames' board music (`games/codenames/static/music/`) is tracks the
 site owner downloaded from Pixabay: "Jazz Spy Music" by Tunetank
-(`jazz-spy.mp3`) and "Far Nights (Spy)" by Leberch (`far-nights.mp3`), both
+(`jazz-spy.mp3`), "Secret Double Agent (Spy)" by Alana Jordan
+(`double-agent.mp3`) and "Far Nights (Spy)" by Leberch (`far-nights.mp3`), all
 loudness-normalised to -18 LUFS.
