@@ -9,12 +9,12 @@ import Comedy, { CurtainCall } from '../../quiplash/game';
 import Bureau from '../../secret-hitler/game';
 import Dice from '../../liars-dice/game';
 import Farkle, { FarkleWin } from '../../farkle/game';
-import ShookUp, { ShookUpWin } from '../../shook-up/game';
+import ExplodingKittens, { ExplodingKittensWin } from '../../exploding-kittens/game';
 import Atlas from '../../dixit/game';
 
-const Game = { 'liars-dice': Dice, 'quiplash': Comedy, 'secret-hitler': Bureau, 'dixit': Atlas, 'farkle': Farkle, 'shook-up': ShookUp }[game];
+const Game = { 'liars-dice': Dice, 'quiplash': Comedy, 'secret-hitler': Bureau, 'dixit': Atlas, 'farkle': Farkle, 'exploding-kittens': ExplodingKittens }[game];
 // These keep one board on screen all match, so pieces can move between turns.
-const steady = game === 'farkle' || game === 'shook-up';
+const steady = game === 'farkle' || game === 'exploding-kittens';
 const url = base + game + '/';
 const api = document.documentElement.dataset.backend || '';
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase() || '';
@@ -105,7 +105,7 @@ function Ending({ s, send }) {
     names.length > 1 ? 'Shared victory' : names[0] + ' wins!';
   return <div className="ending">
     {game === 'liars-dice' ? <Dice s={s} /> : game === 'quiplash' ? <CurtainCall s={s} /> :
-      game === 'farkle' ? <FarkleWin s={s} /> : game === 'shook-up' ? <ShookUpWin s={s} /> : <>
+      game === 'farkle' ? <FarkleWin s={s} /> : game === 'exploding-kittens' ? <ExplodingKittensWin s={s} /> : <>
     <Entrance type="slam"><div className="eyebrow">{bureau ? 'Declassified' : 'Final scores'}</div>
       <h1>{title}</h1></Entrance>
     {bureau ? <>
@@ -204,7 +204,7 @@ function Room() {
       <>
         <header>
           <strong>{info.title}</strong><span className="room">{s.code}</span>
-          {/* Farkle's countdown would give a roll away; Shook Up shows its own. */}
+          {/* Farkle's countdown would give a roll away; Exploding Kittens shows its own. */}
           {s.remaining != null && !steady && <Timer key={s.turn} remaining={s.remaining}
             onSecond={game === 'quiplash' && timed(s) ? seconds => sound.current?.tick(s, seconds) : null} />}
           {tv && <AudioControls s={online ? s : null} sound={sound} />}

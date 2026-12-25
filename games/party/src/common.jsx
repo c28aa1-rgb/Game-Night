@@ -1,3 +1,4 @@
+import { CardGuide } from '../../exploding-kittens/look';
 import { motion, useReducedMotion } from 'motion/react';
 import { useRef, useState, useEffect } from 'react';
 import { ScoreSheet } from '../../farkle/sheet';
@@ -23,14 +24,14 @@ const rules = {
     'Your first bank has to be at least 500 points. After that, bank any amount.',
     'When someone reaches 10,000, everyone else gets one last turn. Highest score wins.',
   ],
-  'shook-up': [
-    'A few cans in the cooler have been shaken. On your turn, play as many cards as you like, or none. Then grab a can to end your turn.',
-    'Grab a shaken can and you’re out, unless you have a Tap Tap. It saves you, and you secretly hide the can back in the cooler.',
-    'Not Thirsty ends a turn without grabbing. Double Dare does too, and the next player takes two turns. Dares stack.',
-    'Flashlight shows you the next three cans. Dig Around shuffles the cooler. Bum a Sip makes someone choose a card to give you.',
-    'Play any pair to steal a random card, three of a kind to ask for a card by name, or five different cards to take one from the empties.',
-    'Cap It cancels any card or combo until the next move, even when it isn’t your turn. Another Cap It cancels that one. It can’t cancel a Tap Tap or a shaken can.',
-    'Last player still dry wins. With six or more players there are two decks.',
+  'exploding-kittens': [
+    'On your turn, play any number of cards, or none. Draw a card to end your turn. Last player standing wins.',
+    'Draw an Exploding Kitten and you’re out unless you have a Defuse. It plays automatically, then you secretly put the kitten back anywhere in the deck.',
+    'Skip ends one turn without drawing. Attack passes your turns to the next player and makes them take two turns. Attacks stack.',
+    'See the Future lets you peek at the next three cards. Shuffle mixes the deck. Favor makes a player give you a card of their choice.',
+    'Play a matching pair to steal a random card, three of a kind to request a specific card, or five different cards to take one from the discard pile.',
+    'Play Nope before the next move to cancel an action or combo, even another Nope. You can’t cancel a Defuse or an Exploding Kitten.',
+    'Everyone starts with seven random cards and a Defuse. Six or more players use two decks.',
   ],
   'quiplash': [
     'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',
@@ -59,6 +60,7 @@ export function Rules() {
       <h2>How to play</h2>
       <ol>{rules[game].map(line => <li key={line}>{line}</li>)}</ol>
       {game === 'farkle' && <ScoreSheet />}
+      {game === 'exploding-kittens' && <CardGuide />}
       <button className="primary" onClick={() => dialog.current.close()}>Got it</button>
     </dialog>
   </>;

@@ -3,8 +3,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomInt } = require('node:crypto');
-const { play, order } = require('../shook-up/cards');
-const { start, submit, advance, view } = require('../shook-up/engine');
+const { play, order } = require('../exploding-kittens/cards');
+const { start, submit, advance, view } = require('../exploding-kittens/engine');
 
 function match(n = 3) {
   const g = { ids: Array.from({ length: n }, (_, i) => 'p' + i), round: 1, turn: 0 };
@@ -27,7 +27,7 @@ const put = (g, id, types, extra) => {
 };
 const types = (g, id) => g.hands[id].map(c => c.type);
 
-test('the deal: eight cards each with one Tap Tap, one shaken can fewer than players', () => {
+test('the deal: eight cards each with one Defuse, one Exploding Kitten fewer than players', () => {
   for (let n = 2; n <= 10; n++) {
     const g = match(n);
     for (const id of g.ids) {
@@ -55,7 +55,7 @@ test('which selections are plays', () => {
   assert.equal(play([]), null);
 });
 
-test('grabbing a safe can ends the turn, and only its owner learns what it was', () => {
+test('drawing a safe card ends the turn, and only its owner learns what it was', () => {
   const g = table({ p0: ['tap'], p1: ['tap'] }, ['grape', 'dig', 'shaken']);
   assert.ok(submit(g, 'p1', { action: 'draw' }));
   assert.equal(submit(g, 'p0', { action: 'draw' }), undefined);
@@ -64,7 +64,7 @@ test('grabbing a safe can ends the turn, and only its owner learns what it was',
   for (const me of ['p1', null]) assert.ok(!JSON.stringify(view(g, me)).includes('grape'));
 });
 
-test('a Tap Tap saves you and the can goes back where you choose', () => {
+test('a Defuse saves you and the kitten goes back where you choose', () => {
   const g = table({ p0: ['tap', 'dig'], p1: ['tap'] }, ['shaken', 'grape', 'toast']);
   submit(g, 'p0', { action: 'draw' });
   assert.equal(g.phase, 'tap');
@@ -76,7 +76,7 @@ test('a Tap Tap saves you and the can goes back where you choose', () => {
   assert.equal(JSON.stringify(view(g, 'p1')).includes('depth'), false);
 });
 
-test('without one you are out, and the last player dry wins', () => {
+test('without one you are out, and the last player standing wins', () => {
   const g = table({ p0: ['dig'], p1: ['tap'], p2: ['tap'] }, ['shaken', 'grape', 'toast', 'shaken']);
   submit(g, 'p0', { action: 'draw' });
   assert.equal(g.phase, 'burst');
@@ -93,7 +93,7 @@ test('without one you are out, and the last player dry wins', () => {
   assert.deepEqual(g.winners, ['p2']);
 });
 
-test('dares hand over two turns and stack', () => {
+test('attacks hand over two turns and stack', () => {
   const g = table({ p0: ['dare'], p1: ['dare', 'pass'], p2: ['tap'] }, Array(9).fill('grape'));
   put(g, 'p0', ['dare']);
   assert.deepEqual([g.active, g.turns], ['p1', 2]);
@@ -106,7 +106,7 @@ test('dares hand over two turns and stack', () => {
   assert.deepEqual([g.active, g.turns], ['p0', 1]);
 });
 
-test('cards work at once, and Cap It swaps the effect off and on until the next move', () => {
+test('cards work at once, and Nope swaps the effect off and on until the next move', () => {
   for (const type of ['pass', 'light']) for (const caps of [0, 1, 2, 3]) {
     const g = table({ p0: [type, 'cap', 'cap'], p1: ['cap', 'cap'] }, ['grape', 'toast', 'swamp']);
     put(g, 'p0', [type]);
@@ -125,7 +125,7 @@ test('cards work at once, and Cap It swaps the effect off and on until the next 
   assert.ok(submit(g, 'p1', { action: 'cap' }), 'too late after the next move');
 });
 
-test('cancelling puts back stolen cards, the shuffle and a dare', () => {
+test('cancelling puts back stolen cards, the shuffle and an attack', () => {
   let g = table({ p0: ['grape', 'grape'], p1: ['cap'], p2: ['cap'] }, ['grape']);
   put(g, 'p0', ['grape', 'grape'], { target: 'p1' });
   assert.deepEqual(types(g, 'p0'), ['cap']);
@@ -153,7 +153,7 @@ test('cancelling puts back stolen cards, the shuffle and a dare', () => {
   assert.deepEqual([g.phase, types(g, 'p0'), types(g, 'p1')], ['turn', [], ['toast']]);
 });
 
-test('Flashlight shows three cans to one player until the cooler changes', () => {
+test('See the Future shows three cards privately until the deck changes', () => {
   const g = table({ p0: ['light', 'dig'], p1: ['tap'] }, ['toast', 'shaken', 'swamp', 'pickle']);
   put(g, 'p0', ['light']); assert.equal(view(g, 'p0').peek, undefined); advance(g);
   assert.deepEqual(view(g, 'p0').peek, ['toast', 'shaken', 'swamp']);

@@ -5,7 +5,7 @@ const { turn } = require('../party/turn');
 const { cards, order, play } = require('./cards');
 
 // Cards take effect at once and can be cancelled until the next move. Only a
-// look at the cooler waits, because nobody can unsee it. This is how long.
+// look at the deck waits, because nobody can unsee it. This is how long.
 const PAUSE = 4;
 
 // Everything a card can change. Cancelling swaps the table for the way it was
@@ -39,8 +39,8 @@ function start(g) {
   const make = (type, n) => Array.from({ length: n }, () => ({ id: ++serial, type }));
   const pool = mix(order.filter(type => type !== 'tap').flatMap(type => make(type, cards[type].count * sets)));
   g.hands = Object.fromEntries(g.ids.map(id => [id, [...make('tap', 1), ...pool.splice(0, 7)]]));
-  // Leftover Tap Taps go in the cooler, at most two in a small game. There is
-  // always one shaken can fewer than there are players.
+  // Leftover Defuse cards go in the deck, at most two in a small game. There is
+  // always one Exploding Kitten fewer than there are players.
   const spare = cards.tap.count * sets - g.ids.length;
   g.deck = mix([...pool, ...make('tap', g.ids.length <= 3 ? Math.min(2, spare) : spare), ...make('shaken', g.ids.length - 1)]);
   g.discard = [];
@@ -116,19 +116,19 @@ function submit(g, id, data) {
   }
   if (id !== g.active) return 'Wait for your turn.';
   if (g.phase === 'tap') {
-    if (action !== 'hide' || !Number.isInteger(data.depth) || data.depth < 0 || data.depth > g.deck.length) return 'Choose where to hide the can.';
+    if (action !== 'hide' || !Number.isInteger(data.depth) || data.depth < 0 || data.depth > g.deck.length) return 'Choose where to hide the kitten.';
     return hide(g, data.depth);
   }
   if (g.phase !== 'turn') return 'Wait a moment.';
   if (action === 'draw') return draw(g);
-  if (action !== 'play' || !Array.isArray(data.cards) || data.cards.length > 5) return 'Play a card or grab a can.';
+  if (action !== 'play' || !Array.isArray(data.cards) || data.cards.length > 5) return 'Play a card or draw a card.';
   const chosen = [...new Set(data.cards)].map(n => g.hands[id].find(c => c.id === n));
   if (chosen.length !== data.cards.length || chosen.includes(undefined)) return 'Those cards aren’t in your hand.';
   const move = play(chosen.map(c => c.type));
   if (!move) return 'Those cards don’t do anything together.';
   if (move.target && (data.target === id || !alive(g).includes(data.target) || !g.hands[data.target].length)) return 'Choose a player with cards.';
   if (move.want === 'hand' && !(data.want in cards && data.want !== 'shaken')) return 'Name a card to ask for.';
-  if (move.want === 'discard' && !g.discard.some(c => c.type === data.want)) return 'Choose a card from the empties.';
+  if (move.want === 'discard' && !g.discard.some(c => c.type === data.want)) return 'Choose a card from the discard pile.';
   for (const card of chosen) toss(g, id, card);
   g.pending = null;
   g.open = { id, kind: move.kind, types: chosen.map(c => c.type), caps: [],
