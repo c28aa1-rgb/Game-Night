@@ -777,10 +777,6 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-row{display:flex;gap:.6rem}.su-row>*{flex:1}
 .su-peek>div{display:flex;justify-content:center;gap:.6rem}
 .su-peek .su-card{--w:min(23vw,104px)}
-.su-status{display:grid;grid-template-columns:1fr 1fr;gap:1rem;width:100%;margin-top:.6rem}
-.su-phone :is(.su-pile,.su-fan){--w:84px}
-.su-phone .su-discard>span{padding-left:62px}
-.su-phone :is(.su-deck,.su-discard){font-size:.9rem}
 [data-game=exploding-kittens][data-page=play] main.phase{align-content:start;padding:1rem 0 2rem}
 @media(max-width:800px){[data-page=tv] .su-table{grid-template-columns:minmax(0,1fr)}}
 .su-guide{margin:1em 0;text-align:center}
@@ -788,3 +784,27 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-guide select{display:block;width:100%;font:inherit;color:#25101a;background:#fff9ed;padding:.6em;border-radius:.5em}
 .su-guide small{display:block;margin:.6em}
 .su-guide img{display:block;margin:auto;max-height:52vh;max-width:100%;border-radius:5%}
+
+/* Keep a long hand scrollable without pushing play controls below the table. */
+.su-phone{gap:.6rem}
+.su-phone[data-active=true] h2,.su-table h2,.su-win h1{color:var(--gold);text-shadow:0 .07em #28101c,0 .1em .3em #21081688}
+.su-count{display:flex;align-items:center;gap:.75em;width:100%;font:900 .8rem var(--font);text-transform:uppercase;letter-spacing:.1em;color:var(--cream)}
+.su-count:before,.su-count:after{content:"";height:1px;background:#fff5;flex:1}
+.su-hand{grid-auto-rows:max-content;max-height:42vh;max-height:42svh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--gold) transparent;padding:12px 6px 9px;gap:.8rem .5rem;background:#280e184d;border-radius:14px;box-shadow:inset 0 2px 8px #20051066}
+.su-hand button{position:relative;scroll-margin-block:14px}
+.su-hand button[aria-pressed=true]:after{content:"✓";position:absolute;right:-4px;top:-4px;background:var(--gold);color:var(--ink);border-radius:50%;font:bold 1rem/1.35rem sans-serif;width:1.35rem;box-shadow:0 2px 4px #0004}
+.su-hint{font-size:.96rem;line-height:1.32}
+.su-actions{background:linear-gradient(transparent,#38101c 22%);padding-top:.5rem}
+.su-actions button{box-shadow:0 4px #200b13}
+.su-players li{border:1px solid #fff2;box-shadow:0 3px 0 #200a15a6}
+.su-players .active:before{content:"▶︎";font-size:.78em}
+.su-table .su-center{position:relative;isolation:isolate}
+.su-table .su-center:before,.su-splash:before{content:"";position:absolute;inset:-6%;z-index:-1;background:repeating-conic-gradient(#ffc15219 0 7deg,transparent 7deg 16deg);mask-image:radial-gradient(ellipse,#000,transparent 71%)}
+.su-splash:before{background:repeating-conic-gradient(#ffd055 0 8deg,#ff572b 8deg 16deg);inset:-15%}
+.su-table .su-story{background:#260d19cc;padding:.55em 1em;border-radius:1em;border:1px solid #fff2;font-size:clamp(1rem,1.65vw,2.1rem)}
+@media(prefers-reduced-motion:no-preference){
+  .su-story,.su-hand button{animation:kitten-arrive .22s ease-out}
+  .su-pile{animation:kitten-deal .32s ease-out}
+  @keyframes kitten-arrive{from{opacity:.3;translate:0 6px}}
+  @keyframes kitten-deal{from{transform:rotate(-5deg) translateY(-6%)}65%{transform:rotate(2deg)}}
+}
