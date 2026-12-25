@@ -228,6 +228,30 @@
   }
 
   byId('scan').addEventListener('click', startScan);
+
+  // Test sound: plays a short clip of the Quiplash host so the room can check
+  // the speakers before a game. Tap again to stop.
+  const soundTest = byId('sound-test');
+  const soundLabel = soundTest.querySelector('span');
+  let testClip = null;
+  const resetSoundTest = () => {
+    soundTest.classList.remove('playing');
+    soundLabel.textContent = 'Test sound';
+    testClip = null;
+  };
+  soundTest.addEventListener('click', () => {
+    if (testClip) { testClip.pause(); return resetSoundTest(); }
+    const clip = new Audio('/Game-Night/hub/party/audio/soundcheck.mp3');
+    testClip = clip;
+    soundTest.classList.add('playing');
+    soundLabel.textContent = 'Stop';
+    clip.onended = () => { if (testClip === clip) resetSoundTest(); };
+    clip.play().catch(() => {
+      if (testClip !== clip) return;
+      resetSoundTest();
+      soundLabel.textContent = 'No sound — tap again';
+    });
+  });
   scanner.addEventListener('close', () => stopScan?.());
   cancel.addEventListener('click', () => {
     const typeInstead = cancel.textContent !== 'Cancel';
