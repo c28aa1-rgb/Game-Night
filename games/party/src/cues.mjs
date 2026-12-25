@@ -15,22 +15,29 @@ export function stageKey(s) {
 
 // The TV rotates takes independently for each moment, including across rematches.
 export const hostLines = {
-  pencils1: ['pencils1'], pencils2: ['pencils2'], ballot: ['ballot'], ballot3: ['ballot3'],
+  pencils1: ['pencils1', 'pencils1-b', 'pencils1-c'], pencils2: ['pencils2', 'pencils2-b', 'pencils2-c'],
+  ballot: ['ballot', 'ballot-b', 'ballot-c'], ballot3: ['ballot3', 'ballot3-b', 'ballot3-c'],
   intro1: ['intro1'], intro2: ['intro2'], intro3: ['intro3'],
-  stand1: ['stand1'], stand2: ['stand2'], stand3: ['stand3'],
+  stand1: ['stand1', 'stand1-b', 'stand1-c'], stand2: ['stand2', 'stand2-b', 'stand2-c'], stand3: ['stand3', 'stand3-b', 'stand3-c'],
   break: ['break1', 'break2', 'break3', 'break4', 'break5', 'break6'],
   win: ['win1', 'win2', 'win3', 'win4', 'win5', 'win6'],
   ten: ['ten', 'ten-b', 'ten-c'],
   sweep: ['sweep', 'sweep-b', 'sweep-c'], one: ['one', 'one-b', 'one-c'], tie: ['tie', 'tie-b', 'tie-c'],
-  end: ['finish1', 'finish2', 'end', 'end-b'], shared: ['shared'], soundcheck: ['soundcheck'],
+  end: ['finish1', 'finish2', 'end', 'end-b'], shared: ['shared', 'shared-b', 'shared-c'], soundcheck: ['soundcheck'],
 };
 
-export function hostRotation() {
-  const next = new Map();
+// Where each rotation is up to is remembered on the TV between sessions (when
+// a store is given), so a new game night carries on through the takes instead
+// of opening with the same lines as last time.
+export function hostRotation(store) {
+  const KEY = 'party.host.rotation';
+  let next = new Map();
+  try { next = new Map(Object.entries(JSON.parse(store?.getItem(KEY) || '{}'))); } catch {}
   return cue => {
     const lines = hostLines[cue];
-    const index = next.get(cue) || 0;
+    const index = (Number(next.get(cue)) || 0) % lines.length;
     next.set(cue, (index + 1) % lines.length);
+    try { store?.setItem(KEY, JSON.stringify(Object.fromEntries(next))); } catch {}
     return lines[index];
   };
 }

@@ -17,7 +17,7 @@ function load() {
 function mixer(ctx, initial, onFailure) {
   const assets = new Map();
   let options = initial, scene, lastReveal, previousTime, lastStage, introduced;
-  const takeFor = hostRotation();
+  const takeFor = hostRotation(typeof localStorage === 'undefined' ? null : localStorage);
   const bus = destination => {
     const gain = ctx.createGain();
     gain.connect(destination);

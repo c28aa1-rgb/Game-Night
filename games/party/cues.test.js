@@ -52,6 +52,17 @@ test('the host rotates reactions independently of countdowns and other calls', (
   assert.equal(take('sweep'), 'sweep');
 });
 
+test('a new session carries on through the takes where the last one stopped', () => {
+  const data = {};
+  const store = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };
+  const tonight = hostRotation(store);
+  assert.equal(tonight('win'), 'win1');
+  assert.equal(tonight('win'), 'win2');
+  const tomorrow = hostRotation(store);
+  assert.equal(tomorrow('win'), 'win3');
+  assert.equal(tomorrow('sweep'), 'sweep');
+});
+
 test('every introduction, writing round and tally has a host cue or public reading', () => {
   for (const round of [1, 2, 3]) {
     assert.equal(announcement({ phase: 'intro', round }), 'intro' + round);
