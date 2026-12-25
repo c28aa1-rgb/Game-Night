@@ -71,19 +71,25 @@ h2 { font-family:Bowlby,Impact,sans-serif; font-weight:400 }
 .toolbar { display:flex; align-items:center; gap:14px; margin:clamp(24px,2.4vw,38px) 0 22px }
 h2 { font-size:clamp(25px,2.45vw,38px); line-height:1.14; letter-spacing:-.03em }
 #count { color:#c7bec6; font-size:15px; font-weight:600; margin-top:3px }
-/* Make teams (Draft Night): a quiet round icon in front of the heading. */
+/* Make teams (Draft Night). In the row it is a small labelled pill; on wide
+   screens it moves out to the page corner as a big icon with its name below. */
 .toolbar .title { display:flex; align-items:center; gap:12px; min-width:0 }
-.tool { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:50%;
-  border:1.5px solid var(--line); background:#272430; color:#9fd6ff; transition:background .15s, border-color .15s, transform .15s }
+.tool { flex:none; display:inline-flex; align-items:center; gap:7px; height:40px; padding:0 14px 0 6px; border-radius:99px;
+  border:1.5px solid var(--line); background:#272430; color:#bfe3ff; font-weight:700; font-size:14px; white-space:nowrap;
+  transition:background .15s, border-color .15s, transform .15s }
 .tool:hover { background:#37303d; border-color:#847787; transform:translateY(-1px) }
-.toolbar .tool svg { width:22px; height:22px }
-/* Wide screens: the icon sits out in the left margin, in the page corner,
-   level with the toolbar. Narrower screens have no margin to spare, so it
-   stays at the start of the row. */
-@media (min-width:1280px) {
+.tool__icon { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:#3aa0ff2e; color:#9fd6ff }
+.toolbar .tool svg { width:19px; height:19px }
+@media (min-width:1440px) {
   .toolbar { position:relative }
-  .toolbar .tool { position:absolute; top:50%; left:calc((100% - 100vw) / 2 + 24px); translate:0 -50% }
-  .toolbar .tool:hover { transform:none; translate:0 calc(-50% - 1px) }
+  .toolbar .tool { position:absolute; top:50%; left:calc((100% - 100vw) / 2 + 18px); translate:0 -50%;
+    flex-direction:column; gap:6px; height:auto; width:76px; padding:0; border:0; background:none; font-size:12.5px;
+    line-height:1.15; text-align:center; white-space:normal; color:#d9ecff }
+  .toolbar .tool:hover { background:none; transform:none }
+  .toolbar .tool__icon { width:56px; height:56px; border:1.5px solid #3aa0ff80; background:#1d2a3a; box-shadow:0 0 0 4px #3aa0ff1a, 0 6px 18px #0006;
+    transition:transform .15s, box-shadow .15s }
+  .toolbar .tool:hover .tool__icon { transform:translateY(-2px); box-shadow:0 0 0 6px #3aa0ff33, 0 8px 22px #0007 }
+  .toolbar .tool svg { width:28px; height:28px }
 }
 .filter,.toolbar button,#again { border:1.5px solid var(--line); background:#272430; font-size:15px; padding:0 17px }
 .filter { margin-left:auto; position:relative; padding:0 }
@@ -156,8 +162,11 @@ dialog h2 { font-size:clamp(21px,5.6vw,32px); margin:8px 22px 20px 0 }
   .cover .action { flex:auto; padding:10px 5px; font-size:clamp(13px,3.8vw,16px) }
   .toolbar { display:grid; grid-template-columns:1fr 1fr; row-gap:16px; margin-top:25px }
   .toolbar h2 { white-space:nowrap; font-size:min(6.8vw,26px) }
-  .tool { width:34px; height:34px }
-  .toolbar .tool svg { width:19px; height:19px }
+  .tool { height:34px; padding:0 10px 0 4px; font-size:13px; gap:5px }
+  .tool__icon { width:26px; height:26px }
+  .toolbar .tool svg { width:17px; height:17px }
+  .tool__label { font-size:0 }
+  .tool__label::after { content:'Teams'; font-size:13px }
   #count { text-align:right; font-size:14px }
   .filter,.toolbar button { font-size:clamp(13px,3.65vw,15px); padding:0 4px }
   .filter { padding:0 }
