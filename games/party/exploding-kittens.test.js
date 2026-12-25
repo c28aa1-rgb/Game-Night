@@ -6,8 +6,8 @@ const { randomInt } = require('node:crypto');
 const { play, order } = require('../exploding-kittens/cards');
 const { start, submit, advance, view } = require('../exploding-kittens/engine');
 
-function match(n = 3, deck = 0) {
-  const g = { settings: { deck }, ids: Array.from({ length: n }, (_, i) => 'p' + i), round: 1, turn: 0 };
+function match(n = 3, deck = 0, packs = 0) {
+  const g = { settings: { deck, packs }, ids: Array.from({ length: n }, (_, i) => 'p' + i), round: 1, turn: 0 };
   start(g);
   return g;
 }
@@ -36,7 +36,7 @@ test('the deal: eight cards each with one Defuse, one Exploding Kitten fewer tha
       assert.ok(!types(g, id).includes('shaken'));
     }
     assert.equal(g.deck.filter(c => c.type === 'shaken').length, n - 1);
-    assert.equal(g.deck.filter(c => c.type === 'tap').length, n <= 3 ? 2 : n <= 5 ? 6 - n : 12 - n);
+    assert.equal(g.deck.filter(c => c.type === 'tap').length, n <= 3 ? 2 : Math.round(n / 5));
     const all = [...g.deck, ...Object.values(g.hands).flat()];
     assert.equal(new Set(all.map(c => c.id)).size, all.length);
   }
@@ -196,15 +196,17 @@ test('asking, stealing and naming cards', () => {
 
 test('random complete games keep every card, leak no hands and end with one winner', () => {
   for (let n = 2; n <= 10; n++) for (let game = 0; game < 25; game++) {
-    const g = match(n, game % 4);
-    const size = () => g.deck.length + g.discard.length + Object.values(g.hands).flat().length + (g.shaken ? 1 : 0) + g.out.length;
+    const g = match(n, game % 11, game % 8);
+    const size = () => g.deck.length + g.discard.length + Object.values(g.hands).flat().length + (g.shaken ? 1 : 0) + Object.keys(g.lost).length
+      + Object.values(g.deadHands).flat().length + Object.values(g.sheltered || {}).flat().length
+      + Object.keys(g.shield).length + Number(g.prize);
     const total = size();
     for (let step = 0; g.phase !== 'end'; step++) {
       assert.ok(step < 3000);
       const id = g.ids[randomInt(0, n)];
       if (g.open && randomInt(0, 3)) submit(g, id, { action: 'cap' });
       else if (g.phase === 'sip') submit(g, g.pending.target, { action: 'give', card: g.hands[g.pending.target][0].id });
-      else if (g.phase === 'tap') submit(g, g.active, { action: 'hide', depth: randomInt(0, g.deck.length + 1) });
+      else if (g.phase === 'tap') submit(g, g.hider, { action: 'hide', depth: randomInt(0, g.deck.length + 1) });
       else if (g.phase === 'turn' && g.hands[g.active].length && randomInt(0, 2)) {
         const hand = g.hands[g.active], k = [1, 1, 2, 3, 5][randomInt(0, 5)];
         const same = hand.filter(c => c.type === hand[0].type).slice(0, k);
@@ -223,10 +225,14 @@ test('the host preview matches the deal at every player count', () => {
   const { decks, composition } = require('../exploding-kittens/cards');
   decks.forEach((_, index) => {
     for (let n = 2; n <= 10; n++) {
-      const g = match(n, index);
-      const expected = composition(index, n);
+      for (let packs = 0; packs < 8; packs++) {
+      const g = match(n, index, packs);
+      const expected = composition(index, n, packs);
+      if (g.prize) { expected.god--; expected.devil--; }
+      assert.ok(Object.values(g.hands).every(h => h.length === 8 && !h.some(c => ['shaken','implode'].includes(c.type))));
       for (const c of [...g.deck, ...Object.values(g.hands).flat()]) expected[c.type]--;
       assert.ok(Object.values(expected).every(value => value === 0));
+      }
     }
   });
 });

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { cards, order, decks, composition, flavorHelp } from './cards';
+import { cards, order, decks, expansions, composition, flavorHelp } from './cards';
 
 // Full card scans live alongside the party client. Leave a readable title
 // for any card that doesn't have a scan yet.
@@ -35,7 +35,7 @@ export function CardGuide() {
 
 export function Card({ type, small }) {
   const { name } = cards[type];
-  const scan = scanUrl(name);
+  const scan = cards[type].textOnly ? null : scanUrl(name);
   return <span className={'su-card' + (small ? ' small' : '')} style={{ '--card': color(type) }}>
     <b>{name}</b>
     {scan && <img src={scan} alt="" onError={event => { event.currentTarget.hidden = true; }} key={scan} />}
@@ -44,33 +44,40 @@ export function Card({ type, small }) {
 
 export function DeckPicker({ s, send }) {
   const dialog = useRef();
-  const current = s.settings.deck;
+  const current = s.settings.deck ?? 0;
+  const [packs, setPacks] = useState(s.settings.packs || 0);
   const [index, choose] = useState(current);
   const players = Math.max(2, s.players.length);
-  const counts = composition(index, players);
+  const counts = composition(index, players, packs);
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
-  if (!s.me || s.host !== s.me) return <p>Deck · <b>{decks[current].name}</b></p>;
+  if (!s.me || s.host !== s.me) return <p className="su-selected">{decks[current].name}{expansions.map((pack,i) => (s.settings.packs & (1 << i)) ? ' + ' + pack.name.split(' ')[0] : '')}</p>;
   return <>
-    <button className="minor su-picker" onClick={() => { choose(current); dialog.current.showModal(); }}>
-      Deck · {decks[current].name}　▾
+    <button className="minor su-picker" onClick={() => { choose(current); setPacks(s.settings.packs || 0); dialog.current.showModal(); }}>
+      {decks[current].name}{s.settings.packs ? " + expansions" : ""}　▾
     </button>
     <dialog ref={dialog} className="su-recipes" aria-label="Choose a deck">
       <div className="su-recipe-head">
         <h2>Choose a deck</h2>
         <button className="minor" onClick={() => dialog.current.close()}>Cancel</button>
       </div>
-      <div className="su-options">{decks.map((deck, i) =>
-        <button key={deck.name} aria-pressed={index === i} onClick={() => choose(i)}>{deck.name}</button>)}</div>
+      <select aria-label="Base deck" value={index} onChange={e => choose(Number(e.target.value))}>
+        {decks.map((deck,i) => <option key={deck.name} value={i}>{deck.name}</option>)}
+      </select>
       <p>{decks[index].description}</p>
-      <b>{total} cards · {players} players · includes starting hands</b>
-      <div className="su-list" key={index}>{order.filter(type => counts[type]).map(type =>
+      <div className="su-options">{expansions.map((pack,i) =>
+        <button key={pack.name} aria-pressed={!!(packs & (1 << i))} onClick={() => setPacks(packs ^ (1 << i))}>
+          {pack.name.split(' ')[0]} +{Object.values(pack.counts).reduce((sum,n) => sum+n,0)}
+        </button>)}</div>
+      <b aria-live="polite">{total} cards · {players} players · scales with seats</b>
+      <div className="su-list" key={index + '-' + packs}>
+        <p>Includes opening hands{counts.god ? ' and the two Armageddon cards set aside' : ''}. Digital house rules are shown below.</p>{order.filter(type => counts[type]).map(type =>
         <div key={type}>
           <Card type={type} />
           <div><strong>{cards[type].name} × {counts[type]}</strong>
             <p>{cards[type].help || flavorHelp}</p></div>
         </div>)}</div>
       <button className="primary" onClick={async () => {
-        const result = await send('settings', { deck: index });
+        const result = await send('settings', { deck: index, packs });
         if (result?.ok) dialog.current?.close();
       }}>Use {decks[index].name}</button>
     </dialog>

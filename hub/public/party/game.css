@@ -845,3 +845,9 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-list>div{justify-content:start;padding:.55rem .25rem;border-top:1px solid #fff3}
 .su-list .su-card{--w:64px;flex:none}
 .su-peek>div{flex-wrap:wrap}
+.su-recipes[open]{grid-template-rows:auto auto auto auto auto minmax(90px,1fr) auto}
+.su-recipes select{font:inherit;padding:.55em;width:100%;border-radius:10px}
+.su-recipes .su-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.su-review>div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.su-review button:has(.su-card){padding:0;background:none;color:inherit;font-size:.8rem;width:84px}
+.su-review .su-card{--w:84px}
