@@ -77,6 +77,14 @@ h2 { font-size:clamp(25px,2.45vw,38px); line-height:1.14; letter-spacing:-.03em 
   border:1.5px solid var(--line); background:#272430; color:#9fd6ff; transition:background .15s, border-color .15s, transform .15s }
 .tool:hover { background:#37303d; border-color:#847787; transform:translateY(-1px) }
 .toolbar .tool svg { width:22px; height:22px }
+/* Wide screens: the icon sits out in the left margin, in the page corner,
+   level with the toolbar. Narrower screens have no margin to spare, so it
+   stays at the start of the row. */
+@media (min-width:1280px) {
+  .toolbar { position:relative }
+  .toolbar .tool { position:absolute; top:50%; left:calc((100% - 100vw) / 2 + 24px); translate:0 -50% }
+  .toolbar .tool:hover { transform:none; translate:0 calc(-50% - 1px) }
+}
 .filter,.toolbar button,#again { border:1.5px solid var(--line); background:#272430; font-size:15px; padding:0 17px }
 .filter { margin-left:auto; position:relative; padding:0 }
 .filter svg { position:absolute; left:14px; pointer-events:none }
