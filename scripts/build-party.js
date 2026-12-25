@@ -10,7 +10,7 @@ require('esbuild').buildSync({
   outfile: path.join(root, 'hub/public/party/game.js'),
   bundle: true, minify: true, target: 'es2020', jsx: 'automatic',
 });
-for (const id of ['quiplash', 'secret-hitler', 'dixit', 'liars-dice', 'farkle']) {
+for (const id of ['quiplash', 'secret-hitler', 'dixit', 'liars-dice', 'farkle', 'shook-up']) {
   const game = require('../games/registry').find(game => game.id === id);
   for (const page of ['start', 'tv', 'play']) {
     const title = game.name + ({ start: '', tv: ' · TV', play: ' · Phone' })[page];

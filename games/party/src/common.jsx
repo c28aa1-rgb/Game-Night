@@ -23,6 +23,15 @@ const rules = {
     'Your first bank has to be at least 500 points. After that, bank any amount.',
     'When someone reaches 10,000, everyone else gets one last turn. Highest score wins.',
   ],
+  'shook-up': [
+    'A few cans in the cooler have been shaken. On your turn, play as many cards as you like, or none. Then grab a can to end your turn.',
+    'Grab a shaken can and you’re out, unless you have a Tap Tap. It saves you, and you secretly hide the can back in the cooler.',
+    'Not Thirsty ends a turn without grabbing. Double Dare does too, and the next player takes two turns. Dares stack.',
+    'Flashlight shows you the next three cans. Dig Around shuffles the cooler. Bum a Sip makes someone choose a card to give you.',
+    'Play any pair to steal a random card, three of a kind to ask for a card by name, or five different cards to take one from the empties.',
+    'Cap It cancels any card or combo until the next move, even when it isn’t your turn. Another Cap It cancels that one. It can’t cancel a Tap Tap or a shaken can.',
+    'Last player still dry wins. With six or more players there are two decks.',
+  ],
   'quiplash': [
     'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',
     'Round 3 • All players answer the same new question. Everyone gets three votes to give to other players’ answers: all three to one, or spread them out.',

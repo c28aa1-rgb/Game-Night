@@ -147,6 +147,15 @@ export function instruments(ctx, bus, game, load) {
       if (cue === 'farkle') recording('lose', tumble / 1000 + .05);
       if (cue === 'banked') recording(s.result.triggered ? 'last' : 'bank');
       if (cue === 'end') recording('win');
+    } else if (game === 'shook-up') {
+      // Stand-ins until the theme is settled: a tab cracking and some fizz.
+      const kind = cue === 'end' ? 'end' : s.event?.kind;
+      if (kind === 'end') fanfare(0);
+      else if (kind === 'draw') { click(); hit(5200, .04, .5, .16, 'noise', 7800); }
+      else if (kind === 'burst') { stamp(0); hit(900, .05, 1.6, .5, 'noise', 6500); hit(420, .1, 1.1, .16, 'triangle', 70); }
+      else if (kind === 'tap') { stamp(0); for (let i = 0; i < 3; i++) hit(1500, .5 + i * .17, .07, .3, 'triangle', 1100); }
+      else if (kind === 'cap') { hit(2100, 0, .12, .3, 'triangle', 900); stamp(.05); }
+      else if (kind) { click(); hit(300, .03, .16, .14, 'triangle', 520); }
     } else if (game === 'liars-dice') {
       if (cue === 'roll') {
         roll();

@@ -95,38 +95,71 @@ test('without one you are out, and the last player dry wins', () => {
 
 test('dares hand over two turns and stack', () => {
   const g = table({ p0: ['dare'], p1: ['dare', 'pass'], p2: ['tap'] }, Array(9).fill('grape'));
-  put(g, 'p0', ['dare']); advance(g);
+  put(g, 'p0', ['dare']);
   assert.deepEqual([g.active, g.turns], ['p1', 2]);
   // Not Thirsty covers only one of the two turns.
-  put(g, 'p1', ['pass']); advance(g);
+  put(g, 'p1', ['pass']);
   assert.deepEqual([g.active, g.turns], ['p1', 1]);
-  put(g, 'p1', ['dare']); advance(g);
+  put(g, 'p1', ['dare']);
   assert.deepEqual([g.active, g.turns], ['p2', 3]);
   for (let i = 0; i < 3; i++) submit(g, 'p2', { action: 'draw' });
   assert.deepEqual([g.active, g.turns], ['p0', 1]);
 });
 
-test('Cap It cancels, and a second one cancels the first', () => {
-  for (const caps of [0, 1, 2, 3]) {
-    const g = table({ p0: ['pass', 'cap', 'cap'], p1: ['cap', 'cap'] }, ['grape', 'toast']);
-    put(g, 'p0', ['pass']);
-    assert.equal(g.phase, 'react');
+test('cards work at once, and Cap It swaps the effect off and on until the next move', () => {
+  for (const type of ['pass', 'light']) for (const caps of [0, 1, 2, 3]) {
+    const g = table({ p0: [type, 'cap', 'cap'], p1: ['cap', 'cap'] }, ['grape', 'toast', 'swamp']);
+    put(g, 'p0', [type]);
+    if (type === 'pass') assert.equal(g.active, 'p1', 'no waiting');
     assert.ok(submit(g, 'p0', { action: 'cap' }), 'not on your own card');
     for (let i = 0; i < caps; i++) assert.equal(submit(g, i % 2 ? 'p0' : 'p1', { action: 'cap' }), undefined);
-    advance(g);
-    assert.equal(g.active, caps % 2 ? 'p0' : 'p1');
+    if (type === 'light') { assert.equal(g.phase, 'react'); advance(g); }
     assert.equal(g.phase, 'turn');
+    assert.equal(g.active, type === 'pass' && !(caps % 2) ? 'p1' : 'p0');
+    assert.equal(!!g.peek, type === 'light' && !(caps % 2));
     assert.equal(g.discard.length, 1 + caps);
   }
+  const g = table({ p0: ['pass'], p1: ['cap', 'tap'] }, ['grape', 'toast']);
+  put(g, 'p0', ['pass']);
+  submit(g, 'p1', { action: 'draw' });
+  assert.ok(submit(g, 'p1', { action: 'cap' }), 'too late after the next move');
+});
+
+test('cancelling puts back stolen cards, the shuffle and a dare', () => {
+  let g = table({ p0: ['grape', 'grape'], p1: ['cap'], p2: ['cap'] }, ['grape']);
+  put(g, 'p0', ['grape', 'grape'], { target: 'p1' });
+  assert.deepEqual(types(g, 'p0'), ['cap']);
+  submit(g, 'p2', { action: 'cap' });
+  assert.deepEqual([types(g, 'p0'), types(g, 'p1')], [[], ['cap']]);
+  // p1 spends the very card that was being stolen: the theft is back on, but it is gone.
+  submit(g, 'p1', { action: 'cap' });
+  assert.deepEqual([types(g, 'p0'), types(g, 'p1'), types(g, 'p2')], [[], [], []]);
+  assert.equal(g.discard.length, 4);
+
+  g = table({ p0: ['dig'], p1: ['cap'] }, ['toast', 'shaken', 'swamp', 'pickle', 'grape', 'dig', 'cap', 'tap']);
+  const before = g.deck.map(c => c.id).join();
+  put(g, 'p0', ['dig']);
+  submit(g, 'p1', { action: 'cap' });
+  assert.equal(g.deck.map(c => c.id).join(), before);
+
+  g = table({ p0: ['dare'], p1: ['cap'] }, ['toast', 'grape']);
+  put(g, 'p0', ['dare']);
+  submit(g, 'p1', { action: 'cap' });
+  assert.deepEqual([g.active, g.turns, g.dared], ['p0', 1, false]);
+
+  g = table({ p0: ['sip'], p1: ['cap', 'toast'] }, ['toast', 'grape']);
+  put(g, 'p0', ['sip'], { target: 'p1' });
+  submit(g, 'p1', { action: 'cap' });
+  assert.deepEqual([g.phase, types(g, 'p0'), types(g, 'p1')], ['turn', [], ['toast']]);
 });
 
 test('Flashlight shows three cans to one player until the cooler changes', () => {
   const g = table({ p0: ['light', 'dig'], p1: ['tap'] }, ['toast', 'shaken', 'swamp', 'pickle']);
-  put(g, 'p0', ['light']); advance(g);
+  put(g, 'p0', ['light']); assert.equal(view(g, 'p0').peek, undefined); advance(g);
   assert.deepEqual(view(g, 'p0').peek, ['toast', 'shaken', 'swamp']);
   assert.equal(view(g, 'p1').peek, undefined);
   assert.equal(view(g, null).peek, undefined);
-  put(g, 'p0', ['dig']); advance(g);
+  put(g, 'p0', ['dig']);
   assert.equal(view(g, 'p0').peek, null);
   assert.equal(g.active, 'p0');
 });
@@ -135,7 +168,7 @@ test('asking, stealing and naming cards', () => {
   let g = table({ p0: ['sip'], p1: ['toast', 'cap'], p2: [] }, ['grape']);
   assert.ok(put(g, 'p0', ['sip'], { target: 'p0' }));
   assert.ok(put(g, 'p0', ['sip'], { target: 'p2' }), 'nobody to ask without cards');
-  put(g, 'p0', ['sip'], { target: 'p1' }); advance(g);
+  put(g, 'p0', ['sip'], { target: 'p1' });
   assert.equal(g.phase, 'sip');
   assert.ok(submit(g, 'p0', { action: 'give', card: g.hands.p1[0].id }));
   assert.equal(submit(g, 'p1', { action: 'give', card: g.hands.p1[0].id }), undefined);
@@ -143,13 +176,13 @@ test('asking, stealing and naming cards', () => {
   assert.equal(view(g, 'p2').got, undefined);
 
   g = table({ p0: ['grape', 'grape'], p1: ['cap'] }, ['grape']);
-  put(g, 'p0', ['grape', 'grape'], { target: 'p1' }); advance(g);
+  put(g, 'p0', ['grape', 'grape'], { target: 'p1' });
   assert.deepEqual(types(g, 'p0'), ['cap']);
 
   for (const want of ['tap', 'light']) {
     g = table({ p0: ['toast', 'toast', 'toast'], p1: ['tap', 'dig'] }, ['grape']);
     assert.ok(put(g, 'p0', ['toast', 'toast', 'toast'], { target: 'p1', want: 'shaken' }));
-    put(g, 'p0', ['toast', 'toast', 'toast'], { target: 'p1', want }); advance(g);
+    put(g, 'p0', ['toast', 'toast', 'toast'], { target: 'p1', want });
     assert.deepEqual(types(g, 'p0'), want === 'tap' ? ['tap'] : []);
     assert.equal(g.event.found, want === 'tap');
   }
@@ -157,18 +190,8 @@ test('asking, stealing and naming cards', () => {
   g = table({ p0: ['toast', 'swamp', 'grape', 'pickle', 'dig'], p1: ['tap'] }, ['grape']);
   assert.ok(put(g, 'p0', types(g, 'p0'), { want: 'tap' }), 'only from the empties');
   g.discard.push(card('tap'));
-  put(g, 'p0', types(g, 'p0'), { want: 'tap' }); advance(g);
+  put(g, 'p0', types(g, 'p0'), { want: 'tap' });
   assert.deepEqual(types(g, 'p0'), ['tap']);
-});
-
-test('a hand emptied by a Cap It has nothing to give', () => {
-  const g = table({ p0: ['sip', 'cap'], p1: ['cap'] }, ['grape']);
-  put(g, 'p0', ['sip'], { target: 'p1' });
-  submit(g, 'p1', { action: 'cap' });
-  submit(g, 'p0', { action: 'cap' });
-  advance(g);
-  assert.equal(g.phase, 'turn');
-  assert.equal(g.active, 'p0');
 });
 
 test('random complete games keep every card, leak no hands and end with one winner', () => {
@@ -179,7 +202,7 @@ test('random complete games keep every card, leak no hands and end with one winn
     for (let step = 0; g.phase !== 'end'; step++) {
       assert.ok(step < 3000);
       const id = g.ids[randomInt(0, n)];
-      if (g.phase === 'react' && randomInt(0, 3)) submit(g, id, { action: 'cap' });
+      if (g.open && randomInt(0, 3)) submit(g, id, { action: 'cap' });
       else if (g.phase === 'sip') submit(g, g.pending.target, { action: 'give', card: g.hands[g.pending.target][0].id });
       else if (g.phase === 'tap') submit(g, g.active, { action: 'hide', depth: randomInt(0, g.deck.length + 1) });
       else if (g.phase === 'turn' && g.hands[g.active].length && randomInt(0, 2)) {
@@ -189,7 +212,7 @@ test('random complete games keep every card, leak no hands and end with one winn
       } else advance(g);
       assert.equal(size(), total);
       const tv = view(g, null);
-      assert.ok(!('hand' in tv || 'peek' in tv || 'got' in tv || 'deck' in tv || 'hands' in tv));
+      assert.ok(!('hand' in tv || 'peek' in tv || 'got' in tv || 'deck' in tv || 'hands' in tv || tv.open?.other));
     }
     assert.equal(g.winners.length, 1);
     assert.equal(g.out.length, n - 1);

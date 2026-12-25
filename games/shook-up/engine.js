@@ -4,8 +4,14 @@ const { randomInt } = require('node:crypto');
 const { turn } = require('../party/turn');
 const { cards, order, play } = require('./cards');
 
-// Everyone gets this long to play a Cap It before a card takes effect.
-const WINDOW = 5;
+// Cards take effect at once and can be cancelled until the next move. Only a
+// look at the cooler waits, because nobody can unsee it. This is how long.
+const PAUSE = 4;
+
+// Everything a card can change. Cancelling swaps the table for the way it was
+// before the card, and cancelling that swaps it back.
+const table = ['hands', 'deck', 'discard', 'active', 'turns', 'dared', 'phase', 'pending', 'peek', 'gift'];
+const copy = g => structuredClone(Object.fromEntries(table.map(key => [key, g[key]])));
 
 function mix(list) {
   for (let i = list.length - 1; i > 0; i--) {
@@ -39,7 +45,7 @@ function start(g) {
   g.deck = mix([...pool, ...make('tap', g.ids.length <= 3 ? Math.min(2, spare) : spare), ...make('shaken', g.ids.length - 1)]);
   g.discard = [];
   g.out = [];
-  g.pending = g.peek = g.event = null;
+  g.pending = g.peek = g.gift = g.event = g.open = null;
   begin(g, g.ids[0], 1, false);
 }
 
@@ -64,7 +70,7 @@ function endTurn(g) {
 function draw(g) {
   const id = g.active;
   const card = g.deck.shift();
-  g.peek = null;
+  g.peek = g.open = null;
   if (card.type !== 'shaken') {
     g.hands[id].push(card);
     g.drew = { id, card };
@@ -95,20 +101,17 @@ function submit(g, id, data) {
   const { action } = data;
   if (g.out.includes(id)) return 'You’re out. Enjoy the show!';
   if (action === 'cap') {
-    if (g.phase !== 'react') return 'There’s nothing to cancel.';
-    const last = g.pending.caps.at(-1) || g.pending.id;
-    if (last === id) return 'You can’t cancel your own card.';
+    if (!g.open) return 'There’s nothing to cancel.';
+    if ((g.open.caps.at(-1) || g.open.id) === id) return 'You can’t cancel your own card.';
     const cap = has(g, id, 'cap');
-    if (!cap) return 'You don’t have a Cap It.';
-    toss(g, id, cap);
-    g.pending.caps.push(id);
-    news(g, { kind: 'cap', id, on: last });
-    return turn(g, 'react', WINDOW);
+    if (!cap) return 'You don’t have a ' + cards.cap.name + '.';
+    return cancel(g, id, cap);
   }
   if (g.phase === 'sip') {
     if (id !== g.pending.target) return 'Wait for them to choose a card.';
     const at = g.hands[id].findIndex(c => c.id === data.card);
     if (action !== 'give' || at < 0) return 'Choose a card to give.';
+    g.open = null;
     return give(g, at);
   }
   if (id !== g.active) return 'Wait for your turn.';
@@ -127,66 +130,94 @@ function submit(g, id, data) {
   if (move.want === 'hand' && !(data.want in cards && data.want !== 'shaken')) return 'Name a card to ask for.';
   if (move.want === 'discard' && !g.discard.some(c => c.type === data.want)) return 'Choose a card from the empties.';
   for (const card of chosen) toss(g, id, card);
-  g.pending = { id, kind: move.kind, types: chosen.map(c => c.type), caps: [],
+  g.pending = null;
+  g.open = { id, kind: move.kind, types: chosen.map(c => c.type), caps: [],
     target: move.target ? data.target : null, want: move.want ? data.want : null };
-  news(g, { ...g.pending, kind: 'play', move: move.kind, caps: undefined });
-  turn(g, 'react', WINDOW);
+  if (move.kind === 'light') {
+    news(g, { kind: 'play', id, move: 'light' });
+    return turn(g, 'react', PAUSE);
+  }
+  g.open.other = copy(g);
+  apply(g);
+}
+
+function cancel(g, id, cap) {
+  const { open } = g;
+  const on = open.caps.at(-1) || open.id;
+  if (open.other) {
+    const now = copy(g);
+    // The spent card leaves both versions of the table, whoever holds it there.
+    for (const side of [now, open.other]) {
+      for (const hand of Object.values(side.hands)) {
+        const at = hand.findIndex(c => c.id === cap.id);
+        if (at >= 0) hand.splice(at, 1);
+      }
+      side.discard.push(cap);
+    }
+    Object.assign(g, open.other);
+    open.other = now;
+  } else toss(g, id, cap);
+  open.caps.push(id);
+  news(g, { kind: 'cap', id, on, move: open.kind, by: open.id, off: open.caps.length % 2 === 1 });
+  turn(g, g.phase, g.phase === 'react' ? PAUSE : 0);
 }
 
 function give(g, at) {
   const { id, target } = g.pending;
-  const card = take(g, target, at);
-  g.hands[id].push(card);
-  g.gift = { from: target, to: id, card };
+  g.gift = { from: target, to: id, card: take(g, target, at) };
+  g.hands[id].push(g.gift.card);
   g.pending = null;
   news(g, { kind: 'given', id, target });
   turn(g, 'turn');
 }
 
-function resolve(g) {
-  const { id, kind, target, want, caps } = g.pending;
-  if (caps.length % 2) {
-    g.pending = null;
-    news(g, { kind: 'capped', id, move: kind });
-    return turn(g, 'turn');
-  }
-  // Caps can empty a hand between the ask and the answer.
-  if (kind === 'sip' && g.hands[target].length) {
-    news(g, { kind: 'choosing', id, target });
+function apply(g) {
+  const { id, kind, target, want } = g.open;
+  if (kind === 'sip') {
+    g.pending = { id, target };
+    news(g, { kind: 'asked', id, target });
     return turn(g, 'sip');
   }
-  if (kind === 'pair' && g.hands[target].length) return give(g, randomInt(0, g.hands[target].length));
-  g.pending = null;
-  if (kind === 'pass') { news(g, { kind: 'passed', id }); return endTurn(g); }
+  if (kind === 'pair') {
+    g.pending = { id, target };
+    return give(g, randomInt(0, g.hands[target].length));
+  }
+  if (kind === 'pass') { endTurn(g); return news(g, { kind: 'passed', id }); }
   if (kind === 'dare') {
     const next = following(g);
     const turns = (g.dared ? g.turns : 0) + 2;
     news(g, { kind: 'dared', id, target: next, turns });
     return begin(g, next, turns, true);
   }
-  if (kind === 'light') {
-    g.peek = g.deck.slice(0, 3).map(c => c.type);
-    news(g, { kind: 'peeked', id });
-  } else if (kind === 'dig') {
+  if (kind === 'dig') {
     mix(g.deck);
     g.peek = null;
     news(g, { kind: 'dug', id });
-  } else if (kind === 'three' || kind === 'five') {
+  } else {
     const from = kind === 'three' ? g.hands[target] : g.discard;
     const at = from.findLastIndex(c => c.type === want);
     if (at >= 0) g.hands[id].push(...from.splice(at, 1));
     news(g, { kind, id, target, want, found: at >= 0 });
-  } else news(g, { kind: 'missed', id, target });
+  }
+  turn(g, 'turn');
+}
+
+function look(g) {
+  const { id, caps } = g.open;
+  const cancelled = caps.length % 2;
+  if (!cancelled) g.peek = g.deck.slice(0, 3).map(c => c.type);
+  g.open = null;
+  news(g, { kind: cancelled ? 'unseen' : 'peeked', id });
   turn(g, 'turn');
 }
 
 // Runs when a countdown ends. In the other phases it is the host moving the
 // game along for someone who has left.
 function advance(g) {
-  if (g.phase === 'react') return resolve(g);
+  if (g.phase === 'react') return look(g);
   if (g.phase === 'turn') return draw(g);
   if (g.phase === 'tap') return hide(g, randomInt(0, g.deck.length + 1));
-  if (g.phase === 'sip') return give(g, randomInt(0, g.hands[g.pending.target].length));
+  if (g.phase === 'sip') { g.open = null; return give(g, randomInt(0, g.hands[g.pending.target].length)); }
   if (g.phase !== 'burst') return;
   if (alive(g).length > 1) return begin(g, following(g), 1, false);
   g.winners = alive(g);
@@ -194,12 +225,13 @@ function advance(g) {
 }
 
 function view(g, me) {
-  const { ids, out, active, turns, event } = g;
+  const { ids, out, active, turns, event, open } = g;
   const visible = { ids, out, active, turns, event,
     held: Object.fromEntries(ids.map(id => [id, g.hands[id].length])),
     left: g.deck.length, shaken: alive(g).length - 1,
     empties: g.discard.map(c => c.type),
-    pending: g.pending };
+    asked: g.pending?.target,
+    open: open && { id: open.id, kind: open.kind, last: open.caps.at(-1) || open.id } };
   if (!me) return visible;
   visible.hand = g.hands[me];
   if (me === active && g.phase === 'turn') visible.peek = g.peek;

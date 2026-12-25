@@ -9,9 +9,12 @@ import Comedy, { CurtainCall } from '../../quiplash/game';
 import Bureau from '../../secret-hitler/game';
 import Dice from '../../liars-dice/game';
 import Farkle, { FarkleWin } from '../../farkle/game';
+import ShookUp, { ShookUpWin } from '../../shook-up/game';
 import Atlas from '../../dixit/game';
 
-const Game = { 'liars-dice': Dice, 'quiplash': Comedy, 'secret-hitler': Bureau, 'dixit': Atlas, 'farkle': Farkle }[game];
+const Game = { 'liars-dice': Dice, 'quiplash': Comedy, 'secret-hitler': Bureau, 'dixit': Atlas, 'farkle': Farkle, 'shook-up': ShookUp }[game];
+// These keep one board on screen all match, so pieces can move between turns.
+const steady = game === 'farkle' || game === 'shook-up';
 const url = base + game + '/';
 const api = document.documentElement.dataset.backend || '';
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase() || '';
@@ -102,7 +105,7 @@ function Ending({ s, send }) {
     names.length > 1 ? 'Shared victory' : names[0] + ' wins!';
   return <div className="ending">
     {game === 'liars-dice' ? <Dice s={s} /> : game === 'quiplash' ? <CurtainCall s={s} /> :
-      game === 'farkle' ? <FarkleWin s={s} /> : <>
+      game === 'farkle' ? <FarkleWin s={s} /> : game === 'shook-up' ? <ShookUpWin s={s} /> : <>
     <Entrance type="slam"><div className="eyebrow">{bureau ? 'Declassified' : 'Final scores'}</div>
       <h1>{title}</h1></Entrance>
     {bureau ? <>
@@ -188,7 +191,8 @@ function Room() {
   useEffect(() => {
     if (menu.current) menu.current.actions = { lobby: () => send('lobby'), fresh: () => send('fresh') };
   }, [!!s]);
-  useEffect(() => { window.scrollTo(0, 0); }, [s?.turn]);
+  // A steady board only jumps to the top for a new player, not after each card.
+  useEffect(() => { window.scrollTo(0, 0); }, [steady ? s?.phase + ':' + s?.active : s?.turn]);
   const act = data => send('act', { ...data, match: s.match, turn: s.turn });
   return <>
     {ended ? <main className="join"><h1>Session ended</h1><a href={url} className="primary">Back to {info.title}</a></main> :
@@ -196,16 +200,15 @@ function Room() {
       <>
         <header>
           <strong>{info.title}</strong><span className="room">{s.code}</span>
-          {/* A countdown would give a farkle away while the dice are still rolling. */}
-          {s.remaining != null && game !== 'farkle' && <Timer key={s.turn} remaining={s.remaining}
+          {/* Farkle's countdown would give a roll away; Shook Up shows its own. */}
+          {s.remaining != null && !steady && <Timer key={s.turn} remaining={s.remaining}
             onSecond={game === 'quiplash' && timed(s) ? seconds => sound.current?.tick(s, seconds) : null} />}
           {tv && <AudioControls s={online ? s : null} sound={sound} />}
           <Rules />
           {tv && <game-menu ref={menu} />}
         </header>
         <main className={'phase ' + s.phase}>
-          {/* Farkle's dice stay on the table from one roll to the next, so its board is kept between turns. */}
-          <motion.div key={game === 'farkle' && s.phase !== 'end' ? s.match : s.match + ':' + s.turn} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
+          <motion.div key={steady && s.phase !== 'end' ? s.match : s.match + ':' + s.turn} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
             {s.phase === 'lobby' ? <Lobby s={s} send={send} /> : s.phase === 'end' ? <Ending s={s} send={send} /> :
               <Game s={s} act={act} />}
           </motion.div>

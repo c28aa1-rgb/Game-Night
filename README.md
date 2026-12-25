@@ -147,6 +147,12 @@ the phones. The next roll is drawn in advance and kept on the server, so the
 host's Undo returns the same dice. Its sounds come from
 `scripts/farkle-sfx.py`, and `games/farkle/PHILOSOPHY.md` covers its look.
 
+Shook Up (`/shook-up`) is an original draw-or-bust card game for 2–10 players in
+the same rooms. Its theme is a placeholder: card names and counts are in
+`games/shook-up/cards.js`, and colors and drawings are in `look.jsx`. Cards take
+effect at once, and the server keeps the table as it was before the last one so
+a Cap It can put it back.
+
 The game folders contain server rules in `engine.js` and round views in
 `game.jsx`. Shared room code and React components live under `games/party/`.
 The TV and each phone receive separate views. A disconnected host gets 12

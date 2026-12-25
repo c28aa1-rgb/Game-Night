@@ -186,6 +186,19 @@ module.exports = [
     basePath: '/farkle',
     type: 'node',
   },
+  {
+    id: 'shook-up',
+    name: 'Shook Up',
+    tagline: 'Grab a soda, dodge the shaken cans, and be the last one dry.',
+    players: '2–10 players · TV + phones',
+    age: '7+',
+    time: '15–25 min',
+    accent: '#FF5A4E',
+    art: '/hub/art/shook-up.webp',
+    status: 'draft',
+    basePath: '/shook-up',
+    type: 'node',
+  },
   // Draft Night (a team picker, opened from the team games) and Karaoke
   // always stay the last two entries. Add new games above this line.
   // scripts/pages.test.cjs checks the order.
