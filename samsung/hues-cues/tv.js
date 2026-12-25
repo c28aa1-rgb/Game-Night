@@ -930,6 +930,7 @@ const siteOf = (url) => {
 
   function render() {
     document.body.dataset.phase = state.phase;
+    for (const menu of document.querySelectorAll('game-menu')) menu.active = state.phase !== 'lobby' && state.phase !== 'game_over';
     renderBanner();
     renderScores();
     measureRail();

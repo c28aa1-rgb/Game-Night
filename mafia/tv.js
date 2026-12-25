@@ -412,6 +412,8 @@ socket.on('game_state', (next) => {
 function render() {
   if (!state) return;
   const phase = state.phase;
+  // The game menu only asks to confirm while a game is underway.
+  for (const menu of document.querySelectorAll('game-menu')) menu.active = phase !== 'lobby' && phase !== 'game_over';
 
   document.body.classList.toggle('is-paused', state.paused);
   document.body.dataset.phase = phase;

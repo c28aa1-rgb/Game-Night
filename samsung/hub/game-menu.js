@@ -7,6 +7,10 @@ class GameMenu extends HTMLElement {
   }
 
   actions = {};
+  // Games set this to false while no game is underway (lobby, final results):
+  // the menu then acts on the first tap instead of asking to confirm. Left
+  // unset, it always asks.
+  active = true;
 
   constructor() {
     super();
@@ -74,7 +78,7 @@ class GameMenu extends HTMLElement {
       item.dataset.label = item.querySelector('span').textContent;
       item.onclick = async () => {
         if (pending) return;
-        if (!item.classList.contains('armed')) {
+        if (this.active && !item.classList.contains('armed')) {
           clear();
           item.classList.add('armed');
           item.querySelector('span').textContent = 'Confirm · ' + item.dataset.label;

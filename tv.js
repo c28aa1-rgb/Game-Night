@@ -1098,6 +1098,8 @@ function joinRoom() {
   socket.emit('register_tv', { code: requested }, ({ code }) => {
     for (const menu of document.querySelectorAll('game-menu')) {
       menu.actions = GameMenu.socketActions(socket, 'return_to_lobby', 'new_room');
+      // Until a game is running (sign-in, lobby) the menu acts on the first tap.
+      if (!state || state.phase === 'lobby' || state.phase === 'game_over') menu.active = false;
     }
     localStorage.setItem(ROOM_KEY, code);
     loadJoinInfo(code);
@@ -1174,6 +1176,8 @@ function render() {
   hideBooting();
 
   HitsterStage.setPhase(state.phase);
+  // The game menu only asks to confirm while a game is underway.
+  for (const menu of document.querySelectorAll('game-menu')) menu.active = state.phase !== 'lobby' && state.phase !== 'game_over';
   if (state.phase !== 'revealing') shownRevealKey = null;
   const inLobby = state.phase === 'lobby';
   el('lobby').hidden = !inLobby;
@@ -1674,3 +1678,10 @@ function escapeHtml(value) {
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
   ));
 }
+
+// Before sign-in and before any game has started, the game menu acts on the
+// first tap; render() switches confirmation back on once a game is running.
+customElements.whenDefined('game-menu').then(() => {
+  if (state && state.phase !== 'lobby' && state.phase !== 'game_over') return;
+  for (const menu of document.querySelectorAll('game-menu')) menu.active = false;
+});
