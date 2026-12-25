@@ -438,5 +438,12 @@ function view(g, me) {
   return visible;
 }
 
-const settings = { packs: {label:'Expansions', min:0, max:(1 << expansions.length)-1, value:0}, deck: { label: 'Deck', min: 0, max: decks.length - 1, value: 0 } };
-module.exports = { settings, min: 2, max: 10, start, submit, advance, view };
+const settings = {
+  picking: { label: 'Choosing a deck', min: 0, max: 1, value: 0 },
+  packs: { label: 'Expansions', min: 0, max: (1 << expansions.length) - 1, value: 0 },
+  deck: { label: 'Deck', min: 0, max: decks.length - 1, value: 0 },
+};
+function resetLobby(settings) {
+  settings.picking = 0;
+}
+module.exports = { settings, resetLobby, min: 2, max: 10, start, submit, advance, view };

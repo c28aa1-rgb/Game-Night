@@ -42,46 +42,128 @@ export function Card({ type, small }) {
   </span>;
 }
 
-export function DeckPicker({ s, send }) {
+// Three real cards from each edition, in display order. Keep the scene the
+// same on every device, even if someone joins halfway through selection.
+const covers = [
+  ['#0b483f', '#e9aa4d', 'tap', 'grape', 'cap'],
+  ['#492577', '#ff7c9e', 'targeted', 'feral', 'alter'],
+  ['#773120', '#ffc34b', 'implode', 'bark', 'reverse'],
+  ['#3f1c42', '#ff8960', 'god', 'arm', 'devil'],
+  ['#113e47', '#a6ed62', 'deeper', 'zombie', 'clone'],
+  ['#183e74', '#6ce1ef', 'grape', 'swamp', 'toast'],
+  ['#30345f', '#dac593', 'grape', 'toast', 'pickle'],
+  ['#711e43', '#f8ad9c', 'cap', 'pickle', 'dig'],
+  ['#6d2126', '#f88448', 'targeted', 'dare', 'superSkip'],
+  ['#352967', '#dbabff', 'swap', 'vision', 'light'],
+  ['#66254d', '#ffaf45', 'superSkip', 'bomb', 'targeted'],
+];
+const packArt = ['implode', 'streak', 'bark'];
+const wrap = index => (index + decks.length) % decks.length;
+const number = index => String(index + 1).padStart(2, '0');
+const theme = index => ({ '--scene': covers[index][0], '--flash': covers[index][1] });
+
+function Showcase({ index }) {
+  const art = covers[index].slice(2);
+  return <div className="ek-showcase" aria-hidden="true">
+    <svg viewBox="0 0 500 410" className="ek-rays">
+      <circle cx="250" cy="205" r="177" fill="none" stroke="currentColor" strokeDasharray="2 6" strokeWidth="2" />
+      <circle cx="250" cy="205" r="187" fill="none" stroke="currentColor" opacity=".5" />
+      <path fill="currentColor" d="M249 6l24 62 47-45-7 64 70-44-23 72 96-49-50 82 78-8-63 58 73 32-77 22 64 46-96-1 30 62-75-39 8 64-58-35-38 55-33-56-55 47 9-79-98 51 42-76-97 16 64-66-77-8 66-44-67-38 85-8-60-70 99 30-24-59 75 34-4-61 50 47Z" />
+      <path fill="#fff2bb" d="M83 5q2 37 32 40-30 3-32 40-4-37-33-40Q79 42 83 5M448 292q2 34 30 37-28 3-30 37-3-34-30-37 27-3 30-37M423 36l5 16 16 5-16 5-5 16-5-16-16-5 16-5Z" />
+    </svg>
+    {art.map(type => <div key={type}><Card type={type}/></div>)}
+  </div>;
+}
+
+function DeckStage({ s, send, need, tv, qr, owner }) {
   const dialog = useRef();
-  const current = s.settings.deck ?? 0;
-  const [packs, setPacks] = useState(s.settings.packs || 0);
-  const [index, choose] = useState(current);
-  const players = Math.max(2, s.players.length);
+  const { deck: index, packs = 0 } = s.settings;
+  const deck = decks[index];
+  const players = Math.max(s.min, s.players.length);
   const counts = composition(index, players, packs);
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
-  if (!s.me || s.host !== s.me) return <p className="su-selected">{decks[current].name}{expansions.map((pack,i) => (s.settings.packs & (1 << i)) ? ' + ' + pack.name.split(' ')[0] : '')}</p>;
-  return <>
-    <button className="minor su-picker" onClick={() => { choose(current); setPacks(s.settings.packs || 0); dialog.current.showModal(); }}>
-      {decks[current].name}{s.settings.packs ? " + expansions" : ""}　▾
-    </button>
-    <dialog ref={dialog} className="su-recipes" aria-label="Choose a deck">
-      <div className="su-recipe-head">
-        <h2>Choose a deck</h2>
-        <button className="minor" onClick={() => dialog.current.close()}>Cancel</button>
+  const update = change => send('settings', change);
+  const choose = i => update({ deck: wrap(i) });
+  const selected = i => !!(packs & (1 << i));
+  const summary = total + ' cards for ' + players + ' players';
+  const addons = expansions.map((pack, i) => selected(i) &&
+    <span key={pack.name}><Card type={packArt[i]}/>{pack.name}</span>);
+
+  if (tv) return <section className="ek-show" style={theme(index)}>
+    <div className="ek-show-top">
+      <span><Crest/> Choosing a deck</span>
+      <span>{s.players.length} of {s.max} seated</span>
+    </div>
+    <div className="ek-feature" key={index}>
+      <div>
+        <div className="ek-index">{index >= 8 ? 'House mix' : 'Edition'}　{number(index)} / {decks.length}</div>
+        <h1>{deck.name}</h1>
+        <p>{deck.description}</p>
+        <b>{summary}</b>
+        {!!packs && <div className="ek-addons">{addons}</div>}
       </div>
-      <select aria-label="Base deck" value={index} onChange={e => choose(Number(e.target.value))}>
-        {decks.map((deck,i) => <option key={deck.name} value={i}>{deck.name}</option>)}
-      </select>
-      <p>{decks[index].description}</p>
-      <div className="su-options" role="group" aria-label="Optional expansions">{expansions.map((pack,i) =>
-        <button key={pack.name} aria-pressed={!!(packs & (1 << i))} onClick={() => setPacks(packs ^ (1 << i))}>
-          {pack.name}
-        </button>)}</div>
-      <b aria-live="polite">{total} cards for {players} players</b>
-      <div className="su-list" key={index + '-' + packs}>
-        <p>The deck adjusts as players join.{counts.god ? ' Godcat and Devilcat start on the side.' : ''} These descriptions explain our house rules.</p>{order.filter(type => counts[type]).map(type =>
-        <div key={type}>
-          <Card type={type} />
-          <div><strong>{cards[type].name}</strong>
-            <p>{cards[type].help || flavorHelp}</p></div>
-        </div>)}</div>
-      <button className="primary" onClick={async () => {
-        const result = await send('settings', { deck: index, packs });
-        if (result?.ok) dialog.current?.close();
-      }}>Use {decks[index].name}</button>
-    </dialog>
-  </>;
+      <Showcase index={index}/>
+    </div>
+    <footer>
+      <div className="ek-reel">{[-2,-1,0,1,2].map(offset => {
+        const i = wrap(index + offset);
+        return <div key={i} aria-current={!offset} style={theme(i)}>
+          <Card type={covers[i][3]}/><span>{decks[i].name}</span>
+        </div>;
+      })}</div>
+      {s.players.length < s.max && <img alt="Scan to join" src={qr}/>}
+    </footer>
+  </section>;
+
+  return <section className="ek-pick" style={theme(index)}>
+    {owner ? <div className="ek-browse">
+      <button className="minor" onClick={() => update({ picking: 0 })}>‹ Lobby</button>
+      <label>All decks ▾
+        <select aria-label="Base deck" value={index} onChange={e => choose(Number(e.target.value))}>
+          {decks.map((d, i) => <option key={d.name} value={i}>{d.name}</option>)}
+        </select>
+      </label>
+    </div> : <div className="ek-kicker">Host is choosing a deck</div>}
+    <div className="ek-cover">
+      <div className="ek-index">Deck {number(index)} / {decks.length}</div>
+      <Showcase key={index} index={index}/>
+      {owner && <>
+        <button aria-label="Previous deck" onClick={() => choose(index - 1)}>‹</button>
+        <button aria-label="Next deck" onClick={() => choose(index + 1)}>›</button>
+      </>}
+      <h1 aria-live="polite">{deck.name}</h1>
+      <p>{deck.description}</p>
+    </div>
+    {owner ? <>
+      <div className="ek-pack-label">Add expansions <small>Optional</small></div>
+      <div className="su-options" role="group" aria-label="Optional expansions">
+        {expansions.map((pack, i) =>
+          <button key={pack.name} aria-pressed={selected(i)} onClick={() => update({ packs: packs ^ (1 << i) })}>
+            <Card type={packArt[i]}/>{pack.name.split(' ')[0]}
+          </button>)}
+      </div>
+      <button className="ek-inspect" onClick={() => dialog.current.showModal()}>
+        <span aria-live="polite">{summary}</span><strong>View cards ›</strong>
+      </button>
+      <dialog ref={dialog} className="su-recipes" aria-label="Cards in this deck">
+        <div className="su-recipe-head">
+          <h2>{deck.name}</h2>
+          <button className="minor" onClick={() => dialog.current.close()}>Done</button>
+        </div>
+        <div className="su-list">
+          <p>The mix adjusts as players join.{counts.god ? ' Godcat and Devilcat start on the side.' : ''} These descriptions explain our house rules.</p>
+          {order.filter(type => counts[type]).map(type => <div key={type}>
+            <Card type={type}/>
+            <div><strong>{cards[type].name}</strong><p>{cards[type].help || flavorHelp}</p></div>
+          </div>)}
+        </div>
+      </dialog>
+      <div className="ek-deal"><button className="primary" disabled={!!need} onClick={() => send('start')}>{need || 'Deal cards'}</button></div>
+    </> : <>
+      {!!packs && <div className="ek-addons">{addons}</div>}
+      <p>{need || 'Waiting for the host to deal'}</p>
+    </>}
+  </section>;
 }
 
 export function Crest() {
@@ -106,6 +188,7 @@ export function Seat({ index }) {
 
 export function KittenLobby({ s, send, need, host, qr, tv }) {
   const owner = s.me && s.me === s.host;
+  if (s.settings.picking) return <DeckStage {...{s, send, need, tv, qr, owner}}/>;
   return <div className="ek-lobby">
     {tv && <section className="ek-invite">
       <Fan/><div className="ek-kicker">Scan to join</div>
@@ -119,9 +202,10 @@ export function KittenLobby({ s, send, need, host, qr, tv }) {
         <Seat index={i}/><span>{p.name}</span><small>{!p.connected?'Away':s.host===p.id?'Host':''}</small>
       </li>)}</ol> : <Fan/>}
       {!s.players.length && <p>Join on your phone. The first player hosts.</p>}
-      {s.options?.deck && <DeckPicker s={s} send={send}/>}
-      {owner ? <button className="primary" disabled={!!need} onClick={() => send('start')}>{need || 'Start game'}</button>
-        : host && <p>{need || host+' starts the game'}</p>}
+      {owner && (s.options?.picking
+        ? <button className="primary su-picker" onClick={() => send('settings', { picking: 1 })}>Choose a deck　›</button>
+        : <button className="primary" disabled={!!need} onClick={() => send('start')}>{need || 'Start game'}</button>)}
+      {!owner && host && <p>{need || host + (s.options?.picking ? ' chooses the deck' : ' starts the game')}</p>}
     </section>
   </div>;
 }

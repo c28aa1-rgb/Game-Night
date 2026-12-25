@@ -112,7 +112,8 @@ function mixer(ctx, initial, onFailure) {
     if (!s || ctx.state !== 'running' || document.hidden) return stop();
     if (comedy && !s.reading && s.prompt) s = { ...s, reading: readingFor(s.prompt) };
     const count = s.phase === 'lobby' ? s.players.length : (s.ready || s.picked)?.length || 0;
-    const key = stageKey(s);
+    const preview = s.phase === 'lobby' && s.settings?.picking;
+    const key = stageKey(s) + (preview ? ':' + s.settings.deck + ':' + s.settings.packs : '');
     if (scene?.key === key) {
       if (count > scene.count && options.effects) scene.sound(s.phase === 'lobby' ? 'join' : 'ready', s);
       scene.count = count;
@@ -144,6 +145,7 @@ function mixer(ctx, initial, onFailure) {
     lastStage = key;
     if (s.phase === 'lobby') {
       lastReveal = null;
+      if (preview && options.effects) scene.sound('browse', s);
       if (comedy && options.voice) {
         clip('intro1');
         play('soundcheck', .25);

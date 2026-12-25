@@ -159,7 +159,11 @@ export function instruments(ctx, bus, game, load) {
         hit(4300 * pitch, t, .19, .31, 'noise', 720);
         hit(480 * pitch, t + .048, .1, .21, 'triangle', 180);
       }
-      if (!kind || kind === 'dug') {
+      if (cue === 'browse') {
+        flick(0, .85);
+        flick(.055, 1.15);
+        bells([60 + [0, 2, 4, 7, 9][s.settings.deck % 5]], .09);
+      } else if (!kind || kind === 'dug') {
         for (let i = 0; i < 8; i++) flick(i * .054, .8 + .08 * (i % 4));
         stamp(.46);
       } else if (kind === 'end') {

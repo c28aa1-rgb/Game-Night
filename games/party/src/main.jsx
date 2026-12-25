@@ -200,7 +200,8 @@ function Room() {
     if (menu.current) menu.current.active = !!s && s.phase !== 'lobby' && s.phase !== 'end';
   }, [s?.phase, !!s]);
   // A steady board only jumps to the top for a new player, not after each card.
-  useEffect(() => { window.scrollTo(0, 0); }, [steady ? s?.phase + ':' + s?.active : s?.turn]);
+  useEffect(() => { window.scrollTo(0, 0); }, [steady ? s?.phase + ':' + s?.active + ':' + s?.settings?.picking : s?.turn]);
+  const picking = s?.phase === 'lobby' && s.settings?.picking;
   const act = data => send('act', { ...data, match: s.match, turn: s.turn });
   return <>
     {ended ? <main className="join"><h1>Session ended</h1><a href={url} className="primary">Back to {info.title}</a></main> :
@@ -215,7 +216,7 @@ function Room() {
           <Rules />
           {tv && <game-menu ref={menu} />}
         </header>
-        <main className={'phase ' + s.phase}>
+        <main className={'phase ' + (picking ? 'picking' : s.phase)}>
           <motion.div key={steady && s.phase !== 'end' ? s.match : s.match + ':' + s.turn} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
             {s.phase === 'lobby' ? <Lobby s={s} send={send} /> : s.phase === 'end' ? <Ending s={s} send={send} /> :
               <Game s={s} act={act} />}

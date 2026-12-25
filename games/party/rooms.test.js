@@ -42,7 +42,22 @@ for (const id of games) test(id + ' · TV key, private seats, host authority, re
   assert.ok((await emit(c,'transfer_host',target)).error);
   assert.ok((await emit(a,'transfer_host',target)).ok);
   assert.ok((await emit(a,'start')).error);
+  if (id === 'exploding-kittens') {
+    const preview = { picking: 1, deck: 4, packs: 5 };
+    assert.ok((await emit(a, 'settings', preview)).error);
+    assert.ok((await emit(tv, 'settings', preview)).error);
+    const synced = once(tv, 'state', { signal: AbortSignal.timeout(2500) });
+    assert.ok((await emit(b, 'settings', preview)).ok);
+    const [state] = await synced;
+    assert.deepEqual(state.settings, preview);
+    assert.equal(state.match, undefined);
+    assert.equal(state.hand, undefined);
+  }
   assert.ok((await emit(b,'start')).ok);
+  if (id === 'exploding-kittens') {
+    assert.ok(b.state.hand.some(c => c.type === 'zombie'));
+    assert.ok((await emit(b, 'settings', { deck: 1 })).error);
+  }
   const { match, turn } = b.state;
   assert.ok(match);
   assert.ok((await emit(b,'act',{match,turn:turn-1,action:'advance'})).error);
@@ -62,6 +77,9 @@ for (const id of games) test(id + ' · TV key, private seats, host authority, re
   assert.ok((await emit(phone,'kick_player',{ playerId:c.state.me })).ok);
   await kicked;
   assert.equal(phone.state.phase,'lobby');
+  if (id === 'exploding-kittens') {
+    assert.deepEqual(phone.state.settings, { picking: 0, deck: 4, packs: 5 });
+  }
   assert.equal(phone.state.players.length, phones.length - 1);
   assert.ok((await emit(phone,'fresh')).error);
   const fresh = await emit(display,'fresh');

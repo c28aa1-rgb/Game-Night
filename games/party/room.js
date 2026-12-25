@@ -101,6 +101,7 @@ module.exports = function install(id, rules) {
   // A removed seat cannot safely be reassigned a hidden hand or a faction.
   function remove(room, player) {
     room.players = room.players.filter(p => p !== player);
+    if (room.game) rules.resetLobby?.(room.settings);
     room.game = null;
     broadcast(room);
   }
@@ -162,6 +163,7 @@ module.exports = function install(id, rules) {
     on('lobby', () => {
       if (!current() || (room.tv !== socket.id && seat()?.id !== room.hostId)) return 'Only the TV or host can reset.';
       room.game = null;
+      rules.resetLobby?.(room.settings);
       broadcast(room);
     });
 
