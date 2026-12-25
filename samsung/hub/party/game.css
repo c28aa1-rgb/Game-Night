@@ -705,36 +705,40 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 [data-game=farkle][data-page=play] main.phase{align-content:start;padding:1rem 0 2rem}
 @media(max-width:800px){.fk-cover,[data-page=tv] .fk-board{grid-template-columns:minmax(0,1fr)}.fk-cover{gap:1.8rem}}
 
-/* Shook Up: a cold blue cooler, cards like can labels. Placeholder theme. */
-[data-game=shook-up]{--font:Bricolage,Arial,sans-serif;--gold:#ffe14d;--second:#ff8a7f;--ink:#05293a;--tone:#0b4a63;--cream:#f1fbfa;--shape:1.02;--radius:12px;
-  --stage:repeating-linear-gradient(90deg,#0b526d 0 9vw,#0a4c66 9vw 18vw)}
-[data-game=shook-up] body:before{background:var(--stage)}
-[data-game=shook-up] body{overflow-x:clip}
-[data-game=shook-up] :is(h1,h2,p,li){text-shadow:none}
-[data-game=shook-up] :is(.eyebrow,.facts,.back,small){letter-spacing:.02em;text-transform:none}
-[data-game=shook-up] .opening .poster{max-width:min(82vw,460px);margin:auto}
-.su-card{--w:min(9.5vw,17vh);display:grid;grid-template-rows:1fr auto;width:var(--w);aspect-ratio:.72;border-radius:calc(var(--w)*.09);background:#f1fbfa;color:#fff;overflow:hidden;box-shadow:0 .25em .7em #02192599}
-.su-card svg{width:100%;height:100%;min-height:0;padding:6%;background:color-mix(in srgb,var(--card) 26%,#fff)}
-.su-card .line{fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
-.su-card svg:has(.line){background:color-mix(in srgb,var(--card) 62%,#fff)}
-.su-card b{background:var(--card);font:700 calc(var(--w)*.125)/1.1 var(--font);padding:.5em .2em;text-align:center;min-height:2.9em;display:grid;place-content:center}
+/* Exploding Kittens — printed cards on a dark red tabletop. */
+[data-game=exploding-kittens]{--font:Bricolage,Arial,sans-serif;--gold:#ffd055;--second:#78e4de;--ink:#1c1218;--tone:#36151e;--cream:#fff6df;--shape:1.02;--radius:12px;
+  --stage:radial-gradient(#13030738 1px,transparent 1px) 0 0/5px 5px,radial-gradient(ellipse at 50% 30%,#98252b,#50121e 68%,#250e16)}
+[data-game=exploding-kittens] body:before{background:var(--stage)}
+[data-game=exploding-kittens] body{overflow-x:clip}
+[data-game=exploding-kittens] :is(.eyebrow,.facts,.back,small){letter-spacing:.02em;text-transform:none}
+[data-game=exploding-kittens] .opening .poster{max-width:min(82vw,460px);margin:auto}
+[data-game=exploding-kittens] .poster{outline:3px solid #1c1218;box-shadow:0 8px #1c1218,0 18px 40px #0005}
+[data-game=exploding-kittens] header strong{font:400 1.1rem/1.02 Bowlby,sans-serif;text-transform:uppercase;color:var(--cream)}
+[data-game=exploding-kittens][data-page=play] header strong{font-size:.85rem;max-width:7.4em}
+.su-card{--w:min(9.5vw,17vh);display:grid;place-items:center;position:relative;width:var(--w);aspect-ratio:.71;border-radius:calc(var(--w)*.06);background:#fff9ed;color:var(--card);overflow:hidden;box-shadow:0 .24em .6em #14000788,inset 0 0 0 2px #fff9ed,inset 0 0 0 3px var(--card)}
+.su-card img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:contain}
+.su-card b{font:900 clamp(9px,calc(var(--w)*.115),27px)/1.1 var(--font);text-align:center;text-transform:uppercase;text-wrap:balance;overflow-wrap:anywhere;padding:5%}
+.su-pile i:last-of-type{background:repeating-linear-gradient(45deg,#a6252a 0 6px,#bc3036 6px 12px);outline:2px solid #fff5dc;outline-offset:-.75em}
+.su-pile strong{color:#fff6df;text-shadow:0 .055em #48151e}
+.su-pile strong:before{content:"✦";font-size:.38em;color:var(--gold)}
+.su-pile strong:after{content:"DRAW";font:900 .22em/1.4 DM,sans-serif;letter-spacing:.12em}
 .su-table{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:4vw;align-items:center;width:min(92vw,1700px);margin:auto}
 .su-center{display:grid;gap:2vh;justify-items:center;min-width:0}
 .su-center h2{font-size:clamp(2rem,min(4.6vw,8vh),6rem);max-width:100%}
 .su-piles{position:relative;display:grid;grid-template-columns:auto auto;justify-content:space-evenly;width:100%;align-items:end;margin-top:3vh}
-.su-cooler,.su-empties{display:grid;justify-items:center;gap:1.4vh;font-weight:700;font-size:clamp(.95rem,1.4vw,1.8rem)}
+.su-deck,.su-discard{display:grid;justify-items:center;gap:1.4vh;font-weight:700;font-size:clamp(.95rem,1.4vw,1.8rem)}
 .su-pile,.su-fan{--w:min(15.5vw,28vh);width:var(--w);aspect-ratio:.72;position:relative}
-.su-pile i{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:calc(var(--w)*.09);background:#ff5a4e;border:calc(var(--w)*.045) solid #f1fbfa;transform:translateY(calc(var(--i)*-3%));box-shadow:0 .1em .3em #02192599}
+.su-pile i{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:calc(var(--w)*.09);background:#ff5a4e;border:calc(var(--w)*.045) solid #f1fbfa;transform:translateY(calc(var(--i)*-3%));box-shadow:0 .1em .3em #170a1199}
 .su-pile strong{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-content:center;font:700 calc(var(--w)*.46)/1 var(--font);transform:translateY(-8%)}
 .su-fan{margin-left:calc(var(--w)*.74)}
-.su-empties>span{padding-left:calc(min(15.5vw,28vh)*.74)}
+.su-discard>span{padding-left:calc(min(15.5vw,28vh)*.74)}
 .su-fan>*{position:absolute;top:0;right:0;bottom:0;left:0}
 .su-fan>i{border:3px dashed #ffffff66;border-radius:calc(var(--w)*.09)}
 .su-fan .su-card{--w:inherit;width:100%}
 .su-story{font-weight:600;min-height:1.45em}
 .su-wait{color:var(--gold);font-weight:700;min-height:2em;font-size:clamp(.95rem,1.3vw,1.6rem)}
 .su-players{list-style:none;margin:0;padding:0;display:grid;gap:min(1vh,.7rem);width:100%;text-align:left;font-size:clamp(1rem,min(1.7vw,3vh),2.2rem)}
-.su-players li{display:flex;align-items:baseline;gap:.6em;padding:.42em .8em;border-radius:var(--radius);background:#063349;font-weight:700}
+.su-players li{display:flex;align-items:baseline;gap:.6em;padding:.42em .8em;border-radius:var(--radius);background:#2b101beb;font-weight:700}
 .su-players span{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .su-players b,.su-players em{font-style:normal;white-space:nowrap;font-size:.82em}
 .su-players .active{background:var(--gold);color:var(--ink)}
@@ -742,8 +746,8 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-players .out span{text-decoration:line-through}
 .su-splash{position:absolute;top:-4vh;right:0;bottom:-4vh;left:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:2vh}
 .su-splash .su-card{--w:min(15vw,27vh)}
-.su-splash strong{font:700 clamp(2rem,min(5vw,9vh),6rem)/1 var(--font);background:#c4162a;color:#fff;padding:.25em .5em;border-radius:var(--radius);box-shadow:0 .1em .4em #021925}
-.su-table.burst :is(.su-cooler,.su-empties){opacity:.25}
+.su-splash strong{font:700 clamp(2rem,min(5vw,9vh),6rem)/1 var(--font);background:#c4162a;color:#fff;padding:.25em .5em;border-radius:var(--radius);box-shadow:0 .1em .4em #170a11}
+.su-table.burst :is(.su-deck,.su-discard){opacity:.25}
 .su-win{display:grid;gap:4vh;justify-items:center;width:min(92vw,720px);margin:auto}
 .su-win h1{color:var(--gold)}
 .su-win:has(.wide){width:min(92vw,1300px)}
@@ -758,16 +762,16 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-hand .su-card{--w:min(21.5vw,108px);width:100%}
 .su-hand button[aria-pressed=true]{transform:translateY(-6px);outline:4px solid var(--gold);outline-offset:1px}
 .su-choose{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}
-.su-choose button{background:var(--card,#063349);color:#fff;min-height:46px;padding:.5em .85em}
+.su-choose button{background:var(--card,#2b101beb);color:#fff;min-height:46px;padding:.5em .85em}
 .su-choose button[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:2px}
 .su-choose button:disabled{opacity:.45}
-.su-actions{position:sticky;bottom:0;z-index:5;display:flex;gap:.7rem;width:100%;padding:.7rem 0 max(.7rem,env(safe-area-inset-bottom));background:#0a4c66}
+.su-actions{position:sticky;bottom:0;z-index:5;display:flex;gap:.7rem;width:100%;padding:.7rem 0 max(.7rem,env(safe-area-inset-bottom));background:#45121d}
 .su-actions>*{flex:1;min-height:58px;font:700 1.1rem/1.1 var(--font)}
 .su-play{background:#ff5a4e;color:#2b0502}
-.su-play:disabled{background:#063349;color:#9fc3cf}
+.su-play:disabled{background:#2b101beb;color:#c5a9ae}
 .su-cap{display:grid;gap:.1em;width:100%;background:#d8342c;color:#fff;padding:.7em;border:3px solid #fff}
 .su-cap b{font:700 1.45rem/1.1 var(--font)}
-.su-panel{display:grid;gap:.8rem;width:100%;padding:1rem;border-radius:var(--radius);background:#063349}
+.su-panel{display:grid;gap:.8rem;width:100%;padding:1rem;border-radius:var(--radius);background:#2b101beb}
 .su-panel output{font:700 1.3rem/1.2 var(--font);color:var(--gold)}
 .su-panel input{padding:0;accent-color:var(--gold);min-height:44px}
 .su-row{display:flex;gap:.6rem}.su-row>*{flex:1}
@@ -775,7 +779,12 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-peek .su-card{--w:min(23vw,104px)}
 .su-status{display:grid;grid-template-columns:1fr 1fr;gap:1rem;width:100%;margin-top:.6rem}
 .su-phone :is(.su-pile,.su-fan){--w:84px}
-.su-phone .su-empties>span{padding-left:62px}
-.su-phone :is(.su-cooler,.su-empties){font-size:.9rem}
-[data-game=shook-up][data-page=play] main.phase{align-content:start;padding:1rem 0 2rem}
+.su-phone .su-discard>span{padding-left:62px}
+.su-phone :is(.su-deck,.su-discard){font-size:.9rem}
+[data-game=exploding-kittens][data-page=play] main.phase{align-content:start;padding:1rem 0 2rem}
 @media(max-width:800px){[data-page=tv] .su-table{grid-template-columns:minmax(0,1fr)}}
+.su-guide{margin:1em 0;text-align:center}
+.su-guide summary{cursor:pointer;color:var(--gold);font-weight:800;padding:.7em}
+.su-guide select{display:block;width:100%;font:inherit;color:#25101a;background:#fff9ed;padding:.6em;border-radius:.5em}
+.su-guide small{display:block;margin:.6em}
+.su-guide img{display:block;margin:auto;max-height:52vh;max-width:100%;border-radius:5%}
