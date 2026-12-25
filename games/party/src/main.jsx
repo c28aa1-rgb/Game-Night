@@ -1,3 +1,4 @@
+import { DeckPicker } from '../../exploding-kittens/look';
 import { Landing, Opening, PhonePass, theme } from './entry';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState, useRef } from 'react';
@@ -87,6 +88,7 @@ function Lobby({ s, send }) {
 // Host settings such as starting dice: a stepper for the host, a note for everyone else.
 function Settings({ s, send }) {
   if (!s.options) return null;
+  if (game === 'exploding-kittens') return <DeckPicker s={s} send={send} />;
   return <div className="settings">{Object.entries(s.options).map(([key, option]) => {
     const value = s.settings?.[key] ?? option.value;
     return own(s) ? <div className="stepper" key={key}>

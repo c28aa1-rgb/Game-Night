@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { nameOf, own, tv, Timer } from '../party/src/common';
 import { buzz } from '../party/src/haptics';
-import { cards, order, flavorHelp, play } from './cards';
+import { cards, order, composition, flavorHelp, play } from './cards';
 import { Card, color } from './look';
 
-const askable = order.filter(type => type !== 'shaken');
+
 const label = { pair: 'pair', three: 'three of a kind', five: 'five different cards' };
 const called = kind => cards[kind]?.name || label[kind];
 const count = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
@@ -30,7 +30,7 @@ function story(s) {
     case 'passed': return a + ' skipped a turn.';
     case 'dared': return a + ' attacked ' + b + ' · ' + e.turns + ' turns.';
     case 'dug': return a + ' shuffled the deck.';
-    case 'peeked': return a + ' looked at the next three cards.';
+    case 'peeked': return a + ' looked at ' + count(e.count, 'card') + '.';
     case 'unseen': return a + ' didn’t get to look.';
     case 'three': return a + ' asked ' + b + ' for ' + cards[e.want].name + (e.found ? ' and got it.' : '. No luck.');
     case 'five': return a + ' took ' + cards[e.want].name + ' from the discard pile.';
@@ -81,10 +81,19 @@ function DiscardPile({ s }) {
   </div>;
 }
 
-function Hand({ s, picked, tap, usable = () => true }) {
-  const sorted = [...s.hand].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
-  return <div className="su-hand" role="group" aria-label="Your hand">{sorted.map(card => <button key={card.id} aria-pressed={picked.includes(card.id)}
-    disabled={!usable(card)} onClick={() => tap(card.id)}><Card type={card.type} /></button>)}</div>;
+function Hand({ s, picked, tap, multiple = false }) {
+  return <><div className="su-count">Your hand · {count(s.hand.length, "card")}</div><div className="su-hand" role="group" aria-label="Your hand">{order.map(type => {
+    const stack = s.hand.filter(card => card.type === type);
+    if (!stack.length) return null;
+    const selected = stack.filter(card => picked.includes(card.id)).length;
+    const total = stack.length;
+    return <button key={type} aria-pressed={selected > 0} className={total > 1 ? 'stack' : ''}
+      aria-label={cards[type].name + ', ' + total + ' held, ' + selected + ' selected'}
+      onClick={() => multiple ? tap(stack, selected) : tap(stack[0].id)}>
+      <Card type={type} />
+      {total > 1 && <span className="su-quantity">{selected ? selected + '/' + total : '×' + total}</span>}
+    </button>;
+  })}</div></>;
 }
 
 function Hide({ s, act }) {
@@ -109,26 +118,32 @@ function Turn({ s, act }) {
   useEffect(() => { pick([]); aim(null); ask(null); }, [s.turn]);
   const chosen = picked.map(id => s.hand.find(c => c.id === id)).filter(Boolean);
   const move = play(chosen.map(c => c.type));
-  const wanted = move?.want === 'hand' ? askable : move?.want === 'discard' ? order.filter(type => s.empties.includes(type)) : [];
+  const counts = composition(s.settings?.deck, s.ids.length);
+  const wanted = move?.want === 'hand' ? order.filter(type => type !== 'shaken' && counts[type]) : move?.want === 'discard' ? order.filter(type => s.empties.includes(type)) : [];
   const ready = move && (!move.target || target) && (!move.want || wanted.includes(want));
   const only = chosen.length === 1 && cards[chosen[0].type];
-  const hint = !chosen.length ? 'Play as many cards as you like, then draw a card to end your turn.' :
+  const hint = !chosen.length ? 'Tap a stack again for a pair or triple. Draw to end your turn.' :
     only ? only.flavor ? flavorHelp : only.help : move?.kind === 'pair' ? 'Steal a random card.' :
     move?.kind === 'three' ? 'Name a card. If they have it, it’s yours.' :
     move?.kind === 'five' ? wanted.length ? 'Take any card from the discard pile.' : 'No cards discarded yet.' : 'Those cards don’t do anything together.';
-  function tap(id) {
-    pick(picked.includes(id) ? picked.filter(n => n !== id) : [...picked, id].slice(-5));
+  function tap(stack, selected) {
+    const other = chosen.filter(card => card.type !== stack[0].type);
+    // Pairs and triples use distinct card IDs. Five-card combos require five different types.
+    const limit = Math.min(3, stack.length, 5 - other.length);
+    if (!limit) return;
+    pick([...other, ...stack.slice(0, selected < limit ? selected + 1 : 0)].map(card => card.id));
     ask(null);
   }
   return <>
     {s.peek && <section className="su-panel su-peek"><p>Next cards, starting from the top</p>
       <div>{s.peek.map((type, i) => <Card key={i} type={type} small />)}</div></section>}
-    <Hand s={s} picked={picked} tap={tap} />
+    <Hand s={s} picked={picked} tap={tap} multiple />
     <p className="su-hint" aria-live="polite">{only && <strong>{only.name} · </strong>}{hint}</p>
     {move?.target && <div className="su-choose" role="group" aria-label="Choose a player">{s.ids.filter(id => id !== s.me && !s.out.includes(id)).map(id =>
-      <button key={id} aria-pressed={target === id} disabled={!s.held[id]} onClick={() => aim(id)}>{nameOf(s, id)} <small>{s.held[id]}</small></button>)}</div>}
+      <button key={id} aria-pressed={target === id} disabled={move.kind !== 'targeted' && !s.held[id]} onClick={() => aim(id)}>{nameOf(s, id)} <small>{s.held[id]}</small></button>)}</div>}
     {move?.want && <div className="su-choose" role="group" aria-label="Choose a card">{wanted.map(type =>
       <button key={type} aria-pressed={want === type} style={{ '--card': color(type) }} onClick={() => ask(type)}>{cards[type].name}</button>)}</div>}
+    {chosen.length > 0 && <button className="su-clear" onClick={() => { pick([]); aim(null); ask(null); }}>Clear selection · {chosen.length}</button>}
     <div className="su-actions">
       <button className="su-play" disabled={!ready} onClick={() => act({ action: 'play', cards: picked, target, want })}>
         {move ? 'Play ' + called(move.kind) : 'Play'}</button>
@@ -169,7 +184,7 @@ function Phone({ s, act }) {
   return <section className="su-phone" data-active={mine && !out}>
     <h2>{headline(s)}{mine && s.turns > 1 && s.phase === 'turn' && <small>{s.turns} turns to take</small>}</h2>
     <p key={s.event?.n} className="su-story" aria-live="polite">{story(s)}</p>
-    {!out && <div className="su-count">Your hand · {count(s.hand.length, "card")}</div>}
+
     <Nope s={s} act={act} />
     {s.phase === 'react' && <p className="su-wait">Anyone can cancel this. <Timer key={s.turn} remaining={s.remaining} /></p>}
     {out ? <p className="su-hint">You’re out. Watch the table to see who survives.</p> :
@@ -178,7 +193,6 @@ function Phone({ s, act }) {
       s.phase === 'turn' && mine ? <Turn s={s} act={act} /> :
       <><Hand s={s} picked={[look]} tap={id => see(id === look ? null : id)} />
         <p className="su-hint">{peeked ? cards[peeked.type].name + " · " + (cards[peeked.type].help || flavorHelp) : 'Tap a card to see what it does.'}</p></>}
-    <Players s={s} />
     {offline && own(s) && waiting !== s.me && ['turn', 'tap', 'sip'].includes(s.phase) &&
       <button className="minor" onClick={() => act({ action: 'advance' })}>Move on without {nameOf(s, waiting)}</button>}
   </section>;

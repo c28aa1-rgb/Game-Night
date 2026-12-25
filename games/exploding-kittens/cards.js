@@ -15,6 +15,11 @@ const cards = {
   pickle: { name: 'Hairy Potato Cat', count: 4, flavor: true },
   toast: { name: 'Beard Cat', count: 4, flavor: true },
   swamp: { name: 'Rainbow-Ralphing Cat', count: 4, flavor: true },
+  superSkip: { name: 'Super Skip', count: 0, help: 'End all your remaining turns without drawing.' },
+  targeted: { name: 'Targeted Attack', count: 0, help: 'Choose who takes two turns. Any attacks still owed carry over.' },
+  swap: { name: 'Swap Top and Bottom', count: 0, help: 'Switch the top and bottom cards of the draw pile.' },
+  vision: { name: 'See the Future 5x', count: 0, help: 'Privately look at the next five cards.' },
+  bomb: { name: 'Catomic Bomb', count: 0, help: 'Shuffle the safe cards and put all the kittens on top. End one turn without drawing.' },
   shaken: { name: 'Exploding Kitten', count: 0, help: 'Use a Defuse or you’re out.' },
 };
 const flavorHelp = 'Does nothing alone. Play a pair, three of a kind, or five different cards.';
@@ -25,8 +30,8 @@ function play(types) {
   const kinds = new Set(types).size;
   if (types.length === 1) {
     const [type] = types;
-    if (['dare', 'pass', 'light', 'dig'].includes(type)) return { kind: type };
-    if (type === 'sip') return { kind: 'sip', target: true };
+    if (['dare', 'pass', 'light', 'dig', 'superSkip', 'swap', 'vision', 'bomb'].includes(type)) return { kind: type };
+    if (type === 'sip' || type === 'targeted') return { kind: type, target: true };
   }
   if (types.length === 2 && kinds === 1) return { kind: 'pair', target: true };
   if (types.length === 3 && kinds === 1) return { kind: 'three', target: true, want: 'hand' };
@@ -34,4 +39,19 @@ function play(types) {
   return null;
 }
 
-module.exports = { cards, order, flavorHelp, play };
+// House presets. The preview and the server use the same counts, including the deal.
+const decks = [
+  { name: 'Classic', description: 'The original mix of actions and matching cats.', counts: {} },
+  { name: 'Crossfire', description: 'Choose who goes next and dodge stacked attacks.', counts: { targeted: 4, superSkip: 3, dare: 6 } },
+  { name: 'Crystal Ball', description: 'Look five cards ahead and swap the ends of the pile.', counts: { vision: 3, swap: 4, light: 6 } },
+  { name: 'Total Chaos', description: 'All five extra actions, including the Catomic Bomb.', counts: { targeted: 3, superSkip: 3, vision: 2, swap: 3, bomb: 1 } },
+];
+function composition(index = 0, players) {
+  const sets = players > 5 ? 2 : 1;
+  const counts = Object.fromEntries(order.map(type => [type, (decks[index].counts[type] ?? cards[type].count) * sets]));
+  if (players <= 3) counts.tap = players + 2;
+  counts.shaken = players - 1;
+  return counts;
+}
+
+module.exports = { decks, composition, cards, order, flavorHelp, play };

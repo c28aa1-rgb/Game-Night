@@ -6,8 +6,8 @@ const { randomInt } = require('node:crypto');
 const { play, order } = require('../exploding-kittens/cards');
 const { start, submit, advance, view } = require('../exploding-kittens/engine');
 
-function match(n = 3) {
-  const g = { ids: Array.from({ length: n }, (_, i) => 'p' + i), round: 1, turn: 0 };
+function match(n = 3, deck = 0) {
+  const g = { settings: { deck }, ids: Array.from({ length: n }, (_, i) => 'p' + i), round: 1, turn: 0 };
   start(g);
   return g;
 }
@@ -196,7 +196,7 @@ test('asking, stealing and naming cards', () => {
 
 test('random complete games keep every card, leak no hands and end with one winner', () => {
   for (let n = 2; n <= 10; n++) for (let game = 0; game < 25; game++) {
-    const g = match(n);
+    const g = match(n, game % 4);
     const size = () => g.deck.length + g.discard.length + Object.values(g.hands).flat().length + (g.shaken ? 1 : 0) + g.out.length;
     const total = size();
     for (let step = 0; g.phase !== 'end'; step++) {
@@ -217,4 +217,41 @@ test('random complete games keep every card, leak no hands and end with one winn
     assert.equal(g.winners.length, 1);
     assert.equal(g.out.length, n - 1);
   }
+});
+
+test('the host preview matches the deal at every player count', () => {
+  const { decks, composition } = require('../exploding-kittens/cards');
+  decks.forEach((_, index) => {
+    for (let n = 2; n <= 10; n++) {
+      const g = match(n, index);
+      const expected = composition(index, n);
+      for (const c of [...g.deck, ...Object.values(g.hands).flat()]) expected[c.type]--;
+      assert.ok(Object.values(expected).every(value => value === 0));
+    }
+  });
+});
+
+test('extra actions respect private views, turn counts and Nope', () => {
+  const g = table({ p0: ['vision', 'swap', 'targeted'], p1: ['cap'], p2: ['superSkip', 'bomb'] },
+    ['sip', 'shaken', 'dig', 'cap', 'pass', 'shaken']);
+  put(g, 'p0', ['vision']);
+  advance(g);
+  assert.equal(view(g, 'p0').peek.length, 5);
+  assert.equal(view(g, 'p1').peek, undefined);
+  put(g, 'p0', ['swap']);
+  assert.equal(g.deck[0].type, 'shaken');
+  assert.equal(g.peek, null);
+  submit(g, 'p1', { action: 'cap' });
+  assert.equal(g.deck[0].type, 'sip');
+  put(g, 'p0', ['targeted'], { target: 'p2' });
+  assert.equal(g.active, 'p2');
+  assert.equal(g.turns, 2);
+  put(g, 'p2', ['superSkip']);
+  assert.equal(g.active, 'p0');
+  submit(g, 'p0', { action: 'draw' });
+  submit(g, 'p1', { action: 'draw' });
+  advance(g);
+  put(g, 'p2', ['bomb']);
+  assert.equal(g.deck[0].type, 'shaken');
+  assert.equal(g.active, 'p0');
 });

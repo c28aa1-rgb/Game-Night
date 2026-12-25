@@ -2,7 +2,7 @@
 
 const { randomInt } = require('node:crypto');
 const { turn } = require('../party/turn');
-const { cards, order, play } = require('./cards');
+const { cards, order, play, decks, composition } = require('./cards');
 
 // Cards take effect at once and can be cancelled until the next move. Only a
 // look at the deck waits, because nobody can unsee it. This is how long.
@@ -34,15 +34,14 @@ function toss(g, id, card) {
 }
 
 function start(g) {
-  const sets = g.ids.length > 5 ? 2 : 1;
+  const counts = composition(g.settings?.deck, g.ids.length);
   let serial = 0;
   const make = (type, n) => Array.from({ length: n }, () => ({ id: ++serial, type }));
-  const pool = mix(order.filter(type => type !== 'tap').flatMap(type => make(type, cards[type].count * sets)));
+  const pool = mix(order.filter(type => type !== 'tap' && type !== 'shaken').flatMap(type => make(type, counts[type])));
   g.hands = Object.fromEntries(g.ids.map(id => [id, [...make('tap', 1), ...pool.splice(0, 7)]]));
   // Leftover Defuse cards go in the deck, at most two in a small game. There is
   // always one Exploding Kitten fewer than there are players.
-  const spare = cards.tap.count * sets - g.ids.length;
-  g.deck = mix([...pool, ...make('tap', g.ids.length <= 3 ? Math.min(2, spare) : spare), ...make('shaken', g.ids.length - 1)]);
+  g.deck = mix([...pool, ...make('tap', counts.tap - g.ids.length), ...make('shaken', counts.shaken)]);
   g.discard = [];
   g.out = [];
   g.pending = g.peek = g.gift = g.event = g.open = null;
@@ -126,15 +125,15 @@ function submit(g, id, data) {
   if (chosen.length !== data.cards.length || chosen.includes(undefined)) return 'Those cards aren’t in your hand.';
   const move = play(chosen.map(c => c.type));
   if (!move) return 'Those cards don’t do anything together.';
-  if (move.target && (data.target === id || !alive(g).includes(data.target) || !g.hands[data.target].length)) return 'Choose a player with cards.';
+  if (move.target && (data.target === id || !alive(g).includes(data.target) || (move.kind !== 'targeted' && !g.hands[data.target].length))) return 'Choose a player with cards.';
   if (move.want === 'hand' && !(data.want in cards && data.want !== 'shaken')) return 'Name a card to ask for.';
   if (move.want === 'discard' && !g.discard.some(c => c.type === data.want)) return 'Choose a card from the discard pile.';
   for (const card of chosen) toss(g, id, card);
   g.pending = null;
   g.open = { id, kind: move.kind, types: chosen.map(c => c.type), caps: [],
     target: move.target ? data.target : null, want: move.want ? data.want : null };
-  if (move.kind === 'light') {
-    news(g, { kind: 'play', id, move: 'light' });
+  if (move.kind === 'light' || move.kind === 'vision') {
+    news(g, { kind: 'play', id, move: move.kind });
     return turn(g, 'react', PAUSE);
   }
   g.open.other = copy(g);
@@ -183,8 +182,25 @@ function apply(g) {
     return give(g, randomInt(0, g.hands[target].length));
   }
   if (kind === 'pass') { endTurn(g); return news(g, { kind: 'passed', id }); }
-  if (kind === 'dare') {
-    const next = following(g);
+  if (kind === 'superSkip') {
+    begin(g, following(g), 1, false);
+    return news(g, { kind: 'passed', id });
+  }
+  if (kind === 'swap') {
+    const last = g.deck.length - 1;
+    [g.deck[0], g.deck[last]] = [g.deck[last], g.deck[0]];
+    g.peek = null;
+    news(g, { kind: 'play', id, move: kind });
+    return turn(g, 'turn');
+  }
+  if (kind === 'bomb') {
+    const safe = mix(g.deck.filter(card => card.type !== 'shaken'));
+    g.deck = [...g.deck.filter(card => card.type === 'shaken'), ...safe];
+    news(g, { kind: 'play', id, move: kind });
+    return endTurn(g);
+  }
+  if (kind === 'dare' || kind === 'targeted') {
+    const next = kind === 'targeted' ? target : following(g);
     const turns = (g.dared ? g.turns : 0) + 2;
     news(g, { kind: 'dared', id, target: next, turns });
     return begin(g, next, turns, true);
@@ -205,9 +221,9 @@ function apply(g) {
 function look(g) {
   const { id, caps } = g.open;
   const cancelled = caps.length % 2;
-  if (!cancelled) g.peek = g.deck.slice(0, 3).map(c => c.type);
+  if (!cancelled) g.peek = g.deck.slice(0, g.open.kind === 'vision' ? 5 : 3).map(c => c.type);
   g.open = null;
-  news(g, { kind: cancelled ? 'unseen' : 'peeked', id });
+  news(g, { kind: cancelled ? 'unseen' : 'peeked', id, count: g.peek?.length });
   turn(g, 'turn');
 }
 
@@ -241,4 +257,5 @@ function view(g, me) {
   return visible;
 }
 
-module.exports = { min: 2, max: 10, start, submit, advance, view };
+const settings = { deck: { label: 'Deck', min: 0, max: decks.length - 1, value: 0 } };
+module.exports = { settings, min: 2, max: 10, start, submit, advance, view };

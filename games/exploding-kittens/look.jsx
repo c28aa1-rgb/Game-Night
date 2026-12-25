@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { cards, order } from './cards';
+import { useRef, useState } from 'react';
+import { cards, order, decks, composition, flavorHelp } from './cards';
 
 // Full card scans live alongside the party client. Leave a readable title
 // for any card that doesn't have a scan yet.
 const inks = {
+  targeted: '#b94b00', superSkip: '#195b9d', swap: '#a13534', vision: '#af174f', bomb: '#241714',
   tap: '#577900', cap: '#ab272d', dare: '#b94b00', pass: '#195b9d',
   light: '#af174f', dig: '#875b38', sip: '#483120', grape: '#795412',
   banana: '#38591d', pickle: '#844714', toast: '#302425', swamp: '#663c87',
@@ -11,7 +12,7 @@ const inks = {
 };
 export const color = type => inks[type];
 
-const deck = order.map(type => cards[type].name).sort();
+const deck = order.filter(type => cards[type].count || type === 'shaken').map(type => cards[type].name).sort();
 const extras = ['Alter the Future 3x', 'Alter the Future 3x Now', 'Alter the Future 5x', 'Armageddon', 'Attack of the Dead', 'Barking Kitten', 'Bury', 'Catomic Bomb', 'Clairvoyance', 'Clone', 'Curse of the Cat Butt', 'Devilcat', 'Dig Deeper', 'Draw from the Bottom', 'Feed the Dead', 'Feral Cat', 'Garbage Collection', 'Godcat', 'Grave Robber', "I'll Take That", 'Imploding Kitten', 'Mark', 'Personal Attack', 'Potluck', 'Raising Heck', 'Reveal the Future', 'Reverse', 'See the Future 5x', 'Share the Future', 'Shuffle Now', 'Streaking Kitten', 'Super Skip', 'Swap Top and Bottom', 'Targeted Attack', 'Tower of Power', 'Zombie Kitten'];
 const folder = (document.documentElement.dataset.base || '/') + 'hub/party/kittens/';
 const scanUrl = name => folder + name.toLowerCase().replaceAll(' ', '-').replace("'", '') + '.jpg';
@@ -23,10 +24,10 @@ export function CardGuide() {
     <summary>Browse card scans</summary>
     {open && <>
       <select aria-label="Card scan" value={name} onChange={event => select(event.target.value)}>
-        <optgroup label="In the deck">{deck.map(title => <option key={title}>{title}</option>)}</optgroup>
-        <optgroup label="Expansion · reference only">{extras.map(title => <option key={title}>{title}</option>)}</optgroup>
+        <optgroup label="Classic deck">{deck.map(title => <option key={title}>{title}</option>)}</optgroup>
+        <optgroup label="Expansion cards">{extras.map(title => <option key={title}>{title}</option>)}</optgroup>
       </select>
-      <small>{deck.includes(name) ? 'In the deck' : 'Expansion · reference only'}</small>
+      <small>{deck.includes(name) ? 'Classic deck' : 'Expansion cards'}</small>
       <img key={name} src={scanUrl(name)} alt={name} />
     </>}
   </details>;
@@ -39,4 +40,39 @@ export function Card({ type, small }) {
     <b>{name}</b>
     {scan && <img src={scan} alt="" onError={event => { event.currentTarget.hidden = true; }} key={scan} />}
   </span>;
+}
+
+export function DeckPicker({ s, send }) {
+  const dialog = useRef();
+  const current = s.settings.deck;
+  const [index, choose] = useState(current);
+  const players = Math.max(2, s.players.length);
+  const counts = composition(index, players);
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  if (!s.me || s.host !== s.me) return <p>Deck · <b>{decks[current].name}</b></p>;
+  return <>
+    <button className="minor su-picker" onClick={() => { choose(current); dialog.current.showModal(); }}>
+      Deck · {decks[current].name}　▾
+    </button>
+    <dialog ref={dialog} className="su-recipes" aria-label="Choose a deck">
+      <div className="su-recipe-head">
+        <h2>Choose a deck</h2>
+        <button className="minor" onClick={() => dialog.current.close()}>Cancel</button>
+      </div>
+      <div className="su-options">{decks.map((deck, i) =>
+        <button key={deck.name} aria-pressed={index === i} onClick={() => choose(i)}>{deck.name}</button>)}</div>
+      <p>{decks[index].description}</p>
+      <b>{total} cards · {players} players · includes starting hands</b>
+      <div className="su-list" key={index}>{order.filter(type => counts[type]).map(type =>
+        <div key={type}>
+          <Card type={type} />
+          <div><strong>{cards[type].name} × {counts[type]}</strong>
+            <p>{cards[type].help || flavorHelp}</p></div>
+        </div>)}</div>
+      <button className="primary" onClick={async () => {
+        const result = await send('settings', { deck: index });
+        if (result?.ok) dialog.current?.close();
+      }}>Use {decks[index].name}</button>
+    </dialog>
+  </>;
 }
