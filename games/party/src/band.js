@@ -2,9 +2,25 @@
 // including scheduled notes, so a skip or mute can cut off a whole cue.
 import { comedySounds } from './comedy-sfx.js';
 import { clipUrl } from './recordings';
+import { tumble } from '../../farkle/rules';
 
 export function instruments(ctx, bus, game, load) {
   if (game === 'quiplash') return comedySounds(ctx, bus, load);
+  // Farkle's recordings (scripts/farkle-sfx.py) are fetched while the lobby is
+  // open. One that arrives late still lands on its beat, or is skipped.
+  function recording(name, delay = 0, level = 1) {
+    const start = ctx.currentTime + delay;
+    Promise.resolve(load('sfx/farkle-' + name)).then(data => {
+      if (!data || ctx.currentTime > start + .4) return;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = data;
+      gain.gain.value = level;
+      source.connect(gain).connect(bus);
+      source.start(Math.max(ctx.currentTime, start));
+    }).catch(() => {});
+  }
+  if (game === 'farkle') for (const name of ['throw', 'lose', 'bank', 'hot', 'last', 'win']) load('sfx/farkle-' + name);
   // Liar's Dice plays a recorded dice roll (made with ElevenLabs) on the TV
   // and phones; the synthesized roll below stands in until it has loaded.
   let diceRoll = null;
@@ -111,7 +127,7 @@ export function instruments(ctx, bus, game, load) {
     }
   }
 
-  return function play(cue) {
+  return function play(cue, s) {
     if (cue === 'tick' || cue === 'last') {
       const pitch = cue === 'last' ? 1280 : 810;
       hit(pitch, 0, .145, .18, 'sine', pitch * .86);
@@ -124,7 +140,14 @@ export function instruments(ctx, bus, game, load) {
       else hit(360, 0, .14, .16, 'sine', cue === 'join' ? 960 : 710);
       return;
     }
-    if (game === 'liars-dice') {
+    if (game === 'farkle') {
+      // The dice are scooped up, then thrown: the clatter starts on the throw.
+      if (cue === 'pick' || cue === 'farkle') recording('throw', .3);
+      if (cue === 'pick' && s.hot) recording('hot', 0, .7);
+      if (cue === 'farkle') recording('lose', tumble / 1000 + .05);
+      if (cue === 'banked') recording(s.result.triggered ? 'last' : 'bank');
+      if (cue === 'end') recording('win');
+    } else if (game === 'liars-dice') {
       if (cue === 'roll') {
         roll();
       } else if (cue === 'raise') {

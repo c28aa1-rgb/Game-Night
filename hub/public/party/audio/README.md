@@ -23,6 +23,10 @@ whistling, walking upright bass, brushed snare and a shaker, slow
 mischievous groove, instrumental, low and steady". Loudness-normalised
 to -19 LUFS with ffmpeg.
 
+`boogaloo.mp3` (Farkle lobby music) and `sfx/farkle-*.mp3` are made with
+ElevenLabs' sound-effects model by `scripts/farkle-sfx.py`, which holds the
+descriptions and loudness of each.
+
 Codenames' board music (`games/codenames/static/music/`) is tracks the
 site owner downloaded from Pixabay: "Jazz Spy Music" by Tunetank
 (`jazz-spy.mp3`), "Secret Double Agent (Spy)" by Alana Jordan

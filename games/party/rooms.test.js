@@ -6,7 +6,7 @@ const { io: connect } = require('socket.io-client');
 const { io, server } = require('../../lib/host');
 const join = require('../../lib/join');
 
-const games = ['quiplash', 'secret-hitler', 'dixit', 'liars-dice'];
+const games = ['quiplash', 'secret-hitler', 'dixit', 'liars-dice', 'farkle'];
 for (const id of games) require('../' + id + '/server');
 
 before(async () => {

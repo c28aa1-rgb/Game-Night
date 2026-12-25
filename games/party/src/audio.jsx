@@ -6,9 +6,9 @@ import { announcement, hostRotation, stageKey, timed, verdict } from './cues.mjs
 
 const comedy = game === 'quiplash';
 // Background loops: Quiplash's late-night band plays throughout. Liar's Dice
-// plays a saloon loop (an ElevenLabs sound-effects loop) in the lobby only,
-// mixed lower, and goes quiet once the dice are rolled.
-const MUSIC = { quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75, 'lobby'] };
+// and Farkle play theirs (ElevenLabs sound-effects loops) in the lobby only,
+// mixed lower, and go quiet once the dice are rolled.
+const MUSIC = { quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75, 'lobby'], farkle: ['boogaloo', .75, 'lobby'] };
 const [track, trackLevel, onlyIn] = MUSIC[game] || [null, 1];
 const preference = game + '.sound';
 const defaults = { effects: true, music: true, voice: true };
@@ -111,7 +111,7 @@ function mixer(ctx, initial, onFailure) {
   function update(s) {
     if (!s || ctx.state !== 'running' || document.hidden) return stop();
     if (comedy && !s.reading && s.prompt) s = { ...s, reading: readingFor(s.prompt) };
-    const count = s.phase === 'lobby' ? s.players.length : s.ready?.length || 0;
+    const count = s.phase === 'lobby' ? s.players.length : (s.ready || s.picked)?.length || 0;
     const key = stageKey(s);
     if (scene?.key === key) {
       if (count > scene.count && options.effects) scene.sound(s.phase === 'lobby' ? 'join' : 'ready', s);
