@@ -10,7 +10,7 @@
  * Only the board ever calls this — spymaster phones stay silent.
  */
 
-const TRACKS = ["jazz-spy", "far-nights"];
+const TRACKS = ["jazz-spy", "double-agent", "far-nights"];
 
 // Waiting for agents: the music can be heard. Mid-game: it sits under the
 // card flips and the room's arguing.
