@@ -10,7 +10,7 @@ const inks = {
   banana: '#38591d', pickle: '#844714', toast: '#302425', swamp: '#663c87',
   shaken: '#241714',
 };
-export const color = type => inks[type];
+export const color = type => inks[type] || '#1c5744';
 
 const deck = order.filter(type => cards[type].count || type === 'shaken').map(type => cards[type].name).sort();
 const extras = ['Alter the Future 3x', 'Alter the Future 3x Now', 'Alter the Future 5x', 'Armageddon', 'Attack of the Dead', 'Barking Kitten', 'Bury', 'Catomic Bomb', 'Clairvoyance', 'Clone', 'Curse of the Cat Butt', 'Devilcat', 'Dig Deeper', 'Draw from the Bottom', 'Feed the Dead', 'Feral Cat', 'Garbage Collection', 'Godcat', 'Grave Robber', "I'll Take That", 'Imploding Kitten', 'Mark', 'Personal Attack', 'Potluck', 'Raising Heck', 'Reveal the Future', 'Reverse', 'See the Future 5x', 'Share the Future', 'Shuffle Now', 'Streaking Kitten', 'Super Skip', 'Swap Top and Bottom', 'Targeted Attack', 'Tower of Power', 'Zombie Kitten'];
@@ -64,16 +64,16 @@ export function DeckPicker({ s, send }) {
         {decks.map((deck,i) => <option key={deck.name} value={i}>{deck.name}</option>)}
       </select>
       <p>{decks[index].description}</p>
-      <div className="su-options">{expansions.map((pack,i) =>
+      <div className="su-options" role="group" aria-label="Optional expansions">{expansions.map((pack,i) =>
         <button key={pack.name} aria-pressed={!!(packs & (1 << i))} onClick={() => setPacks(packs ^ (1 << i))}>
-          {pack.name.split(' ')[0]} +{Object.values(pack.counts).reduce((sum,n) => sum+n,0)}
+          {pack.name}
         </button>)}</div>
-      <b aria-live="polite">{total} cards · {players} players · scales with seats</b>
+      <b aria-live="polite">{total} cards for {players} players</b>
       <div className="su-list" key={index + '-' + packs}>
-        <p>Includes opening hands{counts.god ? ' and the two Armageddon cards set aside' : ''}. Digital house rules are shown below.</p>{order.filter(type => counts[type]).map(type =>
+        <p>The deck adjusts as players join.{counts.god ? ' Godcat and Devilcat start on the side.' : ''} These descriptions explain our house rules.</p>{order.filter(type => counts[type]).map(type =>
         <div key={type}>
           <Card type={type} />
-          <div><strong>{cards[type].name} × {counts[type]}</strong>
+          <div><strong>{cards[type].name}</strong>
             <p>{cards[type].help || flavorHelp}</p></div>
         </div>)}</div>
       <button className="primary" onClick={async () => {

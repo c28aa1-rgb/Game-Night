@@ -816,14 +816,13 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-guide img{display:block;margin:auto;max-height:52vh;max-width:100%;border-radius:5%}
 .su-hand button{position:relative;scroll-margin-block:14px}
 .su-hand button:not(.stack)[aria-pressed=true]:after{content:"✓";position:absolute;right:-4px;top:-4px;background:var(--gold);color:var(--ink);border-radius:50%;font:bold 1rem/1.35rem sans-serif;width:1.35rem;box-shadow:0 2px 4px #0004}
-.su-splash:before{background:repeating-conic-gradient(#ffdc41 0 8deg,#ff572b 8deg 16deg);inset:-15%}
 .su-hand .stack .su-card{box-shadow:0 3px 0 -1px #eee8d7,0 4px #16243a,0 7px 0 -1px #c0c8cb,0 8px #06132a}
 .su-quantity{position:absolute;bottom:-7px;right:-6px;background:var(--ink);border:2px solid #fff9ea;border-radius:15px;color:white;padding:2px 6px;font:900 .85rem/1.15 DM,sans-serif;box-shadow:1px 2px var(--ink)}
-.su-recipes[open]{display:grid;gap:.65rem;padding:1rem;width:min(94vw,560px);max-height:92svh;grid-template-rows:auto auto auto auto minmax(96px,1fr) auto}
+.su-recipes[open]{display:grid;gap:.6rem;padding:1rem;width:min(94vw,560px);max-height:92svh;grid-template-rows:auto auto auto auto auto minmax(90px,1fr) auto}
 .su-recipe-head,.su-list>div{display:flex;align-items:center;gap:.7rem;justify-content:space-between}
 .su-recipe-head h2{font:700 1.35rem var(--font);margin:0}
-.su-options{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
-.su-options button{font-size:.9rem;padding:.4rem;min-height:40px;background:#071e1a;color:var(--cream)}
+.su-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.su-options button{font-size:clamp(.7rem,3.5vw,.85rem);line-height:1.2;padding:.4rem .2rem;min-height:40px;background:#071e1a;color:var(--cream)}
 .su-options [aria-pressed=true]{background:var(--second);color:var(--ink)}
 .su-recipes p,.su-recipes>b{font:500 .86rem/1.32 DM,sans-serif}
 .su-recipes>b,.su-list strong{color:var(--gold)}
@@ -831,9 +830,7 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-list>div{justify-content:start;padding:.55rem .25rem;border-top:1px solid #fff3}
 .su-list .su-card{--w:64px;flex:none}
 .su-peek>div{flex-wrap:wrap}
-.su-recipes[open]{grid-template-rows:auto auto auto auto auto minmax(90px,1fr) auto}
 .su-recipes select{font:inherit;padding:.55em;width:100%;border-radius:10px}
-.su-recipes .su-options{grid-template-columns:repeat(3,minmax(0,1fr))}
 .su-review>div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .su-review button:has(.su-card){padding:0;background:none;color:inherit;font-size:.8rem;width:84px}
 .su-review .su-card{--w:84px}
@@ -857,8 +854,6 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-play:disabled{color:#c1d5c9;background:#ffffff14;border:var(--line)}
 .su-panel{text-align:center}
 .su-list>p{padding:.35em 0 .8em;color:var(--soft)}
-.su-recipes[open]{gap:.6rem}
-.su-recipes .su-options button{font-size:.79rem;line-height:1.2}
 @media(prefers-reduced-motion:no-preference){
   .ek-fan>div{animation:ek-spread .55s cubic-bezier(.18,.7,.22,1.12)}
   .su-hand button,.su-pile,.su-story,.su-players .active{animation:ek-in .24s ease-out}

@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomInt } = require('node:crypto');
-const { play, order } = require('../exploding-kittens/cards');
+const { play, order, decks, composition, expansions } = require('../exploding-kittens/cards');
 const { start, submit, advance, view } = require('../exploding-kittens/engine');
 
 function match(n = 3, deck = 0, packs = 0) {
@@ -221,17 +221,34 @@ test('random complete games keep every card, leak no hands and end with one winn
   }
 });
 
+test('decks and expansions scale with seats and match the supplied inventories at reference sizes', () => {
+  const total = counts => Object.values(counts).reduce((sum, n) => sum + n, 0);
+  decks.forEach(({ counts, size }, index) => {
+    const reference = composition(index, size);
+    assert.deepEqual(Object.fromEntries(Object.entries(reference).filter(([, n]) => n)), counts);
+    for (let n = 3; n <= 10; n++) {
+      assert.ok(total(composition(index, n)) > total(composition(index, n - 1)));
+    }
+  });
+  expansions.forEach(({ counts }, i) => {
+    const extra = n => total(composition(0, n, 1 << i)) - total(composition(0, n));
+    assert.ok(extra(2) < extra(5) && extra(5) < extra(10));
+    const withPack = composition(0, 5, 1 << i);
+    const base = composition(0, 5);
+    for (const type of order) assert.equal(withPack[type] - base[type], counts[type] || 0);
+  });
+});
+
 test('the host preview matches the deal at every player count', () => {
-  const { decks, composition } = require('../exploding-kittens/cards');
   decks.forEach((_, index) => {
     for (let n = 2; n <= 10; n++) {
       for (let packs = 0; packs < 8; packs++) {
-      const g = match(n, index, packs);
-      const expected = composition(index, n, packs);
-      if (g.prize) { expected.god--; expected.devil--; }
-      assert.ok(Object.values(g.hands).every(h => h.length === 8 && !h.some(c => ['shaken','implode'].includes(c.type))));
-      for (const c of [...g.deck, ...Object.values(g.hands).flat()]) expected[c.type]--;
-      assert.ok(Object.values(expected).every(value => value === 0));
+        const g = match(n, index, packs);
+        const expected = composition(index, n, packs);
+        if (g.prize) { expected.god--; expected.devil--; }
+        assert.ok(Object.values(g.hands).every(h => h.length === 8 && !h.some(c => ['shaken','implode'].includes(c.type))));
+        for (const c of [...g.deck, ...Object.values(g.hands).flat()]) expected[c.type]--;
+        assert.ok(Object.values(expected).every(value => value === 0));
       }
     }
   });

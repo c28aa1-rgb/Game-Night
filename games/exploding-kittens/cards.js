@@ -130,7 +130,12 @@ function composition(index = 0, players, packs = 0) {
   else result.tap = players + (counts === original && players <= 3 ? 2 : Math.round((counts.tap - size) * players / size));
   result.implode = Math.min(result.implode, players - 1);
   expansions.forEach(({ counts: extra }, i) => {
-    if (packs & (1 << i)) for (const [type,n] of Object.entries(extra)) result[type] += n;
+    if (!(packs & (1 << i))) return;
+    // Use the supplied pack at five seats. Scale repeated actions with the
+    // table while keeping one-off cards and linked kittens together.
+    for (const [type, n] of Object.entries(extra)) {
+      result[type] += fixed.includes(type) || n === 1 ? n : Math.round(n * (players + 1) / 6);
+    }
   });
   return result;
 }

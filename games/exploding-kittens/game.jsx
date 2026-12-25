@@ -119,7 +119,7 @@ function Turn({ s, act }) {
   const [want, ask] = useState(null);
   useEffect(() => { pick([]); aim(null); ask(null); }, [s.turn]);
   const chosen = picked.map(id => s.hand.find(c => c.id === id)).filter(Boolean);
-  const move = play(chosen.map(c => c.type), s.empties.at(-1));
+  const move = play(chosen.map(c => c.type), s.empties[s.empties.length - 1]);
   const counts = composition(s.settings?.deck, s.ids.length, s.settings?.packs);
   const wanted = move?.want === 'hand' ? order.filter(type => type !== 'shaken' && counts[type]) : move?.want === 'discard' ? order.filter(type => s.empties.includes(type)) : [];
   const ready = move && (!move.target || target) && (!move.want || wanted.includes(want));
