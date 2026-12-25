@@ -104,6 +104,10 @@ window.RoomControls = (() => {
     // Undo asks first, in the same sheet as the player controls, so a stray
     // tap can't wipe out someone's move.
     const undoButton = root.querySelector('.undo');
+    if (document.documentElement.dataset.game === 'exploding-kittens') {
+      undoButton.append('Undo');
+      undoButton.style.cssText = 'width:auto;border-radius:22px;grid-auto-flow:column;gap:6px;padding:0 14px;color:#ffe167';
+    }
     const undoMsg = root.querySelector('.undo-msg');
     let undoTimer;
     const note = (text, bad) => {
