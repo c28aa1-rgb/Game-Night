@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cards } from './cards';
+import { cards, order } from './cards';
 
 // Full card scans live alongside the party client. Leave a readable title
 // for any card that doesn't have a scan yet.
@@ -11,7 +11,7 @@ const inks = {
 };
 export const color = type => inks[type];
 
-const deck = ['Attack', 'Beard Cat', 'Defuse', 'Exploding Kitten', 'Favor', 'Nope', 'See the Future', 'Shuffle', 'Skip'];
+const deck = order.map(type => cards[type].name).sort();
 const extras = ['Alter the Future 3x', 'Alter the Future 3x Now', 'Alter the Future 5x', 'Armageddon', 'Attack of the Dead', 'Barking Kitten', 'Bury', 'Catomic Bomb', 'Clairvoyance', 'Clone', 'Curse of the Cat Butt', 'Devilcat', 'Dig Deeper', 'Draw from the Bottom', 'Feed the Dead', 'Feral Cat', 'Garbage Collection', 'Godcat', 'Grave Robber', "I'll Take That", 'Imploding Kitten', 'Mark', 'Personal Attack', 'Potluck', 'Raising Heck', 'Reveal the Future', 'Reverse', 'See the Future 5x', 'Share the Future', 'Shuffle Now', 'Streaking Kitten', 'Super Skip', 'Swap Top and Bottom', 'Targeted Attack', 'Tower of Power', 'Zombie Kitten'];
 const folder = (document.documentElement.dataset.base || '/') + 'hub/party/kittens/';
 const scanUrl = name => folder + name.toLowerCase().replaceAll(' ', '-').replace("'", '') + '.jpg';
@@ -34,7 +34,7 @@ export function CardGuide() {
 
 export function Card({ type, small }) {
   const { name } = cards[type];
-  const scan = deck.includes(name) && scanUrl(name);
+  const scan = scanUrl(name);
   return <span className={'su-card' + (small ? ' small' : '')} style={{ '--card': color(type) }}>
     <b>{name}</b>
     {scan && <img src={scan} alt="" onError={event => { event.currentTarget.hidden = true; }} key={scan} />}

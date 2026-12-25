@@ -8,7 +8,7 @@ const comedy = game === 'quiplash';
 // Background loops: Quiplash's late-night band plays throughout. Liar's Dice
 // and Farkle play theirs (ElevenLabs sound-effects loops) in the lobby only,
 // mixed lower, and go quiet once the dice are rolled.
-const MUSIC = { quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75, 'lobby'], farkle: ['boogaloo', .75, 'lobby'] };
+const MUSIC = { 'exploding-kittens': ['catwalk', .82], quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75, 'lobby'], farkle: ['boogaloo', .75, 'lobby'] };
 const [track, trackLevel, onlyIn] = MUSIC[game] || [null, 1];
 const preference = game + '.sound';
 const defaults = { effects: true, music: true, voice: true };

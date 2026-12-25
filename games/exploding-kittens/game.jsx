@@ -83,7 +83,7 @@ function DiscardPile({ s }) {
 
 function Hand({ s, picked, tap, usable = () => true }) {
   const sorted = [...s.hand].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
-  return <div className="su-hand">{sorted.map(card => <button key={card.id} aria-pressed={picked.includes(card.id)}
+  return <div className="su-hand" role="group" aria-label="Your hand">{sorted.map(card => <button key={card.id} aria-pressed={picked.includes(card.id)}
     disabled={!usable(card)} onClick={() => tap(card.id)}><Card type={card.type} /></button>)}</div>;
 }
 
@@ -166,9 +166,10 @@ function Phone({ s, act }) {
     if (s.phase === 'burst' || s.phase === 'tap' && mine) buzz([90, 40, 90, 40, 300], [0, 90, 180, 270, 360, 450]);
     else if (s.phase === 'turn' && mine || s.phase === 'sip' && s.asked === s.me) buzz([40], [0]);
   }, [s.phase, s.active, s.turns]);
-  return <section className="su-phone">
+  return <section className="su-phone" data-active={mine && !out}>
     <h2>{headline(s)}{mine && s.turns > 1 && s.phase === 'turn' && <small>{s.turns} turns to take</small>}</h2>
-    <p className="su-story" aria-live="polite">{story(s)}</p>
+    <p key={s.event?.n} className="su-story" aria-live="polite">{story(s)}</p>
+    {!out && <div className="su-count">Your hand · {count(s.hand.length, "card")}</div>}
     <Nope s={s} act={act} />
     {s.phase === 'react' && <p className="su-wait">Anyone can cancel this. <Timer key={s.turn} remaining={s.remaining} /></p>}
     {out ? <p className="su-hint">You’re out. Watch the table to see who survives.</p> :
@@ -177,7 +178,6 @@ function Phone({ s, act }) {
       s.phase === 'turn' && mine ? <Turn s={s} act={act} /> :
       <><Hand s={s} picked={[look]} tap={id => see(id === look ? null : id)} />
         <p className="su-hint">{peeked ? cards[peeked.type].name + " · " + (cards[peeked.type].help || flavorHelp) : 'Tap a card to see what it does.'}</p></>}
-    <div className="su-status"><DrawPile s={s} /><DiscardPile s={s} /></div>
     <Players s={s} />
     {offline && own(s) && waiting !== s.me && ['turn', 'tap', 'sip'].includes(s.phase) &&
       <button className="minor" onClick={() => act({ action: 'advance' })}>Move on without {nameOf(s, waiting)}</button>}
@@ -196,8 +196,8 @@ export default function ExplodingKittens({ s, act }) {
   return <section className={'su-table ' + s.phase}>
     <div className="su-center">
       <h2>{headline(s)}</h2>
-      <div className="su-piles"><DrawPile s={s} /><DiscardPile s={s} />{s.phase === 'burst' && <Splash s={s} />}</div>
-      <p className="su-story" aria-live="polite">{story(s)}</p>
+      <div className="su-piles"><DrawPile key={s.left} s={s} /><DiscardPile s={s} />{s.phase === 'burst' && <Splash s={s} />}</div>
+      <p key={s.event?.n} className="su-story" aria-live="polite">{story(s)}</p>
       <p className="su-wait">{s.phase === 'react' ? <>Anyone can cancel this. <Timer key={s.turn} remaining={s.remaining} /></> :
         s.open ? cards.cap.name + ' works until the next move.' : ''}</p>
     </div>
