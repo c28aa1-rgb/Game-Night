@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { nameOf, own, tv, Timer } from '../party/src/common';
 import { buzz } from '../party/src/haptics';
 import { cards, decks, order, composition, flavorHelp, play } from './cards';
-import { Card, color } from './look';
+import { Card, color, Crest, Seat, Fan } from './look';
 
 
 const label = { pair: 'pair', three: 'three of a kind', five: 'five different cards' };
@@ -47,11 +47,12 @@ function headline(s) {
   return mine ? 'Your turn' : name + '’s turn';
 }
 
-function Players({ s }) {
-  return <ol className="su-players" aria-label="Players">{s.ids.map(id => {
+function Players({ s, side }) {
+  return <ol className="su-players" aria-label="Players">{s.ids.map((id,i) => {
+    if ((i < Math.ceil(s.ids.length/2)) !== (side === 0)) return null;
     const out = s.out.includes(id);
     return <li key={id} className={out ? 'out' : id === s.active ? 'active' : ''}>
-      <span>{nameOf(s, id)}{id === s.me && ' (you)'}</span>
+      <Seat index={i}/><span>{nameOf(s, id)}</span>
       {id === s.active && s.turns > 1 && !out && <em>{s.turns} turns</em>}
       <b>{out ? 'Out' : count(s.held[id], 'card')}</b>
     </li>;
@@ -62,19 +63,19 @@ function DrawPile({ s }) {
   return <div className="su-deck">
     <div className="su-pile" role="img" aria-label={s.left + ' cards left in the deck'}>
       {Array.from({ length: Math.min(5, Math.ceil(s.left / 8)) }, (_, i) => <i key={i} style={{ '--i': i }} />)}
-      <strong>{s.left}</strong>
+      <strong><Crest/>{s.left}</strong>
     </div>
-    <span>{count(s.left, 'card')} left, {count(s.shaken, 'kitten')}</span>
+    <span>Draw pile</span>
   </div>;
 }
 
 function DiscardPile({ s }) {
   const top = s.empties.slice(-4);
   return <div className="su-discard">
-    <div className="su-fan">{!top.length && <i />}
+    <div className="su-fan">{!top.length && <i><Crest/></i>}
       <AnimatePresence initial={false}>{top.map((type, i) => {
         const n = s.empties.length - top.length + i;
-        return <motion.span key={n + type} initial={{ y: -90, opacity: 0, rotate: 24 }} animate={{ x: (i - top.length + 1) * 24 + '%', y: 0, opacity: 1, rotate: (n * 47 % 13) - 6 }}
+        return <motion.span key={n + type} initial={{ y: -90, opacity: 0, rotate: 24 }} animate={{ x: (i - top.length + 1) * 10 + '%', y: 0, opacity: 1, rotate: (n * 47 % 13) - 6 }}
           exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 24 }}><Card type={type} /></motion.span>;
       })}</AnimatePresence>
     </div>
@@ -83,7 +84,7 @@ function DiscardPile({ s }) {
 }
 
 function Hand({ s, picked, tap, multiple = false }) {
-  return <><div className="su-count">Your hand · {count(s.hand.length, "card")}</div><div className="su-hand" role="group" aria-label="Your hand">{order.map(type => {
+  return <><div className="su-count">Your hand <b>{count(s.hand.length, "card")}</b></div><div className="su-hand" role="group" aria-label="Your hand">{order.map(type => {
     const stack = s.hand.filter(card => card.type === type);
     if (!stack.length) return null;
     const selected = stack.filter(card => picked.includes(card.id)).length;
@@ -197,9 +198,10 @@ function Phone({ s, act }) {
     else if (s.phase === 'turn' && mine || s.phase === 'sip' && s.asked === s.me) buzz([40], [0]);
   }, [s.phase, s.active, s.turns]);
   return <section className="su-phone" data-active={mine && !out}>
-    <h2>{headline(s)}{mine && s.turns > 1 && s.phase === 'turn' && <small>{s.turns} turns to take</small>}</h2>
+    <div className="ek-person"><Crest/><div><h2>{headline(s)}{mine && s.turns > 1 && s.phase === 'turn' && <small>{s.turns} turns to take</small>}</h2>
     <p key={s.event?.n} className="su-story" aria-live="polite">{story(s)}</p>
 
+    </div></div>
     {s.clue != null && <p>Clairvoyance · position {s.clue+1}</p>}
     {s.shared && <p>Shared with you · {s.shared.map(t=>cards[t].name).join(' → ')}</p>}
     <Nope s={s} act={act} />
@@ -229,7 +231,9 @@ function Splash({ s }) {
 export default function ExplodingKittens({ s, act }) {
   if (!tv) return <Phone s={s} act={act} />;
   return <section className={'su-table ' + s.phase}>
+    <Players s={s} side={0}/>
     <div className="su-center">
+      <div className="ek-kicker">{decks[s.settings?.deck || 0].name} · {count(s.shaken, 'kitten')} left</div>
       <h2>{headline(s)}</h2>
       <div className="su-piles"><DrawPile key={s.left} s={s} /><DiscardPile s={s} />{s.phase === 'burst' && <Splash s={s} />}</div>
       <p key={s.event?.n} className="su-story" aria-live="polite">{story(s)}</p>
@@ -239,16 +243,16 @@ export default function ExplodingKittens({ s, act }) {
       <p className="su-wait">{s.phase === 'react' ? <>Anyone can cancel this. <Timer key={s.turn} remaining={s.remaining} /></> :
         s.open ? cards.cap.name + ' works until the next move.' : ''}</p>
     </div>
-    <Players s={s} />
+    <Players s={s} side={1}/>
   </section>;
 }
 
 export function ExplodingKittensWin({ s }) {
   // Winner first, then the others by how long they lasted.
   const places = [...s.winners, ...[...s.out].reverse()];
-  return <section className="su-win">
+  return <section className="su-win"><Fan/><div className="ek-kicker">Last one standing</div>
     <motion.h1 initial={{ scale: .5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 15 }}>
       {s.winners[0] === s.me ? 'You win!' : nameOf(s, s.winners[0]) + ' wins!'}</motion.h1>
-    <ol className={'su-players' + (tv && places.length > 5 ? ' wide' : '')}>{places.map((id, i) => <li key={id} className={i ? '' : 'active'}><span>{nameOf(s, id)}</span><b>{i ? i + 1 : 'Winner'}</b></li>)}</ol>
+    {tv && <ol className={'su-players' + (tv && places.length > 5 ? ' wide' : '')}>{places.map((id, i) => <li key={id} className={i ? '' : 'active'}><span>{nameOf(s, id)}</span><b>{i ? i + 1 : 'Winner'}</b></li>)}</ol>}
   </section>;
 }

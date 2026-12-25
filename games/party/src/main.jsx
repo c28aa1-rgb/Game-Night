@@ -1,4 +1,4 @@
-import { DeckPicker } from '../../exploding-kittens/look';
+import { KittenLobby } from '../../exploding-kittens/look';
 import { Landing, Opening, PhonePass, theme } from './entry';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState, useRef } from 'react';
@@ -58,6 +58,8 @@ function Lobby({ s, send }) {
   const offline = s.players.some(p => !p.connected);
   const host = nameOf(s, s.host);
   const need = left > 0 ? 'Waiting for ' + left + ' more' : offline ? 'Waiting for offline players' : '';
+  if (game === 'exploding-kittens') return <KittenLobby s={s} send={send} need={need} host={host} tv={tv}
+    qr={[api, game, 'api', 'qr', s.code].join('/')} />;
   return <div className="lobby">
     {tv && <section>
       <Poster />
@@ -88,7 +90,7 @@ function Lobby({ s, send }) {
 // Host settings such as starting dice: a stepper for the host, a note for everyone else.
 function Settings({ s, send }) {
   if (!s.options) return null;
-  if (game === 'exploding-kittens') return <DeckPicker s={s} send={send} />;
+
   return <div className="settings">{Object.entries(s.options).map(([key, option]) => {
     const value = s.settings?.[key] ?? option.value;
     return own(s) ? <div className="stepper" key={key}>

@@ -1,3 +1,4 @@
+import { Fan, Crest } from '../../exploding-kittens/look';
 import { base, game, info, Poster, Rules } from './common';
 
 const themes = {
@@ -32,15 +33,20 @@ export function Landing({ url, toPlay }) {
     <div className="links"><Rules /><button className="minor" data-tv-guide>TV setup</button></div>
   </>;
   const facts = <div className="facts">{info.range} <span>✦</span> {info.length}</div>;
+  if (game === 'exploding-kittens') return <main className="ek-front">
+    <a className="back" href={base}>← Game Night</a>
+    <div><section><Fan/><h1>Exploding <em>Kittens</em></h1>{facts}</section>
+    <section className="ek-ticket"><Crest/><h2>Take a seat</h2>{actions}</section></div>
+  </main>;
   return <main className="landing">
     <a className="back" href={base}>← Game Night</a>
     <h1 className="sr">{info.title}</h1>
     {game === 'liars-dice' ? <div className="frontier">
       <Poster />
       <section className="ticket"><h2>Call their bluff</h2><p>{info.tagline}</p>{facts}{actions}</section>
-    </div> : game === 'farkle' || game === 'exploding-kittens' ? <div className="fk-cover">
+    </div> : game === 'farkle' ? <div className="fk-cover">
       <Poster />
-      <section className="ticket"><h2>{game === 'farkle' ? 'Bank it or roll again?' : 'Feeling lucky?'}</h2><p>{info.tagline}</p>{facts}{actions}</section>
+      <section className="ticket"><h2>Bank it or roll again?</h2><p>{info.tagline}</p>{facts}{actions}</section>
     </div> : game === 'quiplash' ? <div className="marquee">
       <Poster />
       <section className="ticket"><div className="eyebrow">Admit one group</div>{facts}{actions}</section>
@@ -57,7 +63,7 @@ export function Landing({ url, toPlay }) {
 export function PhonePass() {
   if (game === 'liars-dice') return <><Poster /><h2>Join the table</h2></>;
   if (game === 'farkle') return <><Poster /><h2>Grab the dice</h2></>;
-  if (game === 'exploding-kittens') return <><Poster /><h2>Grab a seat</h2></>;
+  if (game === 'exploding-kittens') return <><Fan/><h2>Join the table</h2></>;
   if (game === 'dixit') return <><Paintings /><h2>Join the gallery</h2></>;
   if (game === 'secret-hitler') return <><div className="eyebrow">Bureau of Power &nbsp; // &nbsp; ID check</div><Poster /></>;
   return <><Poster /><h2>Get on the bill</h2></>;
@@ -65,7 +71,7 @@ export function PhonePass() {
 
 export function Opening({ message }) {
   return <main className="opening">
-    {['liars-dice', 'farkle', 'exploding-kittens'].includes(game) ? <Poster /> : game === 'dixit' ? <Paintings /> : game === 'quiplash' ? <><Poster /><Signal /></> :
+    {game === 'exploding-kittens' ? <Fan/> : ['liars-dice', 'farkle'].includes(game) ? <Poster /> : game === 'dixit' ? <Paintings /> : game === 'quiplash' ? <><Poster /><Signal /></> :
       <div className="scanner"><div className="eyebrow">Bureau relay &nbsp; // &nbsp; {info.title}</div><Signal /></div>}
     <h2>{theme.loading}</h2>
     <p role="status">{message || 'Opening a room for your group…'}</p>

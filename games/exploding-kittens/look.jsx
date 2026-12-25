@@ -83,3 +83,45 @@ export function DeckPicker({ s, send }) {
     </dialog>
   </>;
 }
+
+export function Crest() {
+  return <svg className="ek-crest" viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+    <path d="M25 58 20 24 44 42Q60 36 76 42L100 24 95 58C111 117 9 117 25 58Z" fill="currentColor" fillOpacity=".08"/>
+    <path d="M54 38C63 32 51 22 64 20S79 28 82 14M82 6V2M88 9l5-3M76 8l-4-4M31 72 9 68M31 78 8 83M89 72l22-4M89 78l23 5"/>
+    <path d="M36 62q5-6 13 1-4 10-13-1m48 0q-5-6-13 1 4 10 13-1M56 73h8l-4 4Z" fill="currentColor"/>
+    <path d="M60 77q-2 8-9 4M60 77q2 8 9 4M18 98q42 33 84 0" />
+  </svg>;
+}
+
+export function Fan() {
+  return <div className="ek-fan" aria-hidden="true">{['grape','swamp','toast','banana','pickle'].map((type,i) =>
+    <div key={type} style={{'--angle': (i-2)*15+'deg'}}><Card type={type}/></div>)}</div>;
+}
+
+export function Seat({ index }) {
+  return <i className="ek-seat" aria-hidden="true" style={{'--seat': ['#ffba81','#a6dfdd','#f4df96','#e7b5d4','#a6d395'][index%5]}}>
+    <Crest/><b>{index+1}</b>
+  </i>;
+}
+
+export function KittenLobby({ s, send, need, host, qr, tv }) {
+  const owner = s.me && s.me === s.host;
+  return <div className="ek-lobby">
+    {tv && <section className="ek-invite">
+      <Fan/><div className="ek-kicker">Scan to join</div>
+      <strong>{s.code}</strong>
+      <img src={qr} alt="Scan to join this room"/>
+    </section>}
+    <section className="ek-guests">
+      <div className="ek-kicker">{s.players.length} of {s.max} seated</div>
+      <h1>{tv ? 'At the table' : 'You’re in'}</h1>
+      {tv ? <ol className="ek-roster">{s.players.map((p,i)=><li key={p.id}>
+        <Seat index={i}/><span>{p.name}</span><small>{!p.connected?'Away':s.host===p.id?'Host':''}</small>
+      </li>)}</ol> : <Fan/>}
+      {!s.players.length && <p>Join on your phone. The first player hosts.</p>}
+      {s.options?.deck && <DeckPicker s={s} send={send}/>}
+      {owner ? <button className="primary" disabled={!!need} onClick={() => send('start')}>{need || 'Start game'}</button>
+        : host && <p>{need || host+' starts the game'}</p>}
+    </section>
+  </div>;
+}
