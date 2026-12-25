@@ -98,6 +98,7 @@ async function goto(name) {
   to.classList.add('is-active');
   to.scrollTop = 0;
   state.page = name;
+  menu.active = name === 'floor';
   stagger(to);
 
   wipe.classList.remove('in');
@@ -700,7 +701,10 @@ async function backToRoster() {
   $('nameInput').focus();
 }
 
-document.querySelector('game-menu').actions = {
+const menu = document.querySelector('game-menu');
+// The menu only asks to confirm while the wheel is in play.
+menu.active = false;
+menu.actions = {
   lobby: () => state.page === 'roster' ? undefined : backToRoster(),
   fresh: () => location.reload(),
 };

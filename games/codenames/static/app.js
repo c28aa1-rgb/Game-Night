@@ -1309,6 +1309,8 @@ function renderBoardScreen() {
   }
   syncReadyChime(room);
 
+  // The game menu only asks to confirm while a round is being played.
+  el.boardMenu.active = !!room.gameStarted && !room.gameResult;
   el.boardMenu.actions = {
     lobby: isHost(room) ? async () => {
       if (!view.room?.gameStarted && !view.room?.gameResult) return;

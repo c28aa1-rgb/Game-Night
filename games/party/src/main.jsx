@@ -188,6 +188,10 @@ function Room() {
   useEffect(() => {
     if (menu.current) menu.current.actions = { lobby: () => send('lobby'), fresh: () => send('fresh') };
   }, [!!s]);
+  // No confirmation needed in the menu unless a game is underway.
+  useEffect(() => {
+    if (menu.current) menu.current.active = !!s && s.phase !== 'lobby' && s.phase !== 'end';
+  }, [s?.phase, !!s]);
   useEffect(() => { window.scrollTo(0, 0); }, [s?.turn]);
   const act = data => send('act', { ...data, match: s.match, turn: s.turn });
   return <>

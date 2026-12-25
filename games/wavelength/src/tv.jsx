@@ -88,7 +88,7 @@ function App() {
       <a className="wordmark" href="/wavelength">WAVELENGTH</a>
       <div className="tv__status"><span className={`lamp ${connected ? 'lamp--on' : ''}`} /><span className="readout">{state.code}</span></div>
       <div className="tv__actions">
-        <game-menu actions={{
+        <game-menu active={state.phase !== 'lobby' && state.phase !== 'game_over'} actions={{
           lobby: () => emit('return_to_lobby'),
           fresh: () => window.location.replace('/wavelength/tv'),
         }} />

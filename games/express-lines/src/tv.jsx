@@ -209,7 +209,7 @@ function App() {
               <span className="tv__code" aria-label={`Room code ${state?.code || ''}`}>
                 <small>Room</small>{state?.code || '····'}
               </span>
-              <game-menu actions={actions} />
+              <game-menu actions={actions} active={!!state && state.phase !== 'lobby' && state.phase !== 'game_over'} />
             </header>
             {phase === 'lobby' && <Lobby state={state} join={join} />}
             {phase !== 'lobby' && state?.game && <Table state={state} />}
