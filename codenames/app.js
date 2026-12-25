@@ -568,7 +568,7 @@ async function createRoom() {
     const reservation = await generateRoomCode();
     const { code, token } = reservation;
     try {
-      await setDoc(getRoomRef(code), buildRoom(code));
+      await setDoc(getRoomRef(code), buildRoom(code, await claimDeckIndex()));
       // The route stays claimed for the Firebase room's 24-hour lifetime; this
       // only discards the one-use rollback token held by the bridge.
       confirmJoinCode(code, token).catch(() => {});
@@ -1110,8 +1110,9 @@ async function newGame() {
   sfx.playUi();
 
   try {
+    const deckIndex = await claimDeckIndex();
     await updateDoc(getRoomRef(view.roomCode), {
-      ...buildBoard((view.room.boardVersion || 0) + 1, usedWordsOf(view.room)),
+      ...buildBoard((view.room.boardVersion || 0) + 1, usedWordsOf(view.room), deckIndex),
       revealed: {},
       gameStarted: false,
       gameResult: null,
@@ -1170,6 +1171,7 @@ async function maybeAutoNewGame(room) {
   autoNewGameInFlight = true;
 
   try {
+    const deckIndex = await claimDeckIndex();
     await runTransaction(db, async (tx) => {
       const ref = getRoomRef(view.roomCode);
       const snap = await tx.get(ref);
@@ -1190,7 +1192,7 @@ async function maybeAutoNewGame(room) {
       }
 
       tx.update(ref, {
-        ...buildBoard((current.boardVersion || 0) + 1, usedWordsOf(current)),
+        ...buildBoard((current.boardVersion || 0) + 1, usedWordsOf(current), deckIndex),
         revealed: {},
         gameStarted: false,
         gameResult: null,
@@ -2119,7 +2121,7 @@ function scheduleLayout() {
 
 /* ── Board data ───────────────────────────────────────────── */
 
-function buildRoom(code) {
+function buildRoom(code, deckIndex) {
   const expiresAtMs = Date.now() + ROOM_TTL_MS;
 
   return {
@@ -2135,7 +2137,7 @@ function buildRoom(code) {
     expiresAt: Timestamp.fromMillis(expiresAtMs),
     createdAtMs: Date.now(),
     updatedAtMs: Date.now(),
-    ...buildBoard(1, []),
+    ...buildBoard(1, [], deckIndex),
     revealed: {},
     occupancy: { red: "", blue: "" },
     heartbeat: { red: 0, blue: 0 },
@@ -2146,7 +2148,89 @@ function buildRoom(code) {
   };
 }
 
-function buildBoard(boardVersion, usedWords) {
+/* ── The word deck ──────────────────────────────────────────
+ * Every computer deals from the same schedule. The 400 words are shuffled in
+ * a fixed order per cycle and cut into 16 boards of 25, so no word comes back
+ * within a cycle, and never sooner than nine boards; each cycle reshuffles. A shared
+ * counter in Firestore (wordDeck/state) says which board is next across every
+ * room and computer. If that document can't be written, the clock stands in
+ * for it: each 25 minutes moves the schedule on one board, the same
+ * everywhere. Each screen's own boards only ever move forward. */
+const BOARDS_PER_CYCLE = Math.floor(WORD_BANK.length / CARD_COUNT);
+const DECK_EPOCH = Date.UTC(2026, 0, 1);
+const DECK_TICK_MS = 25 * 60 * 1000;
+
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seededShuffle(list, seed) {
+  const random = seeded(seed);
+  const order = [...list];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+// The words split for good into two halves: one always fills the first eight
+// boards of a cycle, the other the last eight, each reshuffled every cycle. A
+// word therefore never comes back within nine boards, even across cycles.
+const HALF_BOARDS = Math.floor(BOARDS_PER_CYCLE / 2);
+const DECK_HALVES = (() => {
+  const all = seededShuffle(WORD_BANK, 0x5eed);
+  return [all.slice(0, HALF_BOARDS * CARD_COUNT), all.slice(HALF_BOARDS * CARD_COUNT)];
+})();
+
+function deckWords(index) {
+  const cycle = Math.floor(index / BOARDS_PER_CYCLE);
+  const position = index % BOARDS_PER_CYCLE;
+  const half = position < HALF_BOARDS ? 0 : 1;
+  const order = seededShuffle(DECK_HALVES[half], 0x9e3779b9 ^ Math.imul(cycle * 2 + half + 1, 2654435761));
+  const slot = position - half * HALF_BOARDS;
+  return order.slice(slot * CARD_COUNT, (slot + 1) * CARD_COUNT);
+}
+
+function clockDeckIndex() {
+  return Math.max(0, Math.floor((Date.now() - DECK_EPOCH) / DECK_TICK_MS));
+}
+
+// The last board this browser dealt, so its own boards only move forward.
+// Kept on the device, not in the room document, so room writes are unchanged.
+const DECK_LAST_KEY = "codenames.deck.last";
+
+async function claimDeckIndex() {
+  const last = Number(localStorage.getItem(DECK_LAST_KEY));
+  const after = Number.isInteger(last) && localStorage.getItem(DECK_LAST_KEY) !== null ? last + 1 : 0;
+  const index = await claimSharedDeckIndex(after);
+  try { localStorage.setItem(DECK_LAST_KEY, String(index)); } catch {}
+  return index;
+}
+
+async function claimSharedDeckIndex(after) {
+  try {
+    return await runTransaction(db, async (tx) => {
+      const ref = doc(db, "wordDeck", "state");
+      const snap = await tx.get(ref);
+      const stored = snap.exists() ? Number(snap.data().next) : NaN;
+      const next = Math.max(Number.isInteger(stored) ? stored : clockDeckIndex(), after);
+      tx.set(ref, { next: next + 1, updatedAtMs: Date.now() });
+      return next;
+    });
+  } catch {
+    return Math.max(clockDeckIndex(), after);
+  }
+}
+
+function buildBoard(boardVersion, usedWords, deckIndex) {
   const startingTeam = Math.random() < 0.5 ? "red" : "blue";
   const other = startingTeam === "red" ? "blue" : "red";
 
@@ -2157,22 +2241,17 @@ function buildBoard(boardVersion, usedWords) {
     "assassin"
   ]);
 
+  const words = deckWords(deckIndex);
   const history = Array.isArray(usedWords) ? usedWords : [];
-  let pool = WORD_BANK.filter((w) => !history.includes(w));
-  let base = [...history];
-
-  if (pool.length < CARD_COUNT) {
-    pool = [...WORD_BANK];
-    base = [];
-  }
-
-  const words = shuffle([...pool]).slice(0, CARD_COUNT);
+  // Swapped-in words still avoid what this room has seen; the list restarts
+  // when it would leave too few words to swap with.
+  const base = history.length + CARD_COUNT > WORD_BANK.length - CARD_COUNT ? [] : history;
 
   return {
     cards: words.map((word, i) => ({ word, owner: owners[i] })),
     startingTeam,
     boardVersion,
-    usedWords: [...base, ...words]
+    usedWords: [...new Set([...base, ...words])]
   };
 }
 
