@@ -1,9 +1,10 @@
 /**
  * Safelight audio.
  *
- * Every sound here is synthesized at runtime with the Web Audio API. There are
- * no .mp3/.wav files to host, no CDN to wait on, and nothing to license — which
- * also means zero added latency on a slow connection.
+ * Nearly every sound here is synthesized at runtime with the Web Audio API, so
+ * there is nothing to wait for on a slow connection. The assassin is the one
+ * exception: his entrance uses the recordings in ./sounds/, fetched when the
+ * board opens (see sounds/CREDITS.txt).
  */
 
 let ctx = null;
@@ -268,44 +269,88 @@ function sceneOutput() {
   return output;
 }
 
+/* ── The assassin's recordings ────────────────────────────── */
+
+const RECORDINGS = ["rise", "tick", "cheer", "switch", "power-down", "dread", "step-1", "step-2", "step-3", "step-4",
+  "rack", "shot-1", "shot-2", "shot-3", "shot-last", "splat-1", "splat-2", "gush", "slam", "drip"];
+const recordings = new Map(); // name -> { buffer, lead }, or null while it loads
+
+/** Safe to call often: only fetches what is still missing. */
+export function loadAssassin() {
+  if (!ensureContext()) return;
+  for (const name of RECORDINGS) {
+    if (recordings.has(name)) continue;
+    recordings.set(name, null);
+    fetch(new URL("./sounds/" + name + ".mp3", import.meta.url))
+      .then(reply => { if (!reply.ok) throw new Error(reply.status); return reply.arrayBuffer(); })
+      // The callback form, because older TV browsers have no promise here
+      .then(data => new Promise((done, fail) => ctx.decodeAudioData(data, done, fail)))
+      .then(buffer => {
+        // Some decoders leave silence at the front, which would make a shot late
+        const wave = buffer.getChannelData(0);
+        let peak = 0, start = 0;
+        for (const v of wave) peak = Math.max(peak, Math.abs(v));
+        while (start < wave.length && Math.abs(wave[start]) < peak * .1) start++;
+        recordings.set(name, { buffer, lead: Math.max(0, start / buffer.sampleRate - .002) });
+      })
+      .catch(() => recordings.delete(name));
+  }
+}
+
+function sample(name, { output, delay = 0, gain = 1, rate = 1, pan = 0, whole = false }) {
+  const recording = recordings.get(name);
+  if (!recording) return;
+  const source = ctx.createBufferSource(), amp = ctx.createGain();
+  source.buffer = recording.buffer;
+  source.playbackRate.value = rate;
+  amp.gain.value = gain;
+  chain(source, [amp, panner(pan)], output);
+  source.start(now(delay), whole ? 0 : recording.lead);
+}
+
 /** Beat times come from the scene's own timeline (assassin.js), in seconds. */
 export function playAssassin({ ticks, land, team, dark, steps, cock, shots }) {
   if (!ensureContext()) return;
+  loadAssassin();
   const output = sceneOutput();
+  // Six gunshots stack up: hold the peaks so a TV speaker does not crackle
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -6; limiter.knee.value = 3; limiter.ratio.value = 14;
+  limiter.attack.value = .002; limiter.release.value = .16;
+  const trim = ctx.createGain();
+  trim.gain.value = .82;
+  output.disconnect(); output.connect(limiter); limiter.connect(trim); trim.connect(master);
+
   // The card winds up like a prize wheel
-  ticks.forEach((delay, i) => {
-    const p = i / ticks.length;
-    burst({ output, duration: .03, from: 2400 + 2200 * p, to: 1100, gain: .07 + .06 * p, delay });
-    tone({ output, freq: 330 + 420 * p, type: "triangle", duration: .05, gain: .04 + .03 * p, delay });
-  });
-  // The same happy notes as a right answer, choked off when the power dies
+  sample("rise", { output, delay: Math.max(0, land - 1.95), gain: .7, whole: true });
+  ticks.forEach((delay, i) => sample("tick", { output, delay, gain: .9 + .5 * i / ticks.length, rate: .85 + .5 * i / ticks.length }));
+
+  // The board's own right-answer notes, with a flourish retuned to match them
   const root = team === "red" ? 261.63 : 329.63;
-  [1, 1.25, 1.5, 2].forEach((ratio, i) =>
-    tone({ output, freq: root * ratio, type: "triangle", duration: .6, gain: .13, delay: land + i * .055 }));
-  tone({ output, freq: 220, freqEnd: 28, type: "sawtooth", duration: .75, gain: .11, delay: dark });
-  burst({ output, type: "lowpass", duration: .22, from: 1500, to: 90, gain: .35, delay: dark });
-  // A held, sour low note under his footsteps
-  const last = shots[shots.length - 1].at;
-  tone({ output, freq: 55, type: "triangle", duration: last - dark + 1.5, gain: .16, attack: .9, delay: dark + .2 });
-  tone({ output, freq: 77.8, duration: last - dark + 1.5, gain: .1, attack: 1.4, delay: dark + .2 });
-  for (const { at, pan } of steps) {
-    tone({ output, freq: 118, freqEnd: 52, duration: .13, gain: .3, attack: .003, delay: at, pan });
-    burst({ output, duration: .04, from: 1900, to: 500, gain: .16, delay: at, pan });
-  }
-  for (const delay of [cock, cock + .09]) burst({ output, duration: .03, from: 4600, to: 2300, q: 3, gain: .26, delay });
-  for (const { at, pan, last: final } of shots) {
-    const size = final ? 1.35 : 1;
-    burst({ output, type: "highpass", duration: .06, from: 2600, to: 900, gain: .42 * size, attack: .001, delay: at });
-    burst({ output, type: "lowpass", duration: .34 * size, from: 3400, to: 110, gain: .6 * size, attack: .001, delay: at });
-    tone({ output, freq: 165, freqEnd: 34, duration: .3 * size, gain: .45 * size, attack: .001, delay: at });
-    burst({ output, type: "lowpass", duration: final ? 1.7 : .6, from: 800, to: 120, gain: .1 * size, attack: .03, delay: at + .06, pan });
-  }
-  tone({ output, freq: 49, freqEnd: 41, type: "triangle", duration: 2.4, gain: .22, delay: last + .05 });
-  // Dripping, after
-  for (let i = 0; i < 7; i++) {
-    const freq = 620 + (i * 233) % 420;
-    tone({ output, freq, freqEnd: freq * 1.7, duration: .07, gain: .05, delay: last + .55 + i * .27, pan: (i * .37) % 1.2 - .6 });
-  }
+  sample("cheer", { output, delay: land, gain: 1.7, rate: root / 261.63 });
+  for (const [ratio, gain] of [[1, .15], [1.5, .11], [2, .07]])
+    tone({ output, freq: root * ratio, type: "triangle", duration: 1, gain, delay: land + .04 });
+
+  // The power dies
+  sample("switch", { output, delay: dark, gain: 1.2 });
+  sample("power-down", { output, delay: dark + .03, gain: .9, rate: .75 });
+  sample("dread", { output, delay: dark + .35, gain: .38, whole: true });
+  steps.forEach(({ at, pan }, i) => sample("step-" + (i % 4 + 1), { output, delay: at, gain: .5, rate: .82 + (i % 3) * .03, pan }));
+  sample("rack", { output, delay: cock, gain: .5, rate: .95 });
+
+  shots.forEach(({ at, pan, last }, i) => {
+    if (last) {
+      sample("shot-last", { output, delay: at, gain: 3.6, rate: .88 });
+      sample("slam", { output, delay: at + .03, gain: 2.2 });
+      sample("gush", { output, delay: at + .16, gain: .22, rate: .8 });
+      return;
+    }
+    sample("shot-" + (i % 3 + 1), { output, delay: at, gain: 2.8, rate: .86 + (i * .37 % 1) * .14, pan: pan * .4 });
+    sample("splat-" + (i % 2 + 1), { output, delay: at + .09, gain: .3, rate: .85, pan });
+  });
+  const end = shots[shots.length - 1].at;
+  sample("drip", { output, delay: end + 1.5, gain: 1.2, pan: -.5 });
+  sample("drip", { output, delay: end + 2.05, gain: .9, rate: .88, pan: .5 });
   return () => output.disconnect();
 }
 
