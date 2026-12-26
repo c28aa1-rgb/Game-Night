@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { animate, motion, useReducedMotion } from 'motion/react';
-import { nameOf, own, tv } from '../party/src/common';
+import { PhoneStatus, nameOf, own, tv } from '../party/src/common';
 import { buzz } from '../party/src/haptics';
 import { goal, opening, tumble, score, scoring, group } from './rules';
 import { Pips, ScoreSheet, word } from './sheet';
@@ -201,6 +201,10 @@ export default function Farkle({ s, act }) {
     s.phase === 'farkle' ? (mine ? 'You farkled' : name + ' farkled') :
     s.phase === 'banked' ? (mine ? 'You bank ' : name + ' banks ') + points(result.banked) :
     offline ? 'Waiting for ' + name + ' to reconnect' : mine ? 'Your turn' : name + '’s turn';
+  if (!tv && !mine) return <PhoneStatus title={name + '’s turn'} note={'Your score · ' + points(s.scores[s.me])}>
+    {offline && own(s) && (s.phase === 'ready' || s.phase === 'pick') &&
+      <button className="minor" onClick={() => act({ action: 'advance' })}>Skip {name}’s turn</button>}
+  </PhoneStatus>;
   return <section className={'fk-board' + (mine ? ' mine' : '')}>
     <div className="fk-play">
       <h2 aria-live="polite">{headline}</h2>
@@ -216,14 +220,13 @@ export default function Farkle({ s, act }) {
         <ul>{settled && s.phase === 'pick' && parts.map(part => <li key={part.label}>{part.label} <b>{points(part.points)}</b></li>)}</ul>
       </div>
       {mine && settled && (s.phase === 'ready' || s.phase === 'pick') && <Controls s={s} act={act} keep={picked} set={set} />}
-      {!tv && offline && own(s) && s.me !== s.active && (s.phase === 'ready' || s.phase === 'pick') &&
-        <button className="minor" onClick={() => act({ action: 'advance' })}>Skip {name}’s turn</button>}
+      {!tv && <p>Your score · {points(s.scores[s.me])}</p>}
     </div>
-    <aside>
+    {tv && <aside>
       <div className="fk-goal"><span>First to</span> <b>{points(goal)}</b></div>
       <Race s={s} pending={s.phase === 'banked' ? 0 : pot} />
       {tv && s.ids.length < 6 && <ScoreSheet />}
-    </aside>
+    </aside>}
   </section>;
 }
 

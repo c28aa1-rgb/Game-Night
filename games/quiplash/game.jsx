@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { verdict } from '../party/src/cues.mjs';
-import { Advance, Progress, tv, nameOf } from '../party/src/common';
+import { PhoneStatus, Advance, Progress, tv, nameOf } from '../party/src/common';
 
 // A big countdown for writing and voting. The last ten seconds turn red,
 // pulse and glow round the edge of the screen so nobody misses them.
@@ -203,18 +203,30 @@ function Interlude({ s, act }) {
 }
 
 export default function Comedy({ s, act }) {
+  if (!tv && (s.phase === 'intro' || s.phase === 'tally')) {
+    const intro = s.phase === 'intro';
+    return <PhoneStatus title={'Round ' + s.round + (intro ? '' : ' complete')}
+      note={intro ? (s.watching ? 'You’ll vote when the answers are in.' : 'Listen to the host. Your prompt will appear here.') : 'Standings are on the TV.'}>
+      <Advance s={s} act={act} label={intro ? 'Skip intro' : 'Round ' + (s.round + 1)}/>
+    </PhoneStatus>;
+  }
   if (s.phase === 'intro' || s.phase === 'tally') return <Interlude s={s} act={act} />;
   const writing = s.phase === 'write';
   const reveal = s.phase === 'reveal';
   const encore = s.round === 3;
   const sent = s.watching ? s.pick !== undefined : s.ready.includes(s.me);
-  if (s.watching && writing) return <div className={'show' + (encore ? ' final-set' : '')}>
-    <div className="eyebrow">Round {s.round} · {acts[s.round]} · Audience</div>
-    <h1>{encore ? s.prompt : 'The comics are writing'}</h1>
-    <p>Get ready to vote. The audience favorite earns ½ vote in each face-off.</p>
-    <Countdown s={s} />
-    <Progress s={s} outOf={s.total} label="ready" />
-  </div>;
+  const next = !reveal ? 'Close early' : encore ? 'Crown the winner' : s.index + 1 === s.count ? 'Round results' : 'Continue';
+  if (!tv && (reveal || (writing && (sent || s.watching)) || (!writing && !s.canVote))) {
+    const title = reveal ? 'Results on TV' : writing ? (s.watching ? 'The comics are writing' : 'Answers sent') :
+      sent ? 'Vote locked in' : 'Your answer is up!';
+    const note = reveal ? (encore ? 'Watch the final reveal.' : 'Your next task will appear here.') :
+      writing ? 'Get ready to vote.' : sent ? 'Watch the TV for the reveal.' : 'Sit this vote out.';
+    return <PhoneStatus title={title} note={note}>
+      {!reveal && !writing && encore && !s.watching && sent &&
+        <button className="undo-vote" onClick={() => act({unpick:true})}>Take back last vote</button>}
+      <Advance s={s} act={act} label={next} warning={!reveal && 'Missing submissions will be skipped.'}/>
+    </PhoneStatus>;
+  }
   return <div className={'show' + (encore ? ' final-set' : '')}>
     <div className="eyebrow">Round {s.round} · {encore || writing ? acts[s.round] : 'Face-off ' + (s.index + 1) + ' of ' + s.count}</div>
     {writing ? <>
@@ -226,8 +238,8 @@ export default function Comedy({ s, act }) {
           {s.ready.includes(p.id) && '✓ '}{p.name}</span>)}</div>
       </>}
     </> : <Board s={s} act={act} sent={sent} />}
-    {!reveal && <Progress s={s} outOf={s.total} label={writing ? 'ready' : 'votes'} />}
-    <Advance s={s} act={act} label={!reveal ? 'Close early' : encore ? 'Crown the winner' : s.index + 1 === s.count ? 'Round results' : 'Continue'}
+    {tv && !reveal && <Progress s={s} outOf={s.total} label={writing ? 'ready' : 'votes'} />}
+    <Advance s={s} act={act} label={next}
       warning={!reveal && 'Missing submissions will be skipped.'} />
   </div>;
 }

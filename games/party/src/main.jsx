@@ -3,7 +3,7 @@ import { Landing, Opening, PhonePass, theme } from './entry';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState, useRef } from 'react';
 import { MotionConfig, motion } from 'motion/react';
-import { page, tv, game, base, info, Poster, Rules, Timer, own, nameOf, Scores, Entrance } from './common';
+import { PhoneStatus, page, tv, game, base, info, Poster, Rules, Timer, own, nameOf, Scores, Entrance } from './common';
 import { timed } from './cues.mjs';
 import AudioControls from './audio';
 import Comedy, { CurtainCall } from '../../quiplash/game';
@@ -110,6 +110,9 @@ function Settings({ s, send }) {
 }
 
 function Ending({ s, send }) {
+  if (!tv) return <PhoneStatus title={s.winners.includes(s.me) ? 'You won!' : 'Game over'} note="See the final results on TV.">
+    {own(s) && <button className="primary" onClick={() => send('lobby')}>Return to lobby</button>}
+  </PhoneStatus>;
   const bureau = game === 'secret-hitler';
   const names = s.winners.map(id => nameOf(s, id));
   const title = bureau ? s.dark === 3 ? 'Blackout wins' : 'The Bureau wins' :
@@ -127,8 +130,7 @@ function Ending({ s, send }) {
         </Entrance>)}</div>
     </> : <Scores s={s} />}
     </>}
-    {own(s) && <button className="primary" onClick={() => send('lobby')}>Return to lobby</button>}
-    {tv && <p>Use Game menu to return to the lobby or start fresh.</p>}
+    <p>Use Game menu to return to the lobby or start fresh.</p>
   </div>;
 }
 

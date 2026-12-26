@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Advance, Entrance, Scores, tv, base, nameOf } from '../party/src/common';
+import { PhoneStatus, Advance, Entrance, Scores, tv, base, nameOf } from '../party/src/common';
 
 const src = card => base + 'dixit/cards/' + card + '.webp';
 function Art({ card, i, label, selected, disabled, choose, children }) {
@@ -52,7 +52,6 @@ function Gallery({ s, act, teller }) {
     </div>
     {canPick && <button className="primary" disabled={pick == null} onClick={() => act({ guess: pick })}>Lock in vote</button>}
     {reveal && <>
-      {!tv && <p>You earned {s.points[s.me]} ★ {s.vote && (s.vote.guess === story ? '· Correct guess' : '· Missed the story')}</p>}
       <Scores s={s} />
     </>}
   </>;
@@ -77,6 +76,12 @@ export default function Atlas({ s, act }) {
   const reveal = s.phase === 'reveal';
   const gallery = reveal || s.phase === 'guess';
   const choosing = !tv && !gallery && (first === teller) && s.own == null;
+  if (!tv && (reveal || (gallery && (teller || s.vote)))) return <PhoneStatus
+    title={reveal ? 'Painting revealed' : teller ? 'The others are voting' : 'Vote locked in'}
+    note={reveal ? 'You earned ' + s.points[s.me] + ' ★' : undefined}>
+    <Advance s={s} act={act} label={reveal ? s.round === s.players.length ? 'Final standings' : 'Next storyteller' : 'Move on early'}
+      warning={!reveal && 'Only submitted guesses will count.'}/>
+  </PhoneStatus>;
   return <div className="atlas">
     <div className="eyebrow">Story {s.round} of {s.players.length} · {nameOf(s,s.teller)}</div>
     {first ? <h1>{teller ? 'Tell a story' : 'A story is forming…'}</h1> : <h2>“{s.clue}”</h2>}
@@ -84,7 +89,7 @@ export default function Atlas({ s, act }) {
       <div className="fan">{[0,1,2].map(i => <Entrance i={i} key={i}><div>✦</div></Entrance>)}</div>
       <p>{first ? nameOf(s,s.teller) + ' is choosing a painting and a clue.' : tv ? 'Choose a lookalike from your hand.' : 'Your painting is in. Keep it secret.'}</p>
     </>}
-    {!first && !reveal && <RoundStatus s={s} />}
+    {tv && !first && !reveal && <RoundStatus s={s} />}
     <Advance s={s} act={act} label={reveal ? s.round === s.players.length ? 'Final standings' : 'Next storyteller' : 'Move on early'}
       warning={!reveal && (first ? 'Skip this storyteller?' : gallery ? 'Only submitted guesses will count.' : 'Play the first painting for everyone still choosing?')} />
   </div>;

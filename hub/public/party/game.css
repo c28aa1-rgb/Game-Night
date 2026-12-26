@@ -1225,3 +1225,10 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
   @keyframes crowd-jump{50%{transform:translateY(-8px)}}
   @keyframes crowd-glint{from{opacity:0}40%{opacity:1}to{opacity:0;transform:translate(75%,-100%) scale(1.6) rotate(80deg)}}
 }
+
+/* Compact controller state while the public board is on the shared screen. */
+[data-page=play] .phone-status{width:min(100%,28rem);margin:auto;display:grid;justify-items:center;gap:1.25rem;text-align:center;padding:clamp(1rem,7vh,5rem) .6rem}
+.phone-status>svg{width:clamp(3rem,11vh,5rem);color:var(--gold,#ffe7a1);filter:drop-shadow(0 .2rem .4rem #0004)}
+[data-page=play] .phone-status h2{font-size:clamp(1.6rem,7vw,2.55rem);text-wrap:balance;overflow-wrap:anywhere;line-height:1.12}
+.phone-status p{margin-top:.55em;text-wrap:balance;line-height:1.4}
+.phone-status>.primary,.phone-status>.advance{width:100%}

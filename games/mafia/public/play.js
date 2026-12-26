@@ -781,9 +781,6 @@ function renderOver() {
   el('over-eyebrow').textContent = iWon ? 'You win' : 'You lose';
   el('over-line').textContent = priv?.roleLabel ? `You were the ${priv.roleLabel}.` : '';
 
-  el('over-town').innerHTML = winner.roster
-    .map((player) => townRow(player, player.roleLabel, player.team === 'mafia' ? 'is-hostile' : ''))
-    .join('');
 }
 
 // --- Clock -----------------------------------------------------------------

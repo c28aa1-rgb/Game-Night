@@ -105,6 +105,19 @@ export function Entrance({ children, type = 'deal', i = 0, className = '' }) {
   </motion.div>;
 }
 
+// Keep the shared reveal on the TV. A phone acknowledges the local action
+// and still offers any host controls for this phase.
+export function PhoneStatus({ title, note, children }) {
+  return <section className="phone-status">
+    <svg viewBox="0 0 80 62" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="5" width="72" height="43" rx="8"/>
+      <path d="M25 57h30M40 49v8M29 26l8 8 15-16"/>
+    </svg>
+    <div role="status"><h2>{title}</h2><p>{note || 'Watch the TV for the results.'}</p></div>
+    {children}
+  </section>;
+}
+
 export function Advance({ s, act, label, warning }) {
   const [armed, set] = useState(false);
   if (!own(s)) return null;

@@ -53,6 +53,8 @@ The local server hosts both the library and the live games. In production, the b
 
 ## Add a game
 
+Design the phone as a controller. Put shared boards, vote breakdowns, scoreboards and winner ceremonies on the TV. Keep the current choice, private information, personal feedback and host controls on the phone. Once a choice is locked, acknowledge it and point players back to the TV. Keep controls available for actions they can still take, including undoing a vote or correcting an answer group.
+
 1. Choose an ID and add a [registry entry](../games/registry.js). Keep Draft Night and Karaoke last. Use `status: 'draft'` for an **In progress** badge and omit the field when ready. The hub and Samsung library read the same flag.
 2. For a static client, place the bundle under `games/<id>/static/` and use relative asset paths. The server redirects to a trailing slash. A sibling `server.js` can provide a small API bridge.
 3. For a server game, register routes in `games/<id>/server.js` using the existing `app` and `io` from `../../lib/host`. Mount assets under the game's path, use a dedicated Socket.IO namespace and keep the HTTP listener in the site entry point. The Pages builder reads client files from `games/<id>/public/`.

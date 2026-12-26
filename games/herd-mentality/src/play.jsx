@@ -1,7 +1,7 @@
 import {
   React, AnimatePresence, motion, useEffect, useRef, useState,
-  Brand, CowToken, EarTag, Phase, PlayerAnswer, ScoreRail,
-  answerLabels, playerById, resultHeadline, roomFromUrl, seatKey, useClock, useRoomSocket,
+  Brand, CowToken, EarTag, Phase, PlayerAnswer,
+  playerById, roomFromUrl, seatKey, useClock, useRoomSocket,
 } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
 
@@ -79,12 +79,13 @@ function PhoneApp() {
 
   if (closed) return <main className="phone phone--center"><Brand /><h1>The barn has closed.</h1><p>Return to game night or scan the next room code.</p><a className="primary" href="/">Game night</a></main>;
   if (!priv?.playerId) return <JoinScreen code={initialCode} connected={connected} notice={notice} onJoin={join} />;
-  if (!state) return <main className="phone phone--center"><Brand /><div className="loadingdots"><i /><i /><i /></div><p>Finding the herd...</p></main>;
+  const me = playerById(state, priv.playerId);
+  if (!me) return <main className="phone phone--center"><Brand /><div className="loadingdots"><i /><i /><i /></div><p>Finding the herd...</p></main>;
 
   return <main className={`phone phone--${state.phase}`}>
     <PhoneHeader state={state} connected={connected} priv={priv} act={act} />
     <AnimatePresence>{notice && <motion.div key="notice" className="notice" role="alert" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: .28 }}>{notice}</motion.div>}</AnimatePresence>
-    {!['lobby', 'game_over'].includes(state.phase) && <ScoreRail state={state} compact />}
+    {!['lobby', 'game_over'].includes(state.phase) && <EarTag player={me} compact score />}
     <AnimatePresence mode="wait">
       {state.phase === 'lobby' && <Lobby key="lobby" state={state} priv={priv} act={act} />}
       {state.phase === 'question_open' && <QuestionOpening key={`open-${state.roundNo}`} state={state} />}
@@ -227,20 +228,10 @@ function Reveal({ state, priv, act }) {
   const played = state.roundResult.answeredPlayerIds.includes(priv.playerId);
   const clock = useClock(state);
   const groups = state.groups.slice().sort((a, b) => b.answers.length - a.answers.length);
-  const oddPlayer = playerById(state, state.roundResult?.oddPlayerId);
   return <Phase phaseKey={`reveal-${state.roundNo}`} className="phonephase revealphone">
-    <span className="kicker">Round {state.roundNo} · {resultHeadline(state)}</span>
+    <span className="kicker">Round {state.roundNo}</span>
     <h1 className={scored ? 'scored' : odd ? 'odd' : ''}>{scored ? '+1 cow!' : odd ? 'You got the Pink Cow' : !played ? 'No answer' : state.roundResult.tied ? 'No points this round' : 'Outside the herd'}</h1>
-    <p className="revealprompt">{state.currentQuestion.text}</p>
-    <div className="answerherds">
-      {groups.map((group) => <article key={group.id} className={`answerherd ${state.roundResult.majorityGroupId === group.id ? 'is-majority' : ''} ${group.answers.some((answer) => answer.playerId === state.roundResult.oddPlayerId) ? 'is-odd' : ''}`}>
-        <header><b>{answerLabels(group).join(' / ')}</b><span>{group.answers.length}</span></header>
-        <p>{group.answers.map(answer => answer.playerId === priv.playerId ? 'You' : answer.playerName).join(', ')}</p>
-      </article>)}
-    </div>
-    {state.roundResult.tied && <p className="verdict">No clear favorite. The Pink Cow stays put.</p>}
-    {!state.roundResult.tied && oddPlayer && <div className="pinkverdict"><CowToken /><p><b>{oddPlayer.name}</b> takes the Pink Cow.</p></div>}
-    {!state.roundResult.tied && !oddPlayer && <p className="verdict">{state.roundResult.awardedPlayerIds.length} players add one cow. The Pink Cow does not move.</p>}
+    <p>See the answer groups on TV.</p>
     {priv.isHost && <RevealCorrections groups={groups} act={act} />}
     {priv.isHost ? <button className="secondary" onClick={() => act('next_round')}>{state.winnerIds.length ? 'Show winner now' : 'Next question now'} <small>{Math.ceil(clock / 1000)}s</small></button> : <p className="waitnote">{state.winnerIds.length ? 'Final result' : 'Next question'} in {Math.ceil(clock / 1000)} seconds.</p>}
   </Phase>;
@@ -279,13 +270,11 @@ function RevealCorrections({ groups, act }) {
 }
 
 function GameOver({ state, priv, act }) {
-  const winners = state.players.filter((player) => state.winnerIds.includes(player.id));
+  const me = playerById(state, priv.playerId);
   return <Phase phaseKey="game-over" className="phonephase gameoverphone">
-    <div className="winnerseal"><span>Herd champion</span></div>
     <span className="kicker">Final result</span>
-    <h1>{winners.map((player) => player.name).join(' & ')} {winners.length === 1 ? 'wins' : 'win'}!</h1>
-    <p>{winners.length === 1 ? `${winners[0].name} reached ${winners[0].score} cows without holding the Pink Cow.` : 'The winning herd broke the tie.'}</p>
-    <ScoreRail state={state} />
+    <h1>{state.winnerIds.includes(priv.playerId) ? 'You won!' : 'Game over'}</h1>
+    <p>Your score · {me.score} {me.score === 1 ? 'cow' : 'cows'}</p>
     {priv.isHost ? <button className="primary" onClick={() => act('reset_to_lobby')}>Play again with this herd</button> : <p className="waitnote">Waiting for {state.hostName} to choose what is next.</p>}
   </Phase>;
 }

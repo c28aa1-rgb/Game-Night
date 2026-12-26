@@ -1,7 +1,7 @@
 import {
   React, AnimatePresence, MotionConfig, motion, useEffect, useState,
   Brand, PhaseShell, PlayerChip, ScoreStrip, WordGrid,
-  formatClock, playerById, readIdentity, resultCopy, roomFromUrl, saveIdentity,
+  formatClock, playerById, readIdentity, roomFromUrl, saveIdentity,
   SHARED_NAME, useClock, useRoomSocket,
 } from './shared.jsx';
 import { createRoot } from 'react-dom/client';
@@ -92,7 +92,7 @@ function Phone() {
       {state.phase === 'clue' && <PhoneClue key={`clue-${state.clueRound}-${state.clueAt}`} state={state} priv={priv} act={act} />}
       {state.phase === 'voting' && <PhoneVote key="vote" state={state} priv={priv} act={act} runoff={false} />}
       {state.phase === 'runoff' && <PhoneVote key="runoff" state={state} priv={priv} act={act} runoff />}
-      {state.phase === 'tally' && <PhoneTally key={`tally-${state.roundNo}`} state={state} />}
+      {state.phase === 'tally' && <PhoneTally key={`tally-${state.roundNo}`} />}
       {state.phase === 'chameleon_guess' && <PhoneGuess key="guess" state={state} priv={priv} selected={guess} setSelected={setGuess} act={act} />}
       {state.phase === 'reveal' && <PhoneReveal key={`reveal-${state.roundNo}`} state={state} priv={priv} act={act} />}
       {state.phase === 'game_over' && <PhoneOver key="over" state={state} priv={priv} act={act} />}
@@ -234,10 +234,11 @@ function PhoneVote({ state, priv, act, runoff }) {
   </PhaseShell>;
 }
 
-function PhoneTally({ state }) {
-  const accused = playerById(state, state.accusedId);
-  const verdict = !accused ? 'The room is split.' : state.roundResult?.caught ? `${accused.name} was the Chameleon.` : `${accused.name} was not the Chameleon.`;
-  return <PhaseShell phase="tally" className="phonepanel tallyphone"><span className="kicker">Votes locked</span><h1>Counting the room.</h1><div className="phone-tallypulse"><span /><span /><span /><span /></div><motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 2.35, duration: .42 }}><b>{verdict}</b></motion.p><p className="waitnote">Watch the shared screen for what happens next.</p></PhaseShell>;
+function PhoneTally() {
+  return <PhaseShell phase="tally" className="phonepanel tallyphone">
+    <span className="kicker">Votes locked</span><h1>Watch the TV</h1>
+    <div className="phone-tallypulse"><span /><span /><span /><span /></div>
+  </PhaseShell>;
 }
 
 function PhoneGuess({ state, priv, selected, setSelected, act }) {
@@ -246,14 +247,16 @@ function PhoneGuess({ state, priv, selected, setSelected, act }) {
 }
 
 function PhoneReveal({ state, priv, act }) {
-  const copy = resultCopy(state);
-  const chameleon = state.players.find((player) => player.revealedRole === 'chameleon');
-  return <PhaseShell phase="reveal" className="phonepanel revealphone"><span className="kicker">{copy.eyebrow}</span><h1>{copy.title}</h1><div className="targetcard"><small>The secret word was</small><strong>{state.targetWord}</strong><span>{state.category}</span></div><p><b>{chameleon?.name}</b> was the Chameleon.</p><div className="pointsaward">You earned {state.roundResult?.awards?.[priv.playerId] || 0} pts · {copy.detail}</div>{priv.isHost ? <button className="primary continue-round" onClick={() => act('continue_round')}>Continue</button> : <p className="waitnote">Waiting for {state.hostName} to continue.</p>}</PhaseShell>;
+  const points = state.roundResult?.awards?.[priv.playerId] || 0;
+  return <PhaseShell phase="reveal" className="phonepanel revealphone">
+    <span className="kicker">Round {state.roundNo}</span>
+    <h1>+{points} {points === 1 ? 'point' : 'points'}</h1>
+    <p>Watch the reveal on TV.</p>
+    {priv.isHost ? <button className="primary continue-round" onClick={() => act('continue_round')}>Continue</button> : <p className="waitnote">Waiting for {state.hostName} to continue.</p>}</PhaseShell>;
 }
 
 function PhoneOver({ state, priv, act }) {
-  const winner = playerById(state, state.winner);
-  return <PhaseShell phase="game-over" className="phonepanel overphone"><span className="portrait" /><span className="kicker">Match complete</span><h1>{state.winner === priv.playerId ? 'You win!' : `${winner?.name || 'Top player'} wins!`}</h1><ScoreStrip state={state} full /><p>{state.history.length} rounds played.</p>{priv.isHost ? <button className="primary" onClick={() => act('reset_game')}>Play again</button> : <p className="waitnote">Waiting for {state.hostName}.</p>}</PhaseShell>;
+  return <PhaseShell phase="game-over" className="phonepanel overphone"><span className="portrait" /><span className="kicker">Match complete</span><h1>{state.winner === priv.playerId ? 'You win!' : 'Game over'}</h1><p>Your score · {state.scores[priv.playerId]} points</p>{priv.isHost ? <button className="primary" onClick={() => act('reset_game')}>Play again</button> : <p className="waitnote">Waiting for {state.hostName}.</p>}</PhaseShell>;
 }
 
 function HostRail({ state, act }) {

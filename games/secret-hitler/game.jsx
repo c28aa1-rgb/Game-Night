@@ -45,7 +45,7 @@ export default function Bureau({ s, act }) {
   const listener = s.reports?.find(row => row.round === s.round);
   const result = outcomes[s.result];
   return <div className="bureau">
-    <div className="track"><Track label="Bureau" value={s.light} /><Track label="Blackout" value={s.dark} /></div>
+    {tv && <div className="track"><Track label="Bureau" value={s.light} /><Track label="Blackout" value={s.dark} /></div>}
     <div className="eyebrow">Mission {String(s.round).padStart(2,'0')} · {s.spyCount} hidden agents</div>
     {phase === 'brief' ? <>
       <h1>{tv ? 'Check your identity' : done ? 'Identity secured' : 'Private briefing'}</h1>
@@ -73,18 +73,18 @@ export default function Bureau({ s, act }) {
           <p>{s.safe ? 'Choose the channel to recommend privately to the director.' : 'Choose the actual channel. One listener learns if you switch.'}</p>
           <div className="choices">{['North','South'].map(channel => <button key={channel} onClick={() => act({ channel })}>{channel}</button>)}</div>
         </div> : <p>{phase === 'signal' ? 'The operator is sending private advice.' : 'The director is choosing the final channel.'}</p>}
-        <Ballots s={s} ballots={s.ballots} />
+        {tv && <Ballots s={s} ballots={s.ballots} />}
       </>}
       {report && <>
-        <Entrance type="slam"><h1 className={'stamp ' + s.result}>{result[0]}</h1></Entrance>
-        <p>{result[1]}</p>
+        {tv ? <><Entrance type="slam"><h1 className={'stamp ' + s.result}>{result[0]}</h1></Entrance>
+        <p>{result[1]}</p></> : <p>Mission report on TV</p>}
         {listener && <div className="file"><b>Private intercept</b><p>The director {listener.followed ? 'followed' : 'changed'} the operator’s recommendation.</p></div>}
-        {['dark','light'].includes(s.result) && <p>One listener knows if the director switched. Who do you believe?</p>}
-        {s.operator && <Ballots s={s} ballots={s.log.at(-1).ballots} />}
+        {tv && ['dark','light'].includes(s.result) && <p>One listener knows if the director switched. Who do you believe?</p>}
+        {tv && s.operator && <Ballots s={s} ballots={s.log.at(-1).ballots} />}
       </>}
     </>}
     {!tv && <Dossier s={s} act={act} />}
-    {['brief','ballot'].includes(phase) && <Progress s={s} outOf={s.players.length} label={phase === 'brief' ? 'ready' : 'votes'} />}
+    {tv && ['brief','ballot'].includes(phase) && <Progress s={s} outOf={s.players.length} label={phase === 'brief' ? 'ready' : 'votes'} />}
     <Advance s={s} act={act} label={report ? Math.max(s.dark,s.light) === 3 ? 'Reveal identities' : 'Next mission' : 'Move on early'}
       warning={!report && (phase === 'brief' ? 'Start before everyone is ready?' : phase === 'ballot' ? 'Missing votes count as passes.' : 'Skip this mission with no points?')} />
     {!tv && !!s.log.length && <details><summary>Mission log</summary>{s.log.map((row, i) => {

@@ -719,13 +719,8 @@ function renderReveal() {
 
   el('reveal-body').className = `reveal reveal--${tone}`;
   el('reveal-body').innerHTML = `
-    <div class="reveal__emoji">${reveal.correct ? '🎉' : '😬'}</div>
-    <p class="reveal__headline reveal__headline--${tone}">${escapeHtml(headline)}</p>
-    ${reveal.card.albumArt ? `<img class="reveal__art" src="${reveal.card.albumArt}" alt="" onerror="this.remove()" />` : ''}
-    <span class="reveal__year">${reveal.card.year}</span>
-    <p class="reveal__track">${escapeHtml(reveal.card.title)}</p>
-    <p class="reveal__artist">${escapeHtml(reveal.card.artist)}</p>
-    <p class="note">${reveal.correct ? '+1 card' : 'The card goes back in the crate.'}</p>`;
+    <p class="reveal__headline reveal__headline--${tone}">${escapeHtml(mine ? headline : 'Song revealed')}</p>
+    <p class="note">${mine && reveal.correct ? '+1 card · ' : ''}See the song and year on TV.</p>`;
 
   // The game advances itself; this button only cuts the wait short.
   el('next-btn').hidden = !(mine || me.isHost);
@@ -762,16 +757,6 @@ function renderOver() {
   } else {
     el('over-title').textContent = 'Out of songs';
     el('over-note').textContent = 'The crate is empty.';
-  }
-
-  const list = el('over-list');
-  list.innerHTML = '';
-  for (const p of [...state.players].sort((a, b) => b.score - a.score)) {
-    const item = document.createElement('li');
-    item.className = `roster__item${p.id === me.id ? ' roster__item--you' : ''}`;
-    if (p.score === winner?.score) item.classList.add('leader');
-    item.innerHTML = `<span>${escapeHtml(p.name)}${p.id === me.id ? ' (you)' : ''}</span><span class="roster__score">${p.score}</span>`;
-    list.appendChild(item);
   }
 
   el('return-lobby-btn').hidden = !me.isHost;

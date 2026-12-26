@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Advance, nameOf, tv } from '../party/src/common';
+import { PhoneStatus, Advance, nameOf, tv } from '../party/src/common';
 import { faces, minimum, matches } from './rules';
 import { buzz } from '../party/src/haptics';
 
@@ -118,6 +118,9 @@ export default function Dice({ s, act }) {
   }, [rollKey]);
   const offline = !s.players.find(p => p.id === active)?.connected;
   const final = Object.values(scores).filter(Boolean).length === 1;
+  if (!tv && result) return <PhoneStatus title={result.loser !== s.me ? 'Showdown' : scores[s.me] ? 'You lost a die' : 'You’re out'}>
+    <Advance s={s} act={act} label={final ? 'Show winner' : 'Roll again'}/>
+  </PhoneStatus>;
   return <section className="ld-table">
     {!tv ? <div className="eyebrow">Round {round} · {total} dice · Ones wild</div> : <div className="ld-status">
       <span className="ld-chip"><small>Round</small><b>{round}</b></span>
@@ -144,7 +147,6 @@ export default function Dice({ s, act }) {
         {mine ? <Controls s={s} act={act}/> : <>
           {s.bid && s.hand.length > 0 && s.bid.id !== s.me &&
             <button className="ld-call" onClick={() => act({ action:'liar' })}>Call Liar!</button>}
-          <Roster s={s}/>
         </>}
       </>}
     </>}

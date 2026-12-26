@@ -597,9 +597,6 @@
       el('revealLead').textContent = 'No pins in from you that turn.';
     }
 
-    roster(el('revealRoster'), [...state.players]
-      .sort((a, b) => b.score - a.score)
-      .map((player) => ({ player, done: false, tag: `${player.score}` })));
   }
 
   function renderOver() {
@@ -607,9 +604,6 @@
     const winner = playerById(state.winnerId);
     el('overWinner').textContent = winner ? `${winner.name} wins` : 'Game over';
     el('overWinner').style.setProperty('--tone', winner?.colour.hex || 'var(--chalk)');
-    roster(el('overRoster'), [...state.players]
-      .sort((a, b) => b.score - a.score)
-      .map((player) => ({ player, done: false, tag: `${player.score}` })));
   }
 
   function route() {

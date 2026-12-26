@@ -196,7 +196,7 @@ function Phone({ s, act }) {
     if (s.phase === 'burst' || ['danger','defuse'].includes(s.phase) && s.me === s.hider || s.event?.kind === 'dared' && mine) buzz([90, 40, 90, 40, 300], [0, 90, 180, 270, 360, 450]);
     else if (s.phase === 'turn' && mine || s.phase === 'sip' && s.asked === s.me) buzz([40], [0]);
   }, [s.phase, s.active, s.turns]);
-  if (s.phase === 'burst') return <Burst s={s}/>;
+  if (s.phase === 'burst' && s.event.id === s.me) return <Burst s={s}/>;
   const hazard = ['defuse','danger'].includes(s.phase);
   if (hazard && s.hider === s.me) return <section className="su-phone">
     <Danger s={s} act={act}/>
@@ -206,8 +206,8 @@ function Phone({ s, act }) {
   const placing = s.phase === 'tap' && s.hider === s.me;
   return <section className="su-phone" data-active={mine && !out}>
     {mine && s.attacked && !placing && <Attack s={s}/>}
-    <div className="ek-person"><div className="ek-emblem" key={s.event?.n}><Crest/><DeckEffect s={s}/></div><div><h2>{headline(s)}{mine && s.turns > 1 && s.phase === 'turn' && <small>{s.turns} turns to take</small>}</h2>
-    <p key={s.event?.n} className="su-story" aria-live="polite">{story(s)}</p>
+    <div className="ek-person"><div className="ek-emblem" key={s.event?.n}><Crest/>{s.event?.id === s.me && <DeckEffect s={s}/>}</div><div><h2>{headline(s)}{mine && s.turns > 1 && s.phase === 'turn' && <small>{s.turns} turns to take</small>}</h2>
+    <p key={s.event?.n} className="su-story" aria-live="polite">{s.phase === 'burst' ? 'Next turn coming up' : story(s)}</p>
 
     </div></div>
     {!placing && !out && <Risk s={s}/>}
@@ -254,7 +254,7 @@ function Table({ s }) {
         <div className="ek-next"><span>{s.direction === 1 ? '↻' : '↺'}</span><small>Up next</small><strong>{nameOf(s,next)}</strong></div>}
     </div>
     <p key={event?.n} className="su-story" aria-live="polite">{story(s)}</p>
-    {s.reveal && <p>{s.reveal.map(t=>cards[t].name).join(' → ')}</p>}
+    {s.reveal && <p className="ek-secret">{s.reveal.map(t=>cards[t].name).join(' → ')}</p>}
     {s.face >= 0 && <p>Imploding Kitten · position {s.face+1}</p>}
     {s.marked?.length > 0 && <small>{s.marked.map(({id,type}) => nameOf(s,id)+' · '+cards[type].name).join(' / ')}</small>}
     <p className="su-wait">{s.phase === 'react' ? <>Nope window <Timer key={s.turn} remaining={s.remaining}/></> :

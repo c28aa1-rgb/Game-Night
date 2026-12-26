@@ -83,7 +83,6 @@ function Controller({ state, privateState, emit, error, setError }) {
   else if (state.phase === 'game_over') panel = <Wait state={state} act={act} text={`${teamName(state.winner)} has the clearest signal.`} button={privateState.canHost ? 'New session' : null} event="reset_room" />;
   else panel = <Wait state={state} act={act} text={state.phase === 'clue' ? `${teamName(state.activeTeam)}’s clue giver is reading the target.` : `${teamName(state.activeTeam)} is moving the marker.`} />;
   return <main className="play"><header className="play__bar"><a href="/wavelength" className="wordmark">WAVELENGTH</a><span className="phone-role"><b>{teamName(privateState.team)}</b><em>{privateState.roleLabel}</em><small>{state.code}</small></span></header>
-    <div className="phone-score"><span>TEAM 1 <b>{state.scores[0]}</b></span><span>TEAM 2 <b>{state.scores[1]}</b></span></div>
     <AnimatePresence mode="wait"><motion.section key={`${state.phase}-${active}-${state.turn}-${privateState.team}`} className="phone-panel" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}>{panel}</motion.section></AnimatePresence>
     {error && <p className="error error--fixed">{error}</p>}
   </main>;
