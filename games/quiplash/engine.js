@@ -88,6 +88,7 @@ function vote(g) {
   const set = g.sets[g.index];
   g.options = shuffle(Object.entries(set.lines).map(([author, line]) => ({ author, line })));
   g.votes = {};
+  g.crowd = {};
   g.eligible = g.ids.filter(id => g.round === 3 || !set.writers.includes(id));
   if (g.options.length < 2) return reveal(g);
   turn(g, 'vote', g.round === 3 ? 40 : 22);
@@ -106,11 +107,19 @@ function reveal(g) {
     option.voters = ballots.filter(([, pick]) => pick === i).map(([id]) => id);
     option.votes = option.voters.length;
   }
-  const best = Math.max(...g.options.map(o => o.votes));
-  const unique = g.options.filter(o => o.votes === best).length === 1;
+  // The audience's favourite line, if they agree on one, is worth one extra
+  // vote, however many are watching. It can break a tie between the comics.
+  const cheers = Object.values(g.crowd || {});
+  const counts = g.options.map((_, i) => cheers.filter(pick => pick === i).length);
+  const top = Math.max(0, ...counts);
+  const favourite = top && counts.filter(n => n === top).length === 1 ? counts.indexOf(top) : -1;
+  g.options.forEach((o, i) => { o.crowd = i === favourite; o.cheers = counts[i]; });
+  const total = o => o.votes + (o.crowd ? 1 : 0);
+  const best = Math.max(...g.options.map(total));
+  const unique = g.options.filter(o => total(o) === best).length === 1;
   for (const o of g.options) {
-    o.won = unique && o.votes === best;
-    o.points = 100 * g.round * (o.votes + (o.won ? 1 : 0));
+    o.won = unique && total(o) === best;
+    o.points = 100 * g.round * (total(o) + (o.won ? 1 : 0));
     g.scores[o.author] += o.points;
   }
   turn(g, 'reveal', g.round === 3 ? 20 : 10);
@@ -162,8 +171,27 @@ function submit(g, id, { lines, pick, draft, unpick }) {
   } else return 'You cannot submit right now.';
 }
 
-function view(g, me) {
+// An audience member's vote: one pick per face-off, round 3 included.
+function cheer(g, id, { pick }) {
+  if (g.phase !== 'vote') return 'Voting is closed.';
+  if (id in g.crowd) return 'Your vote is in.';
+  if (!Number.isInteger(pick) || !g.options[pick]) return 'Pick a line.';
+  g.crowd[id] = pick;
+}
+
+function view(g, me, watching) {
   if (['intro', 'tally', 'end'].includes(g.phase)) return { history: g.history };
+  if (watching) {
+    const prompt = g.phase === 'write' ? (g.round === 3 ? g.sets[0].prompt : undefined) : g.sets[g.index].prompt;
+    return {
+      index: g.index, count: g.sets.length, prompt, ballot: 1,
+      ready: g.phase === 'write' ? Object.keys(g.submitted) : g.eligible.filter(id => done(g, id)),
+      total: g.phase === 'write' ? g.ids.length : g.eligible.length,
+      canVote: g.phase === 'vote' && !(me in g.crowd),
+      pick: g.crowd?.[me],
+      options: g.phase !== 'write' && g.options.map(o => g.phase === 'vote' ? { line: o.line, mine: false } : o),
+    };
+  }
   const writing = g.phase === 'write';
   const prompt = !writing || g.round === 3 ? g.sets[g.index].prompt : undefined;
   return {
@@ -179,4 +207,4 @@ function view(g, me) {
     options: !writing && g.options.map(o => g.phase === 'vote' ? { line: o.line, mine: o.author === me } : o),
   };
 }
-module.exports = { min: 3, max: 12, createDeck, start, advance, submit, view };
+module.exports = { min: 3, max: 16, audience: true, createDeck, start, advance, submit, cheer, view };

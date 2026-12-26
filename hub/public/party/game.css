@@ -704,3 +704,8 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 [data-page=play] .fk-win .fk-slam strong{font-size:min(15vw,4.6rem)}
 [data-game=farkle][data-page=play] main.phase{align-content:start;padding:1rem 0 2rem}
 @media(max-width:800px){.fk-cover,[data-page=tv] .fk-board{grid-template-columns:minmax(0,1fr)}.fk-cover{gap:1.8rem}}
+/* Audience: a second way in on the join form, a count on the lobby, a badge on the results. */
+.audience-join{width:100%;margin-top:.55rem}
+.audience-note{margin:.5rem 0 0;font-size:.82rem;text-align:center;color:inherit;text-shadow:none;opacity:.8}
+.crowd-count{margin:.6rem 0 0;font-weight:800;opacity:.85}
+.line-label em.crowd-pick{background:#ffbc33;color:var(--ink);transform:rotate(2deg)}

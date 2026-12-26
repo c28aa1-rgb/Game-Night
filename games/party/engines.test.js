@@ -231,3 +231,35 @@ test('Quiplash round 3 gives everyone three votes to stack or spread', () => {
   assert.deepEqual(shown.b.voters, ['a', 'a', 'a']);
   assert.ok(shown.a.won);
 });
+
+test('Quiplash takes up to 16 players and an audience whose favourite is worth one vote', () => {
+  assert.equal(comedy.max, 16);
+  assert.ok(comedy.audience);
+  const g = { ids: ['a', 'b', 'c', 'd'], round: 1, turn: 0 };
+  comedy.start(g);
+  comedy.advance(g); // intro -> write
+  for (const id of g.ids) comedy.submit(g, id, { lines: ['one ' + id, 'two ' + id] });
+  assert.equal(g.phase, 'vote');
+  const set = g.sets[g.index];
+  const voters = g.ids.filter(id => !set.writers.includes(id));
+  // The two players who can vote split their votes 1-1.
+  comedy.submit(g, voters[0], { pick: 0 });
+  // Before the last player vote: the audience piles in, 5 for line 1, 1 for line 0.
+  for (let i = 0; i < 5; i++) assert.equal(comedy.cheer(g, 'fan' + i, { pick: 1 }), undefined);
+  assert.equal(comedy.cheer(g, 'fan5', { pick: 0 }), undefined);
+  assert.ok(comedy.cheer(g, 'fan0', { pick: 0 }), 'one audience vote per face-off');
+  const watching = comedy.view(g, 'fan0', true);
+  assert.equal(watching.pick, 1);
+  assert.equal(watching.canVote, false);
+  assert.ok(watching.options.every(o => !o.mine));
+  comedy.submit(g, voters[1], { pick: 1 }); // last player vote reveals
+  assert.equal(g.phase, 'reveal');
+  const [zero, one] = g.options;
+  assert.equal(one.crowd, true);
+  assert.equal(zero.crowd, false);
+  // A 1-1 tie between the players, broken by the audience's single bonus vote.
+  assert.equal(one.won, true);
+  assert.equal(one.points, 100 * (1 + 1 + 1));
+  assert.equal(zero.points, 100);
+  assert.ok(comedy.cheer(g, 'late', { pick: 0 }), 'no audience votes after the reveal');
+});
