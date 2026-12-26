@@ -11,10 +11,10 @@ import {
   updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import * as rawSfx from "./audio.js?v=assassin1";
+import * as rawSfx from "./audio.js?v=assassin3";
 import { spyMusic } from "./music.js?v=spy3";
 import { deal } from "./motion.js?v=assassin1";
-import { showAssassin } from "./assassin.js?v=1";
+import { showAssassin } from "./assassin.js?v=3";
 import { WORD_BANK } from "./words.js";
 
 // The spymaster's phone must never make sound — only the shared board does.
@@ -1020,11 +1020,18 @@ async function revealCard(index) {
   };
 
   if (result) patch.gameResult = result;
+  // The assassin first shows up in the color of whoever pressed the card.
+  if (card.owner === "assassin") patch.lastEvent.by = claimedTeam(room);
 
   try {
     // No transaction, no serverTimestamp: this write lands in the local cache
     // immediately and the snapshot fires before the network round-trip.
-    await updateDoc(getRoomRef(view.roomCode), patch);
+    await updateDoc(getRoomRef(view.roomCode), patch).catch(error => {
+      // Rules that do not know the color must not cost anyone the reveal
+      if (error?.code !== "permission-denied" || !("by" in patch.lastEvent)) throw error;
+      delete patch.lastEvent.by;
+      return updateDoc(getRoomRef(view.roomCode), patch);
+    });
   } catch (error) {
     el.spymasterStatus.textContent = friendlyError(error, "Could not reveal that card.");
     sfx.playError();
@@ -1712,8 +1719,8 @@ function exposeBoard(room, withSound) {
   };
 
   if (index >= 0 && animate && view.screen === "board") {
-    // He poses as whichever team has been scoring, so it looks like a hit.
-    const disguise = streak.last || (index % 2 ? "red" : "blue");
+    // He poses as the team that pressed the card, so it looks like a hit.
+    const disguise = room.lastEvent?.by || streak.last || (index % 2 ? "red" : "blue");
     stopAssassin = showAssassin({ board: el.board, index, word: room.cards[index].word, disguise,
       names: identity, columns: COLUMNS, sfx, onReveal: turnOver });
     if (stopAssassin) return;
@@ -1995,6 +2002,7 @@ function showScreen(name) {
 
   $("redealDialog").close("");
   view.screen = name;
+  if (name === "board") sfx.loadAssassin();
   updateControls(view.room);
   document.body.dataset.screen = name;
 

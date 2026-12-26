@@ -2,19 +2,19 @@
 // up, pretends to be an agent, and then the lights go out.
 const LIFT = .45;
 const SPIN = [.3, 2.35];
-const DARK = 3;
-const ENTER = [3.15, 4.75];
-const TURN = [4.7, 5];
+const DARK = 3.6; // long enough on the false color for a cheer
+const ENTER = [3.75, 5.35];
+const TURN = [5.3, 5.6];
 const SHOTS = [
-  { at: 5.4, x: .87, y: .2 }, { at: 5.6, x: .81, y: .8 }, { at: 5.78, x: .47, y: .85 },
-  { at: 5.96, x: .62, y: .1 }, { at: 6.3, x: .94, y: .52 }, { at: 6.95, hero: true }
+  { at: 6, x: .87, y: .2 }, { at: 6.2, x: .81, y: .8 }, { at: 6.38, x: .47, y: .85 },
+  { at: 6.56, x: .62, y: .1 }, { at: 6.9, x: .94, y: .52 }, { at: 7.55, hero: true }
 ];
 const HIT = SHOTS[SHOTS.length - 1].at;
-const LOWER = [7.55, 7.85];
-const LEAVE = [7.95, 9.2];
-const HOME = [8.75, 9.3];
-const REVEAL = 9.1;
-const END = 10;
+const LOWER = [8.15, 8.45];
+const LEAVE = [8.55, 9.8];
+const HOME = [9.35, 9.9];
+const REVEAL = 9.7;
+const END = 10.6;
 const waveStep = 120;
 const STAND = .22; // where he stops, across the table
 const STEP = .3; // a stride, as a share of his height
@@ -193,7 +193,7 @@ function figure(ctx, pose, U, ground, color) {
 /**
  * Plays over the board, which stays mounted underneath. `disguise` is the
  * identity the card pretends to have. `onReveal` runs once, when the rest of
- * the board should turn over, or right away if someone taps to skip.
+ * the board should turn over.
  * Returns a function that cancels everything.
  */
 export function showAssassin({ board, index, word, disguise, names, columns, sfx, onReveal }) {
@@ -399,17 +399,10 @@ export function showAssassin({ board, index, word, disguise, names, columns, sfx
   const revealTimer = setTimeout(reveal, REVEAL * 1000 + 400);
   const cleanTimer = setTimeout(finish, END * 1000 + 400);
   const waveTimer = setTimeout(() => cards.forEach(card => card.style.removeProperty("--wave-delay")), (END + 2) * 1000);
-  const armed = setTimeout(() => {
-    scene.addEventListener("pointerdown", skip);
-    addEventListener("keydown", skip);
-  }, 600);
 
-  function skip() { stopSound?.(); finish(); }
   function hide() {
     cancelAnimationFrame(frame);
-    [revealTimer, cleanTimer, armed].forEach(clearTimeout);
-    scene.removeEventListener("pointerdown", skip);
-    removeEventListener("keydown", skip);
+    [revealTimer, cleanTimer].forEach(clearTimeout);
     scene.hidden = true;
     picked.style.visibility = plane.style.transform = "";
     document.body.classList.remove("assassin-loose");
