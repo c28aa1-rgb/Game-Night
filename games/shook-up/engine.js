@@ -2,7 +2,7 @@
 
 const { randomInt } = require('node:crypto');
 const { turn } = require('../party/turn');
-const { cards, order, play } = require('./cards');
+const { cards, order, play, deck, HAND } = require('./cards');
 
 // Cards take effect at once and can be cancelled until the next move. Only a
 // look at the cooler waits, because nobody can unsee it. This is how long.
@@ -34,15 +34,12 @@ function toss(g, id, card) {
 }
 
 function start(g) {
-  const sets = g.ids.length > 5 ? 2 : 1;
+  const counts = deck(g.ids.length);
   let serial = 0;
   const make = (type, n) => Array.from({ length: n }, () => ({ id: ++serial, type }));
-  const pool = mix(order.filter(type => type !== 'tap').flatMap(type => make(type, cards[type].count * sets)));
-  g.hands = Object.fromEntries(g.ids.map(id => [id, [...make('tap', 1), ...pool.splice(0, 7)]]));
-  // Leftover Tap Taps go in the cooler, at most two in a small game. There is
-  // always one shaken can fewer than there are players.
-  const spare = cards.tap.count * sets - g.ids.length;
-  g.deck = mix([...pool, ...make('tap', g.ids.length <= 3 ? Math.min(2, spare) : spare), ...make('shaken', g.ids.length - 1)]);
+  const pool = mix(order.filter(type => !['tap', 'shaken'].includes(type)).flatMap(type => make(type, counts[type] || 0)));
+  g.hands = Object.fromEntries(g.ids.map(id => [id, [...make('tap', 1), ...pool.splice(0, HAND)]]));
+  g.deck = mix([...pool, ...make('tap', counts.tap - g.ids.length), ...make('shaken', counts.shaken)]);
   g.discard = [];
   g.out = [];
   g.pending = g.peek = g.gift = g.event = g.open = null;

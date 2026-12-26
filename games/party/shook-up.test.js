@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomInt } = require('node:crypto');
-const { play, order } = require('../shook-up/cards');
+const { play, order, deck } = require('../shook-up/cards');
 const { start, submit, advance, view } = require('../shook-up/engine');
 
 function match(n = 3) {
@@ -36,9 +36,23 @@ test('the deal: eight cards each with one Tap Tap, one shaken can fewer than pla
       assert.ok(!types(g, id).includes('shaken'));
     }
     assert.equal(g.deck.filter(c => c.type === 'shaken').length, n - 1);
-    assert.equal(g.deck.filter(c => c.type === 'tap').length, n <= 3 ? 2 : n <= 5 ? 6 - n : 12 - n);
     const all = [...g.deck, ...Object.values(g.hands).flat()];
+    // What the lobby shows is exactly what gets dealt.
+    const dealt = {};
+    for (const c of all) dealt[c.type] = (dealt[c.type] || 0) + 1;
+    assert.deepEqual(dealt, deck(n));
     assert.equal(new Set(all.map(c => c.id)).size, all.length);
+  }
+});
+
+test('the deck grows with every extra player and stays playable', () => {
+  const size = n => Object.values(deck(n)).reduce((a, b) => a + b);
+  for (let n = 2; n <= 10; n++) {
+    const counts = deck(n), pile = size(n) - 8 * n;
+    if (n > 2) assert.ok(size(n) > size(n - 1));
+    assert.ok(Object.entries(counts).every(([type, count]) => type === 'shaken' || count >= 2), 'no lonely cards');
+    assert.ok(pile / counts.shaken >= 3, 'about one can in three is shaken at most');
+    assert.ok(pile >= 2 * n, 'at least two trips around the table');
   }
 });
 
