@@ -11,9 +11,10 @@ import {
   updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import * as rawSfx from "./audio.js?v=agency3";
+import * as rawSfx from "./audio.js?v=assassin1";
 import { spyMusic } from "./music.js?v=spy3";
-import { deal, showAssassin, assassinDuration } from "./motion.js?v=agency3";
+import { deal } from "./motion.js?v=assassin1";
+import { showAssassin } from "./assassin.js?v=1";
 import { WORD_BANK } from "./words.js";
 
 // The spymaster's phone must never make sound — only the shared board does.
@@ -273,7 +274,7 @@ const lastAgentStung = { red: false, blue: false };
  * mid-round simply starts counting from the next card — and since only the
  * board makes sound, that divergence is never audible anywhere.
  */
-const streak = { team: "", count: 0 };
+const streak = { team: "", count: 0, last: "" };
 
 /** Advances or breaks the run, and returns the length to sound out. */
 function trackStreak(owner) {
@@ -283,6 +284,7 @@ function trackStreak(owner) {
     return 0;
   }
 
+  streak.last = owner;
   if (streak.team === owner) {
     streak.count += 1;
   } else {
@@ -1690,14 +1692,10 @@ function exposeBoard(room, withSound) {
     card?.animate?.([{ transform: "scale(.94)" }, { transform: "scale(1.05)" },
       { transform: "scale(1)" }], { duration: 740, easing: "ease-in-out" });
   }
-  if (index >= 0 && animate && view.screen === "board") {
-    stopAssassin = showAssassin(el.board, index, room.cards[index].word, COLUMNS, sfx);
-  }
-
   // Not the spymaster's key board — it already shows every identity, so there
   // is nothing to expose there, and flipping it only risked mirrored text.
   const boards = [el.board, el.spymasterPublicBoard];
-  revealTimer = window.setTimeout(() => {
+  const turnOver = () => {
     boards.forEach((b) => b.classList.add("board-exposed"));
 
     if (withSound) {
@@ -1711,7 +1709,16 @@ function exposeBoard(room, withSound) {
         celebrateVictory(room.gameResult.winner);
       }
     }
-  }, animate ? (stopAssassin ? assassinDuration : 820) : 0);
+  };
+
+  if (index >= 0 && animate && view.screen === "board") {
+    // He poses as whichever team has been scoring, so it looks like a hit.
+    const disguise = streak.last || (index % 2 ? "red" : "blue");
+    stopAssassin = showAssassin({ board: el.board, index, word: room.cards[index].word, disguise,
+      names: identity, columns: COLUMNS, sfx, onReveal: turnOver });
+    if (stopAssassin) return;
+  }
+  revealTimer = window.setTimeout(turnOver, animate ? 820 : 0);
 }
 
 /** A team reveals all their own cards outright — the actual win condition,
