@@ -23,7 +23,8 @@ export const hostLines = {
   win: ['win1', 'win2', 'win3', 'win4', 'win5', 'win6'],
   ten: ['ten', 'ten-b', 'ten-c'],
   sweep: ['sweep', 'sweep-b', 'sweep-c'], one: ['one', 'one-b', 'one-c'], tie: ['tie', 'tie-b', 'tie-c'],
-  end: ['finish1', 'finish2', 'end', 'end-b'], shared: ['shared', 'shared-b', 'shared-c'], soundcheck: ['soundcheck'],
+  end: ['finish1', 'finish2', 'end', 'end-b'], shared: ['shared', 'shared-b', 'shared-c'],
+  soundcheck: ['break3', 'break4', 'soundcheck', 'break6'],
 };
 
 // Where each rotation is up to is remembered on the TV between sessions (when

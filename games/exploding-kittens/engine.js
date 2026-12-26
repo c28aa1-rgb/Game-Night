@@ -6,7 +6,7 @@ const { cards, order, play, decks, composition, expansions } = require('./cards'
 
 // Cards take effect at once and can be cancelled until the next move. Only a
 // look at the deck waits, because nobody can unsee it. This is how long.
-const PAUSE = 4;
+const PAUSE = 3;
 
 // Everything a card can change. Cancelling swaps the table for the way it was
 // before the card, and cancelling that swaps it back.
@@ -51,6 +51,10 @@ function start(g) {
   const pool = mix(order.filter(type => ![life,'shaken','implode','god','devil'].includes(type)).flatMap(type => make(type, counts[type])));
   g.hands = Object.fromEntries(g.ids.map(id => [id, [...make(life, 1), ...pool.splice(0, 7)]]));
   g.deck = mix([...pool, ...make(life, counts[life] - g.ids.length), ...make('shaken', counts.shaken), ...make('implode', counts.implode)]);
+  // Secret permutation keeps the free Defuse and recent draws from occupying
+  // predictable positions. A pick sends only a slot, never a card identity.
+  g.fanRank = mix(Array.from({ length: serial + 1 }, (_, i) => i));
+  g.receipts = {};
   g.discard = [];
   g.out = [];
   g.pending = g.peek = g.gift = g.event = g.open = null;
@@ -82,11 +86,13 @@ function eliminate(g, id, card) {
   else g.discard.push(...g.hands[id].splice(0));
   g.open = null;
   news(g, { kind: 'burst', id, move: card?.type });
-  turn(g, 'burst', 7);
+  turn(g, 'burst', 4);
 }
 
+const protection = (g, id) => has(g, id, 'god') || has(g, id, 'tap') || has(g, id, 'zombie');
+
 function spendLife(g, id) {
-  const life = has(g,id,'god') || has(g,id,'tap') || has(g,id,'zombie');
+  const life = protection(g, id);
   if (!life) return;
   if (life.type === 'god') {
     take(g,id,g.hands[id].indexOf(life));
@@ -113,9 +119,10 @@ function draw(g, at = 0) {
   delete g.blind[actor];
   const card = g.deck.splice(at,1)[0];
   g.peek = g.open = g.shared = g.reveal = g.clues = null;
+  delete g.receipts[id];
   if (card.type !== 'shaken' && card.type !== 'implode') {
     g.hands[id].push(card);
-    g.drew = { id, card };
+    g.receipts[id] = { type: card.type, id: card.id };
     news(g, { kind: 'draw', id });
     return endTurn(g);
   }
@@ -124,17 +131,27 @@ function draw(g, at = 0) {
     const streak = has(g,id,'streak');
     g.sheltered ??= {};
     (g.sheltered[id] ??= []).push(card,take(g,id,g.hands[id].indexOf(streak)));
-    g.drew = { id, card };
+    g.receipts[id] = { type: card.type, id: card.id, sheltered: true };
     news(g, { kind:'draw', id });
     return endTurn(g);
   }
-  const life = card.type === 'implode' ? !card.face : spendLife(g,id);
-  if (!life) return eliminate(g,id,card);
-  if (card.type === 'implode') card.face = true;
   g.shaken = card;
   g.hider = id;
+  if (card.type === 'implode' && !card.face) {
+    card.face = true;
+    news(g, { kind: 'flipped', id, move: card.type });
+    return turn(g, 'tap');
+  }
+  const safe = card.type === 'shaken' && protection(g, id);
+  news(g, { kind: 'danger', id, move: card.type });
+  // Only an unavoidable loss has a countdown, to show what was drawn.
+  turn(g, safe ? 'defuse' : 'danger', safe ? 0 : 2.4);
+}
+
+function defuse(g) {
+  const life = spendLife(g, g.hider);
   g.watch = life === 'zombie';
-  news(g, { kind:'tap', id, move:card.type });
+  news(g, { kind: 'tap', id: g.hider, move: life });
   turn(g, 'tap');
 }
 
@@ -167,7 +184,11 @@ function submit(g, id, data) {
     g.open = null;
     return give(g, at);
   }
-  if (id !== (g.phase === 'tap' ? g.hider : g.active)) return 'Wait for your turn.';
+  if (id !== (g.hider || g.active)) return 'Wait for your turn.';
+  if (g.phase === 'defuse') {
+    if (action !== 'defuse') return 'Tap Defuse first.';
+    return defuse(g);
+  }
   if (g.phase === 'arrange' || g.phase === 'inspect') return resolve(g,data);
   if (g.phase === 'tap') {
     if (action !== 'hide' || !Number.isInteger(data.depth) || data.depth < 0 || data.depth > g.deck.length) return 'Choose where to hide the kitten.';
@@ -187,10 +208,13 @@ function submit(g, id, data) {
   const move = play(chosen.map(c => c.type), g.discard.at(-1)?.type);
   if (!move) return 'Those cards don’t do anything together.';
   if (move.target && (data.target === id || !alive(g).includes(data.target) || (['sip','mark','pair','three'].includes(move.kind) && !g.hands[data.target].length))) return 'Choose a player with cards.';
+  if (move.kind === 'pair' && (!Number.isInteger(data.slot) || data.slot < 0 ||
+      data.slot >= g.hands[data.target].length)) return 'Choose a face-down card.';
   if (move.want === 'hand' && !(data.want in cards && data.want !== 'shaken')) return 'Name a card to ask for.';
   if (move.want === 'discard' && !g.discard.some(c => c.type === data.want)) return 'Choose a card from the discard pile.';
   if (move.kind === 'arm' && !g.prize) return 'Godcat is already in a hand.';
   g.reveal = g.clues = g.shared = null;
+  delete g.receipts[id];
   for (const card of chosen) toss(g, id, card);
   g.pending = null;
   g.open = { id, kind: move.kind, types: chosen.map(c => c.type), caps: [],
@@ -201,7 +225,7 @@ function submit(g, id, data) {
   }
   if (move.kind === 'alterNow') return look(g);
   g.open.other = copy(g);
-  apply(g);
+  apply(g, data.slot);
 }
 
 function cancel(g, id, cap) {
@@ -234,7 +258,7 @@ function give(g, at) {
   turn(g, 'turn');
 }
 
-function apply(g) {
+function apply(g, slot) {
   const { id, kind, target, want } = g.open;
   if (['sip','pair','three'].includes(kind) && g.shield[target]) {
     g.hands[id].push(g.shield[target]);
@@ -249,13 +273,16 @@ function apply(g) {
   }
   if (kind === 'pair') {
     g.pending = { id, target };
-    return give(g, randomInt(0, g.hands[target].length));
+    const hand = g.hands[target];
+    const rank = c => g.fanRank[c.id] ?? c.id;
+    const chosen = [...hand].sort((a, b) => rank(a) - rank(b))[slot];
+    return give(g, hand.indexOf(chosen));
   }
   if (['personal','reverse','deadAttack','blind','steal'].includes(kind)) {
     news(g,{kind:'play',id,move:kind});
     if (kind === 'personal') return begin(g,id,3,true);
     if (kind === 'reverse') { g.direction *= -1; return endTurn(g); }
-    if (kind === 'deadAttack') return begin(g,following(g),Math.max(1,3*g.out.length),true);
+    if (kind === 'deadAttack') return g.out.length ? begin(g, following(g), 3 * g.out.length, true) : endTurn(g);
     if (kind === 'blind') { mix(g.hands[target]); g.blind[target] = true; }
     if (kind === 'steal') g.intercept[target] = id;
     return turn(g,'turn');
@@ -281,7 +308,7 @@ function apply(g) {
   if (kind === 'dare' || kind === 'targeted') {
     const next = kind === 'targeted' ? target : following(g);
     const turns = (g.dared ? g.turns : 0) + 2;
-    news(g, { kind: 'dared', id, target: next, turns });
+    news(g, { kind: 'dared', id, target: next, turns, addedTo: g.dared ? g.turns : 0 });
     return begin(g, next, turns, true);
   }
   if (kind === 'dig' || kind === 'now') {
@@ -386,6 +413,7 @@ function resolve(g, data) {
   if (kind === 'bury') {
     g.shaken = g.deck.shift();
     g.hider = g.active;
+    news(g, { kind: 'bury', id: g.active });
     return turn(g,'tap');
   }
   if (kind === 'heck' && data.choice === 'other') {
@@ -398,6 +426,12 @@ function resolve(g, data) {
 // Runs when a countdown ends. In the other phases it is the host moving the
 // game along for someone who has left.
 function advance(g) {
+  if (g.phase === 'danger') {
+    const { hider, shaken } = g;
+    g.hider = g.shaken = null;
+    return eliminate(g, hider, shaken);
+  }
+  if (g.phase === 'defuse') return defuse(g);
   if (g.phase === 'react') return look(g);
   if (g.phase === 'arrange') return resolve(g,{order:g.peek.map((_,i)=>i)});
   if (g.phase === 'inspect') return resolve(g,{choice:'keep'});
@@ -415,10 +449,16 @@ function advance(g) {
 
 function view(g, me) {
   const { ids, out, active, turns, event, open } = g;
+  const shaken = g.deck.filter(c => c.type === 'shaken').length;
+  const face = g.deck.findIndex(c => c.face);
+  const unknown = g.deck.filter(c => !c.face).length;
   const visible = { ids, out, active, turns, event,
+    attacked: !!g.dared,
     held: Object.fromEntries(ids.map(id => [id, g.hands[id].length])),
-    left: g.deck.length, shaken: g.deck.filter(c => ['shaken','implode'].includes(c.type)).length,
-    hider:g.hider, face:g.deck.findIndex(c => c.face), reveal:g.reveal,
+    left: g.deck.length, shaken, face,
+    // Public odds exclude face-up cards and never reveal private peeks.
+    risk: face === 0 || !unknown ? 0 : Math.round(1000 * shaken / unknown) / 10,
+    hider: g.hider, reveal: g.reveal,
     direction:g.direction, arranging:g.arranging, marked:ids.flatMap(id => {
       const c = g.hands[id].find(c => c.id === g.marked[id]);
       return c ? [{id,type:c.type}] : [];
@@ -433,7 +473,19 @@ function view(g, me) {
   if (g.shared?.id === me) visible.shared = g.shared.types;
   if (me === active && ['turn','inspect','arrange'].includes(g.phase)) visible.peek = g.peek;
   // The card behind the news, for the people who handled it.
-  if (event?.kind === 'draw' && event.id === me) visible.got = g.drew.card.type;
+  const receipt = g.receipts[me];
+  if (!visible.blind && receipt && (receipt.sheltered || g.hands[me].some(c => c.id === receipt.id))) {
+    visible.receipt = receipt;
+    if (event?.kind === 'draw' && event.id === me) visible.got = receipt.type;
+  }
+  if (g.hider === me) {
+    visible.hazard = g.shaken.type;
+    if (g.phase === 'defuse') visible.rescue = protection(g, me).type;
+    if (['danger', 'defuse'].includes(g.phase) || event.kind === 'flipped') {
+      visible.hand = [g.shaken, ...visible.hand];
+      visible.got = g.shaken.type;
+    }
+  }
   if (event?.kind === 'given' && [event.id, event.target].includes(me)) visible.got = g.gift.card.type;
   return visible;
 }
@@ -446,4 +498,8 @@ const settings = {
 function resetLobby(settings) {
   settings.picking = 0;
 }
-module.exports = { settings, resetLobby, min: 2, max: 10, start, submit, advance, view };
+function canAdvance(g, players) {
+  const waiting = g.phase === 'sip' ? g.pending.target : g.hider || g.active;
+  return !g.deadline && players.some(p => p.id === waiting && !p.connected);
+}
+module.exports = { settings, resetLobby, canAdvance, undoGraceMs: PAUSE * 1000, min: 2, max: 10, start, submit, advance, view };

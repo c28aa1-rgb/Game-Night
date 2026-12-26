@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomInt } = require('node:crypto');
 const { play, order, decks, composition, expansions } = require('../exploding-kittens/cards');
-const { start, submit, advance, view } = require('../exploding-kittens/engine');
+const { start, submit, advance, view, canAdvance } = require('../exploding-kittens/engine');
 
 function match(n = 3, deck = 0, packs = 0) {
   const g = { settings: { deck, packs }, ids: Array.from({ length: n }, (_, i) => 'p' + i), round: 1, turn: 0 };
@@ -67,7 +67,19 @@ test('drawing a safe card ends the turn, and only its owner learns what it was',
 test('a Defuse saves you and the kitten goes back where you choose', () => {
   const g = table({ p0: ['tap', 'dig'], p1: ['tap'] }, ['shaken', 'grape', 'toast']);
   submit(g, 'p0', { action: 'draw' });
+  assert.equal(g.phase, 'defuse');
+  assert.equal(g.deadline, null);
+  assert.deepEqual(types(g, 'p0'), ['tap', 'dig']);
+  assert.equal(view(g, 'p0').hand[0].type, 'shaken');
+  assert.equal(view(g, 'p0').rescue, 'tap');
+  assert.equal(canAdvance(g, [{id:'p0', connected:true}, {id:'p1', connected:false}]), false);
+  assert.equal(canAdvance(g, [{id:'p0', connected:false}]), true);
+  assert.equal(view(g, null).rescue, undefined);
+  assert.ok(submit(g, 'p1', { action: 'defuse' }));
+  assert.ok(submit(g, 'p0', { action: 'hide', depth: 1 }));
+  assert.equal(submit(g, 'p0', { action: 'defuse' }), undefined);
   assert.equal(g.phase, 'tap');
+  assert.equal(g.deadline, null);
   assert.deepEqual(types(g, 'p0'), ['dig']);
   for (const depth of [-1, 3, 1.5, '1', undefined]) assert.ok(submit(g, 'p0', { action: 'hide', depth }));
   assert.equal(submit(g, 'p0', { action: 'hide', depth: 1 }), undefined);
@@ -79,6 +91,9 @@ test('a Defuse saves you and the kitten goes back where you choose', () => {
 test('without one you are out, and the last player standing wins', () => {
   const g = table({ p0: ['dig'], p1: ['tap'], p2: ['tap'] }, ['shaken', 'grape', 'toast', 'shaken']);
   submit(g, 'p0', { action: 'draw' });
+  assert.equal(g.phase, 'danger');
+  assert.equal(view(g, 'p0').hand[0].type, 'shaken');
+  advance(g);
   assert.equal(g.phase, 'burst');
   assert.deepEqual(g.out, ['p0']);
   assert.ok(g.deadline);
@@ -88,6 +103,7 @@ test('without one you are out, and the last player standing wins', () => {
   g.hands.p1 = [];
   g.deck.unshift(card('shaken'));
   submit(g, 'p1', { action: 'draw' });
+  advance(g);
   advance(g);
   assert.equal(g.phase, 'end');
   assert.deepEqual(g.winners, ['p2']);
@@ -127,7 +143,7 @@ test('cards work at once, and Nope swaps the effect off and on until the next mo
 
 test('cancelling puts back stolen cards, the shuffle and an attack', () => {
   let g = table({ p0: ['grape', 'grape'], p1: ['cap'], p2: ['cap'] }, ['grape']);
-  put(g, 'p0', ['grape', 'grape'], { target: 'p1' });
+  put(g, 'p0', ['grape', 'grape'], { target: 'p1', slot: 0 });
   assert.deepEqual(types(g, 'p0'), ['cap']);
   submit(g, 'p2', { action: 'cap' });
   assert.deepEqual([types(g, 'p0'), types(g, 'p1')], [[], ['cap']]);
@@ -155,7 +171,11 @@ test('cancelling puts back stolen cards, the shuffle and an attack', () => {
 
 test('See the Future shows three cards privately until the deck changes', () => {
   const g = table({ p0: ['light', 'dig'], p1: ['tap'] }, ['toast', 'shaken', 'swamp', 'pickle']);
-  put(g, 'p0', ['light']); assert.equal(view(g, 'p0').peek, undefined); advance(g);
+  const now = Date.now();
+  put(g, 'p0', ['light']);
+  assert.ok(g.deadline >= now + 3000 && g.deadline <= Date.now() + 3000);
+  assert.equal(view(g, 'p0').peek, undefined);
+  advance(g);
   assert.deepEqual(view(g, 'p0').peek, ['toast', 'shaken', 'swamp']);
   assert.equal(view(g, 'p1').peek, undefined);
   assert.equal(view(g, null).peek, undefined);
@@ -176,7 +196,7 @@ test('asking, stealing and naming cards', () => {
   assert.equal(view(g, 'p2').got, undefined);
 
   g = table({ p0: ['grape', 'grape'], p1: ['cap'] }, ['grape']);
-  put(g, 'p0', ['grape', 'grape'], { target: 'p1' });
+  put(g, 'p0', ['grape', 'grape'], { target: 'p1', slot: 0 });
   assert.deepEqual(types(g, 'p0'), ['cap']);
 
   for (const want of ['tap', 'light']) {
@@ -210,7 +230,7 @@ test('random complete games keep every card, leak no hands and end with one winn
       else if (g.phase === 'turn' && g.hands[g.active].length && randomInt(0, 2)) {
         const hand = g.hands[g.active], k = [1, 1, 2, 3, 5][randomInt(0, 5)];
         const same = hand.filter(c => c.type === hand[0].type).slice(0, k);
-        submit(g, g.active, { action: 'play', cards: (k === 1 ? [hand[randomInt(0, hand.length)]] : same).map(c => c.id), target: id, want: order[randomInt(0, 12)] });
+        submit(g, g.active, { action: 'play', cards: (k === 1 ? [hand[randomInt(0, hand.length)]] : same).map(c => c.id), target: id, slot: 0, want: order[randomInt(0, 12)] });
       } else advance(g);
       assert.equal(size(), total);
       const tv = view(g, null);
@@ -225,7 +245,10 @@ test('decks and expansions scale with seats and match the supplied inventories a
   const total = counts => Object.values(counts).reduce((sum, n) => sum + n, 0);
   decks.forEach(({ counts, size }, index) => {
     const reference = composition(index, size);
-    assert.deepEqual(Object.fromEntries(Object.entries(reference).filter(([, n]) => n)), counts);
+    // The Party Pack needs more safe cards than its printed inventory at ten seats.
+    if (size === 10) {
+      for (const [type, n] of Object.entries(counts)) assert.ok(reference[type] >= n);
+    } else assert.deepEqual(Object.fromEntries(Object.entries(reference).filter(([, n]) => n)), counts);
     for (let n = 3; n <= 10; n++) {
       assert.ok(total(composition(index, n)) > total(composition(index, n - 1)));
     }
@@ -244,6 +267,7 @@ test('the host preview matches the deal at every player count', () => {
     for (let n = 2; n <= 10; n++) {
       for (let packs = 0; packs < 8; packs++) {
         const g = match(n, index, packs);
+        if (n === 7) assert.ok(g.deck.length >= 38);
         const expected = composition(index, n, packs);
         if (g.prize) { expected.god--; expected.devil--; }
         assert.ok(Object.values(g.hands).every(h => h.length === 8 && !h.some(c => ['shaken','implode'].includes(c.type))));
@@ -273,8 +297,85 @@ test('extra actions respect private views, turn counts and Nope', () => {
   assert.equal(g.active, 'p0');
   submit(g, 'p0', { action: 'draw' });
   submit(g, 'p1', { action: 'draw' });
+  advance(g); // show the kitten, then the elimination
   advance(g);
   put(g, 'p2', ['bomb']);
   assert.equal(g.deck[0].type, 'shaken');
   assert.equal(g.active, 'p0');
+});
+
+test('private draw receipt survives the next move and odds count only Exploding Kittens', () => {
+  const g = table({ p0: ['tap'], p1: ['dig'] }, ['grape', 'implode', 'shaken', 'dig']);
+  assert.deepEqual([view(g, null).shaken, view(g, null).risk], [1, 25]);
+  submit(g, 'p0', { action: 'draw' });
+  assert.equal(view(g, null).risk, 33.3);
+  put(g, 'p1', ['dig']);
+  assert.equal(view(g, 'p0').receipt.type, 'grape');
+  assert.equal(view(g, 'p1').receipt, undefined);
+  assert.equal(view(g, null).receipt, undefined);
+});
+
+test('pick a slot without sending the other hand, rank or card IDs', () => {
+  const g = table({ p0: ['toast', 'toast'], p1: ['cap', 'tap', 'light'] }, ['shaken']);
+  const [a,b,c] = g.hands.p1;
+  g.fanRank[a.id] = 2;
+  g.fanRank[b.id] = 0;
+  g.fanRank[c.id] = 1;
+  for (const me of ['p0', null]) {
+    const v = view(g, me);
+    assert.equal(v.fanRank, undefined);
+    assert.ok(!JSON.stringify(v).includes('light'));
+  }
+  for (const slot of [undefined, -1, 3, 0.2, '1']) {
+    assert.ok(put(g, 'p0', ['toast', 'toast'], { target: 'p1', slot }));
+    assert.equal(g.hands.p0.length, 2);
+  }
+  put(g, 'p0', ['toast', 'toast'], { target: 'p1', slot: 1 });
+  assert.deepEqual(types(g, 'p0'), ['light']);
+  assert.equal(view(g, null).got, undefined);
+  submit(g, 'p1', { action: 'cap' });
+  assert.deepEqual(types(g, 'p1'), ['tap', 'light']);
+});
+
+test('Imploding Kitten flips, returns at the chosen position and ignores Defuse on redraw', () => {
+  const g = table({ p0: ['tap'], p1: ['tap'] }, ['implode', 'shaken', 'dig']);
+  submit(g, 'p0', { action: 'draw' });
+  assert.equal(g.phase, 'tap');
+  assert.equal(view(g, 'p0').hazard, 'implode');
+  submit(g, 'p0', { action: 'hide', depth: 0 });
+  assert.deepEqual([view(g, null).face, view(g, null).risk], [0, 0]);
+  submit(g, 'p1', { action: 'draw' });
+  assert.equal(g.phase, 'danger');
+  assert.ok(submit(g, 'p1', { action: 'defuse' }));
+  advance(g);
+  assert.deepEqual(g.out, ['p1']);
+});
+
+test('Bury uses private placement without exposing the buried card', () => {
+  const g = table({ p0: ['bury'], p1: ['tap'] }, ['grape','dig','shaken']);
+  put(g, 'p0', ['bury']);
+  advance(g);
+  submit(g, 'p0', {action:'resolve', choice:'keep'});
+  assert.equal(view(g,'p0').hazard, 'grape');
+  assert.ok(!JSON.stringify(view(g,null)).includes('grape'));
+  submit(g, 'p0', {action:'hide', depth:2});
+  assert.equal(g.deck.at(-1).type, 'grape');
+});
+
+test('attacks pass 2, 4 and 6 turns and only stack the unpaid balance', () => {
+  const g = table({ p0: ['dare','dare'], p1: ['dare'], p2: ['targeted'] }, Array(12).fill('toast'));
+  for (const [player, kind, target, turns] of [
+    ['p0', 'dare', 'p1', 2], ['p1', 'dare', 'p2', 4], ['p2', 'targeted', 'p0', 6]
+  ]) {
+    put(g, player, [kind], { target });
+    assert.deepEqual([g.active, g.turns, g.event.addedTo], [target, turns, turns - 2]);
+    assert.equal(view(g, null).attacked, true);
+  }
+  submit(g, 'p0', {action:'draw'});
+  assert.equal(g.turns, 5);
+  put(g, 'p0', ['dare']);
+  assert.equal(g.turns, 7);
+  for (let i = 0; i < 7; i++) submit(g, 'p1', {action:'draw'});
+  assert.equal(g.active, 'p2');
+  assert.equal(view(g, null).attacked, false);
 });

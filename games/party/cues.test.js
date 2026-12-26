@@ -52,6 +52,15 @@ test('the host rotates reactions independently of countdowns and other calls', (
   assert.equal(take('sweep'), 'sweep');
 });
 
+test('lobby openings rotate across TV reloads and keep the original soundcheck', () => {
+  const data = {};
+  const store = { getItem: k => data[k], setItem: (k, v) => { data[k] = v; } };
+  const openings = Array.from({ length: 8 }, () => hostRotation(store)('soundcheck'));
+  assert.equal(new Set(openings).size, 4);
+  assert.equal(openings.filter(name => name === 'soundcheck').length, 2);
+  assert.ok(openings.every((name, i) => !i || name !== openings[i - 1]));
+});
+
 test('a new session carries on through the takes where the last one stopped', () => {
   const data = {};
   const store = { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } };

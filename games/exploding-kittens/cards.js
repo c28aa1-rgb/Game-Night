@@ -1,7 +1,7 @@
 'use strict';
 
 const cards = {
-  tap: { name: 'Defuse', count: 6, help: 'Automatically saves you from an Exploding Kitten. Hide it back in the deck.' },
+  tap: { name: 'Defuse', count: 6, help: 'Tap Defuse to save yourself, then choose where the kitten goes back. There’s no timer.' },
   cap: { name: 'Nope', count: 5, help: 'Cancel any card or combo, even on someone else’s turn. A second Nope cancels the first.' },
   dare: { name: 'Attack', count: 4, help: 'End your turn without drawing. The next player takes two turns.' },
   pass: { name: 'Skip', count: 4, help: 'End this turn without drawing.' },
@@ -36,7 +36,7 @@ const cards = {
   blind: { name: 'Curse of the Cat Butt', help: 'Hide a player’s shuffled hand until their next draw. They can draw or play a random Skip or Shuffle.' },
   pot: { name: 'Potluck', help: 'Everyone puts a random card on top, starting with you and continuing in order.' },
   tower: { name: 'Tower of Power', help: 'Shield your hand from the next theft with a random safe card from the pile.' },
-  god: { name: 'Godcat', help: 'Armageddon prize. Automatically saves you from one explosion.' },
+  god: { name: 'Godcat', help: 'Armageddon prize. Use it to defuse one explosion.' },
   devil: { name: 'Devilcat', help: 'Armageddon penalty. Spend a life or explode.' },
   arm: { name: 'Armageddon', help: 'Challenge a player. One receives Godcat at random. The other faces Devilcat. Ends your turn.' },
   heck: { name: 'Raising Heck', help: 'Inspect the bottom card. Draw it or send it to the top and end a turn.' },
@@ -54,7 +54,7 @@ const cards = {
 for (const name of ['Zombie Cat', 'Horse Cat', 'Knight Cat', 'Mercat', 'Troll Cat', 'Cat-O-Lantern', 'De-Cat-Ipated', 'Electrocat', 'Vampire Cat']) {
   cards[name] = { name, flavor: true, textOnly: true };
 }
-const flavorHelp = 'Play two matching cats to steal, or three to ask for a specific card.';
+const flavorHelp = 'Play two matching cats to pick a face-down card, or three to request a specific card.';
 const order = Object.keys(cards);
 const targets = ['sip', 'targeted', 'steal', 'mark', 'blind', 'arm'];
 const passive = ['tap', 'cap', 'shaken', 'implode', 'streak', 'zombie', 'god', 'devil', 'clair', 'feral'];
@@ -114,7 +114,9 @@ function composition(index = 0, players, packs = 0) {
   const fixed = ['shaken','tap','zombie','streak','implode','god','devil','bark'];
   const pool = Object.keys(counts).filter(t => !fixed.includes(t));
   const weight = pool.reduce((sum,t) => sum + counts[t],0);
-  const target = Math.max(7 * players + 8, Math.round(weight * (players + 1) / (size + 1)));
+  // Keep a substantial pile after the eight-card opening hands at big tables.
+  const reserve = 8 + 12 * Math.max(0, players - 5);
+  const target = Math.max(7 * players + reserve, Math.round(weight * (players + 1) / (size + 1)));
   let left = target;
   for (const t of pool) {
     result[t] = cards[t].flavor ? 2 : 1;

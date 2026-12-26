@@ -123,7 +123,7 @@ module.exports = function install(id, rules) {
     restore(room, left) {
       const g = room.game;
       if (!g) return;
-      g.deadline = left ? Date.now() + Math.max(left, 5000) : null;
+      g.deadline = left == null ? null : Date.now() + Math.max(left, rules.undoGraceMs ?? 5000);
       // A fresh turn number, so taps sent before the undo can't land on it.
       g.turn = Math.max(g.turn, Date.now() % 1e9);
     },
@@ -229,6 +229,7 @@ module.exports = function install(id, rules) {
       if (data.match !== g.match || data.turn !== g.turn || g.phase === 'end') return 'This turn has ended.';
       if (data.action === 'advance') {
         if (room.hostId !== player.id) return 'Only the host can advance.';
+        if (rules.canAdvance && !rules.canAdvance(g, room.players)) return 'Wait for the player to choose.';
         rules.advance(g);
       } else {
         const result = rules.submit(g, player.id, data);

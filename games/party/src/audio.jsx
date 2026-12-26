@@ -148,7 +148,8 @@ function mixer(ctx, initial, onFailure) {
       if (preview && options.effects) scene.sound('browse', s);
       if (comedy && options.voice) {
         clip('intro1');
-        play('soundcheck', .25);
+        scene.opener = takeFor('soundcheck');
+        play(scene.opener, .25);
       }
       return;
     }
@@ -179,7 +180,8 @@ function mixer(ctx, initial, onFailure) {
   function replay(s) {
     if (!s || !scene) return;
     const line = announcement(s);
-    play(scene.reading || (line ? takeFor(line) : 'soundcheck'));
+    if (s.phase === 'lobby') scene.opener ??= takeFor('soundcheck');
+    play(scene.reading || scene.opener || (line ? takeFor(line) : 'soundcheck'));
   }
   return {
     stop, update, replay,

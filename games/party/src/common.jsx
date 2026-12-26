@@ -26,10 +26,10 @@ const rules = {
   ],
   'exploding-kittens': [
     'On your turn, play any number of cards, or none. Draw a card to end your turn. Last player standing wins.',
-    'Draw an Exploding Kitten and you’re out unless you have a Defuse. It plays automatically, then you secretly put the kitten back anywhere in the deck.',
+    'Draw an Exploding Kitten and you’re out unless you have a Defuse. Tap Defuse at your own pace, then choose a position in the deck. An Imploding Kitten flips face up on its first draw and can’t be defused on its second.',
     'Skip ends one turn without drawing. Attack passes your turns to the next player and makes them take two turns. Attacks stack.',
-    'See the Future lets you peek at the next three cards. Shuffle mixes the deck. Favor makes a player give you a card of their choice.',
-    'Play a matching pair to steal a random card, three of a kind to request a specific card, or five different cards to take one from the discard pile.',
+    'See the Future lets you peek at the next three cards. You have three seconds to Nope a peek. Shuffle mixes the deck. Favor makes a player give you a card of their choice.',
+    'Play a matching pair to pick a face-down card from another hand, three of a kind to request a specific card, or five different cards to take one from the discard pile.',
     'Play Nope before the next move to cancel an action or combo, even another Nope. You can’t cancel a Defuse or an Exploding Kitten.',
     'Everyone starts with seven random cards and a Defuse or Zombie Kitten. The mix scales with the number of players. The host can add expansions before the deal.',
   ],

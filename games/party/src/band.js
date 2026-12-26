@@ -163,12 +163,22 @@ export function instruments(ctx, bus, game, load) {
         flick(0, .85);
         flick(.055, 1.15);
         bells([60 + [0, 2, 4, 7, 9][s.settings.deck % 5]], .09);
-      } else if (!kind || kind === 'dug') {
-        for (let i = 0; i < 8; i++) flick(i * .054, .8 + .08 * (i % 4));
-        stamp(.46);
+      } else if (!kind || kind === 'dug' || (s.phase !== 'react' && ['collect','grave','bomb'].includes(s.event?.move))) {
+        for (let i = 0; i < 10; i++) flick(i * .058, .73 + .1 * (i % 4));
+        stamp(.65);
+      } else if (kind === 'danger' || kind === 'flipped') {
+        flick(0);
+        hit(280, .08, .3, .21, 'triangle', 110);
+        hit(3200, .15, .9, .17, 'noise', 6800);
+        [0,.32,.61].forEach((t,i) => hit(620 + 120*i, t+.2, .17, .15, 'sine', 430));
       } else if (kind === 'end') {
-        fanfare(0);
-        bells([72, 76, 79, 84], .87);
+        [0,.12,.24,.53,.82].forEach(t => click(t));
+        fanfare(.15);
+        stamp(.88);
+        bells([72, 76, 79, 84, 88, 91], .88, .11);
+        hit(440, 1.62, .22, .17, 'triangle', 840);
+        hit(840, 1.82, .54, .17, 'triangle', 392);
+        bells([72, 79, 84], 2.29, .045);
       } else if (kind === 'burst') {
         if (s.phase !== 'burst') return; // The report stays up into the next turn.
         hit(4200, 0, .35, .24, 'noise', 7200);
@@ -177,13 +187,20 @@ export function instruments(ctx, bus, game, load) {
         hit(1800, .15, 1.45, .48, 'noise', 180);
         hit(710, .33, .88, .15, 'triangle', 80);
       } else if (kind === 'tap') {
-        click(); bells([64, 71, 76], .12);
+        click(); click(.09);
+        hit(1200, .12, .3, .23, 'noise', 230);
+        bells([64, 71, 76, 83], .23);
       } else if (kind === 'cap') {
         stamp(0);
         hit(390, 0, .25, .21, 'triangle', 210);
         hit(310, .12, .29, .2, 'triangle', 140);
       } else if (kind === 'dared') {
-        stamp(0); stamp(.16); hit(220, .16, .42, .17, 'triangle', 85);
+        const strikes = Math.min(5, s.turns);
+        hit(2500, 0, .23, .24, 'noise', 110);
+        for (let i = 0; i < strikes; i++) {
+          stamp(.1 + i * .16);
+          hit(180 + i*80, .1 + i*.16, .28, .19, 'triangle', 65);
+        }
       } else if (kind === 'peeked') {
         bells([76, 79, 83], 0, .12);
       } else if (kind === 'passed') {
@@ -192,7 +209,17 @@ export function instruments(ctx, bus, game, load) {
       } else {
         flick(0);
         if (kind === 'given' || kind === 'five' || kind === 'three' && s.event.found) bells([72, 79], .09);
-        if (kind === 'hidden') hit(440, .08, .3, .18, 'sine', 105);
+        if (kind === 'hidden' || kind === 'bury') {
+          hit(440, .08, .3, .18, 'sine', 105);
+          click(.26);
+        } else if (kind === 'draw') {
+          hit(370, .07, .23, .12, 'triangle', 520);
+          bells([76], .16);
+        } else if (kind === 'asked') bells([67,72], .1);
+        else if (kind === 'play') {
+          if (s.phase === 'react') hit(460, .09, .32, .14, 'sine', 710);
+          else bells([67, 74, 79], .08, .055);
+        }
       }
     } else if (game === 'liars-dice') {
       if (cue === 'roll') {
