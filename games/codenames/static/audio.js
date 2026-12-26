@@ -309,7 +309,7 @@ function sample(name, { output, delay = 0, gain = 1, rate = 1, pan = 0, whole = 
 }
 
 /** Beat times come from the scene's own timeline (assassin.js), in seconds. */
-export function playAssassin({ ticks, land, team, dark, steps, cock, shots }) {
+export function playAssassin({ flip, team, ticks, dark, steps, cock, shots }) {
   if (!ensureContext()) return;
   loadAssassin();
   const output = sceneOutput();
@@ -321,15 +321,17 @@ export function playAssassin({ ticks, land, team, dark, steps, cock, shots }) {
   trim.gain.value = .82;
   output.disconnect(); output.connect(limiter); limiter.connect(trim); trim.connect(master);
 
-  // The card winds up like a prize wheel
-  sample("rise", { output, delay: Math.max(0, land - 1.95), gain: .7, whole: true });
-  ticks.forEach((delay, i) => sample("tick", { output, delay, gain: .9 + .5 * i / ticks.length, rate: .85 + .5 * i / ticks.length }));
-
   // The board's own right-answer notes, with a flourish retuned to match them
   const root = team === "red" ? 261.63 : 329.63;
-  sample("cheer", { output, delay: land, gain: 1.7, rate: root / 261.63 });
+  burst({ output, duration: .085, from: 4200, to: 900, q: .9, gain: .16, delay: flip[0] + .2 });
+  sample("cheer", { output, delay: flip[1] - .1, gain: 1.7, rate: root / 261.63 });
   for (const [ratio, gain] of [[1, .15], [1.5, .11], [2, .07]])
-    tone({ output, freq: root * ratio, type: "triangle", duration: 1, gain, delay: land + .04 });
+    tone({ output, freq: root * ratio, type: "triangle", duration: 1, gain, delay: flip[1] - .1 + .04 });
+
+  // Then it winds up like a prize wheel, and lands with a thud
+  sample("rise", { output, delay: dark - 1.8, gain: .75, whole: true });
+  ticks.forEach((delay, i) => sample("tick", { output, delay, gain: .9 + .5 * i / ticks.length, rate: .85 + .5 * i / ticks.length }));
+  sample("slam", { output, delay: dark, gain: .6, rate: .8 });
 
   // The power dies
   sample("switch", { output, delay: dark, gain: 1.2 });
