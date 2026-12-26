@@ -8,7 +8,7 @@ const comedy = game === 'quiplash';
 // Background loops: Quiplash's late-night band plays throughout. Liar's Dice
 // and Farkle play theirs (ElevenLabs sound-effects loops) in the lobby only,
 // mixed lower, and go quiet once the dice are rolled.
-const MUSIC = { quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75, 'lobby'], farkle: ['boogaloo', .75, 'lobby'] };
+const MUSIC = { 'exploding-kittens': ['catwalk', .82], quiplash: ['late-set', 1], 'liars-dice': ['saloon', .75, 'lobby'], farkle: ['boogaloo', .75, 'lobby'] };
 const [track, trackLevel, onlyIn] = MUSIC[game] || [null, 1];
 const preference = game + '.sound';
 const defaults = { effects: true, music: true, voice: true };
@@ -112,7 +112,8 @@ function mixer(ctx, initial, onFailure) {
     if (!s || ctx.state !== 'running' || document.hidden) return stop();
     if (comedy && !s.reading && s.prompt) s = { ...s, reading: readingFor(s.prompt) };
     const count = s.phase === 'lobby' ? s.players.length : (s.ready || s.picked)?.length || 0;
-    const key = stageKey(s);
+    const preview = s.phase === 'lobby' && s.settings?.picking;
+    const key = stageKey(s) + (preview ? ':' + s.settings.deck + ':' + s.settings.packs : '');
     if (scene?.key === key) {
       if (count > scene.count && options.effects) scene.sound(s.phase === 'lobby' ? 'join' : 'ready', s);
       scene.count = count;
@@ -144,6 +145,7 @@ function mixer(ctx, initial, onFailure) {
     lastStage = key;
     if (s.phase === 'lobby') {
       lastReveal = null;
+      if (preview && options.effects) scene.sound('browse', s);
       if (comedy && options.voice) {
         clip('intro1');
         play('soundcheck', .25);

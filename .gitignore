@@ -6,10 +6,6 @@ node_modules/
 
 /_tizen/
 
-/_apple-tv/
-**/xcuserdata/
-
-/apple-tv/PrivateMusic/
 __pycache__/
 scripts/express-lines/.cache/
 scripts/quiplash-voice/.takes/

@@ -153,6 +153,47 @@ export function instruments(ctx, bus, game, load) {
       if (cue === 'farkle') recording('lose', tumble / 1000 + .05);
       if (cue === 'banked') recording(s.result.triggered ? 'last' : 'bank');
       if (cue === 'end') recording('win');
+    } else if (game === 'exploding-kittens') {
+      const kind = cue === 'end' ? 'end' : s.event?.kind;
+      function flick(t, pitch = 1) {
+        hit(4300 * pitch, t, .19, .31, 'noise', 720);
+        hit(480 * pitch, t + .048, .1, .21, 'triangle', 180);
+      }
+      if (cue === 'browse') {
+        flick(0, .85);
+        flick(.055, 1.15);
+        bells([60 + [0, 2, 4, 7, 9][s.settings.deck % 5]], .09);
+      } else if (!kind || kind === 'dug') {
+        for (let i = 0; i < 8; i++) flick(i * .054, .8 + .08 * (i % 4));
+        stamp(.46);
+      } else if (kind === 'end') {
+        fanfare(0);
+        bells([72, 76, 79, 84], .87);
+      } else if (kind === 'burst') {
+        if (s.phase !== 'burst') return; // The report stays up into the next turn.
+        hit(4200, 0, .35, .24, 'noise', 7200);
+        stamp(.14);
+        hit(135, .15, 1.25, .42, 'sine', 40);
+        hit(1800, .15, 1.45, .48, 'noise', 180);
+        hit(710, .33, .88, .15, 'triangle', 80);
+      } else if (kind === 'tap') {
+        click(); bells([64, 71, 76], .12);
+      } else if (kind === 'cap') {
+        stamp(0);
+        hit(390, 0, .25, .21, 'triangle', 210);
+        hit(310, .12, .29, .2, 'triangle', 140);
+      } else if (kind === 'dared') {
+        stamp(0); stamp(.16); hit(220, .16, .42, .17, 'triangle', 85);
+      } else if (kind === 'peeked') {
+        bells([76, 79, 83], 0, .12);
+      } else if (kind === 'passed') {
+        hit(360, 0, .32, .2, 'sine', 1120);
+        flick(.12);
+      } else {
+        flick(0);
+        if (kind === 'given' || kind === 'five' || kind === 'three' && s.event.found) bells([72, 79], .09);
+        if (kind === 'hidden') hit(440, .08, .3, .18, 'sine', 105);
+      }
     } else if (game === 'liars-dice') {
       if (cue === 'roll') {
         roll();

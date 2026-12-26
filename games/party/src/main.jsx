@@ -1,3 +1,4 @@
+import { KittenLobby } from '../../exploding-kittens/look';
 import { Landing, Opening, PhonePass, theme } from './entry';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState, useRef } from 'react';
@@ -9,9 +10,12 @@ import Comedy, { CurtainCall } from '../../quiplash/game';
 import Bureau from '../../secret-hitler/game';
 import Dice from '../../liars-dice/game';
 import Farkle, { FarkleWin } from '../../farkle/game';
+import ExplodingKittens, { ExplodingKittensWin } from '../../exploding-kittens/game';
 import Atlas from '../../dixit/game';
 
-const Game = { 'liars-dice': Dice, 'quiplash': Comedy, 'secret-hitler': Bureau, 'dixit': Atlas, 'farkle': Farkle }[game];
+const Game = { 'liars-dice': Dice, 'quiplash': Comedy, 'secret-hitler': Bureau, 'dixit': Atlas, 'farkle': Farkle, 'exploding-kittens': ExplodingKittens }[game];
+// These keep one board on screen all match, so pieces can move between turns.
+const steady = game === 'farkle' || game === 'exploding-kittens';
 const url = base + game + '/';
 const api = document.documentElement.dataset.backend || '';
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase() || '';
@@ -60,6 +64,8 @@ function Lobby({ s, send }) {
   const offline = s.players.some(p => !p.connected);
   const host = nameOf(s, s.host);
   const need = left > 0 ? 'Waiting for ' + left + ' more' : offline ? 'Waiting for offline players' : '';
+  if (game === 'exploding-kittens') return <KittenLobby s={s} send={send} need={need} host={host} tv={tv}
+    qr={[api, game, 'api', 'qr', s.code].join('/')} />;
   return <div className="lobby">
     {tv && <section>
       <Poster />
@@ -91,6 +97,7 @@ function Lobby({ s, send }) {
 // Host settings such as starting dice: a stepper for the host, a note for everyone else.
 function Settings({ s, send }) {
   if (!s.options) return null;
+
   return <div className="settings">{Object.entries(s.options).map(([key, option]) => {
     const value = s.settings?.[key] ?? option.value;
     return own(s) ? <div className="stepper" key={key}>
@@ -109,7 +116,7 @@ function Ending({ s, send }) {
     names.length > 1 ? 'Shared victory' : names[0] + ' wins!';
   return <div className="ending">
     {game === 'liars-dice' ? <Dice s={s} /> : game === 'quiplash' ? <CurtainCall s={s} /> :
-      game === 'farkle' ? <FarkleWin s={s} /> : <>
+      game === 'farkle' ? <FarkleWin s={s} /> : game === 'exploding-kittens' ? <ExplodingKittensWin s={s} /> : <>
     <Entrance type="slam"><div className="eyebrow">{bureau ? 'Declassified' : 'Final scores'}</div>
       <h1>{title}</h1></Entrance>
     {bureau ? <>
@@ -199,7 +206,9 @@ function Room() {
   useEffect(() => {
     if (menu.current) menu.current.active = !!s && s.phase !== 'lobby' && s.phase !== 'end';
   }, [s?.phase, !!s]);
-  useEffect(() => { window.scrollTo(0, 0); }, [s?.turn]);
+  // A steady board only jumps to the top for a new player, not after each card.
+  useEffect(() => { window.scrollTo(0, 0); }, [steady ? s?.phase + ':' + s?.active + ':' + s?.settings?.picking : s?.turn]);
+  const picking = s?.phase === 'lobby' && s.settings?.picking;
   // Audience members vote through their own event; everything else is a move.
   const act = data => send(s.watching ? 'cheer' : 'act', { ...data, match: s.match, turn: s.turn });
   return <>
@@ -208,16 +217,15 @@ function Room() {
       <>
         <header>
           <strong>{info.title}</strong><span className="room">{s.code}</span>
-          {/* A countdown would give a farkle away while the dice are still rolling. */}
-          {s.remaining != null && game !== 'farkle' && <Timer key={s.turn} remaining={s.remaining}
+          {/* Farkle's countdown would give a roll away; Exploding Kittens shows its own. */}
+          {s.remaining != null && !steady && <Timer key={s.turn} remaining={s.remaining}
             onSecond={game === 'quiplash' && timed(s) ? seconds => sound.current?.tick(s, seconds) : null} />}
           {tv && <AudioControls s={online ? s : null} sound={sound} />}
           <Rules />
           {tv && <game-menu ref={menu} />}
         </header>
-        <main className={'phase ' + s.phase}>
-          {/* Farkle's dice stay on the table from one roll to the next, so its board is kept between turns. */}
-          <motion.div key={game === 'farkle' && s.phase !== 'end' ? s.match : s.match + ':' + s.turn} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
+        <main className={'phase ' + (picking ? 'picking' : s.phase)}>
+          <motion.div key={steady && s.phase !== 'end' ? s.match : s.match + ':' + s.turn} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
             {s.phase === 'lobby' ? <Lobby s={s} send={send} /> : s.phase === 'end' ? <Ending s={s} send={send} /> :
               <Game s={s} act={act} />}
           </motion.div>

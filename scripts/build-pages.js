@@ -1,4 +1,4 @@
-// Build the arcade, TV updates and downloadable Xcode project. Server source,
+// Build the web library and Samsung launcher. Server source,
 // room state and environment files stay outside the published tree.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -94,9 +94,6 @@ function build(output) {
 })(window.io);
 `);
   tizen.publish(write);
-  require('node:child_process').execFileSync(process.execPath, [
-    path.join(__dirname, 'build-apple-tv.js'), '--pages', output,
-  ]);
 }
 
 if (require.main === module) {
