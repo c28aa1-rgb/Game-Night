@@ -161,7 +161,12 @@ function Room() {
     socket.on('seat_taken', stop);
     socket.on('room_closed', stop);
     socket.on('disconnect', () => connect(false));
-    socket.on('state', state => { set(state); warn(''); });
+    socket.on('state', state => {
+      set(state); warn('');
+      // The TV remembers how far it has got through the prompt deck, so the
+      // next room (tonight or another night) carries on without repeats.
+      if (tv && state.deck) try { localStorage.setItem(game + '.deck', JSON.stringify(state.deck)); } catch { /* Session only. */ }
+    });
     // Socket.IO stops retrying rejected namespaces. A screen opened while
     // the backend is updating must also recover when the new server arrives.
     let retry;
@@ -182,10 +187,12 @@ function Room() {
         let resume;
         try { resume = JSON.parse(sessionStorage.getItem(tvKey)); }
         catch { /* Storage may be unavailable in an embedded TV browser. */ }
-        const result = await send('screen', resume || {});
+        let deck;
+        try { deck = JSON.parse(localStorage.getItem(game + '.deck')); } catch { /* None yet. */ }
+        const result = await send('screen', { ...(resume || {}), deck });
         if (result?.error && resume) {
           sessionStorage.removeItem(tvKey);
-          await send('screen');
+          await send('screen', { deck });
         }
       } else {
         const room = new URL(location.href).searchParams.get('room')?.toUpperCase();

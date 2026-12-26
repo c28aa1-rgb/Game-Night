@@ -15,15 +15,22 @@ export function stageKey(s) {
 
 // The TV rotates takes independently for each moment, including across rematches.
 export const hostLines = {
-  pencils1: ['pencils1', 'pencils1-b', 'pencils1-c'], pencils2: ['pencils2', 'pencils2-b', 'pencils2-c'],
-  ballot: ['ballot', 'ballot-b', 'ballot-c'], ballot3: ['ballot3', 'ballot3-b', 'ballot3-c'],
+  pencils1: ['pencils1', 'pencils1-b', 'pencils1-c', 'pencils1-d', 'pencils1-e'],
+  pencils2: ['pencils2', 'pencils2-b', 'pencils2-c', 'pencils2-d', 'pencils2-e'],
+  ballot: ['ballot', 'ballot-b', 'ballot-c', 'ballot-d', 'ballot-e', 'ballot-f'],
+  ballot3: ['ballot3', 'ballot3-b', 'ballot3-c', 'ballot3-d', 'ballot3-e'],
   intro1: ['intro1'], intro2: ['intro2'], intro3: ['intro3'],
-  stand1: ['stand1', 'stand1-b', 'stand1-c'], stand2: ['stand2', 'stand2-b', 'stand2-c'], stand3: ['stand3', 'stand3-b', 'stand3-c'],
-  break: ['break1', 'break2', 'break3', 'break4', 'break5', 'break6'],
-  win: ['win1', 'win2', 'win3', 'win4', 'win5', 'win6'],
-  ten: ['ten', 'ten-b', 'ten-c'],
-  sweep: ['sweep', 'sweep-b', 'sweep-c'], one: ['one', 'one-b', 'one-c'], tie: ['tie', 'tie-b', 'tie-c'],
-  end: ['finish1', 'finish2', 'end', 'end-b'], shared: ['shared', 'shared-b', 'shared-c'], soundcheck: ['soundcheck'],
+  stand1: ['stand1', 'stand1-b', 'stand1-c', 'stand1-d', 'stand1-e'],
+  stand2: ['stand2', 'stand2-b', 'stand2-c', 'stand2-d', 'stand2-e'],
+  stand3: ['stand3', 'stand3-b', 'stand3-c', 'stand3-d', 'stand3-e'],
+  break: Array.from({ length: 12 }, (_, i) => 'break' + (i + 1)),
+  win: Array.from({ length: 12 }, (_, i) => 'win' + (i + 1)),
+  ten: ['ten', 'ten-b', 'ten-c', 'ten-d', 'ten-e', 'ten-f'],
+  sweep: ['sweep', 'sweep-b', 'sweep-c', 'sweep-d', 'sweep-e', 'sweep-f'],
+  one: ['one', 'one-b', 'one-c', 'one-d', 'one-e', 'one-f'],
+  tie: ['tie', 'tie-b', 'tie-c', 'tie-d', 'tie-e', 'tie-f'],
+  end: ['finish1', 'finish2', 'end', 'end-b', 'end-c', 'end-d', 'end-e'],
+  shared: ['shared', 'shared-b', 'shared-c', 'shared-d', 'shared-e'], soundcheck: ['soundcheck'],
 };
 
 // Where each rotation is up to is remembered on the TV between sessions (when

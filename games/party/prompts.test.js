@@ -50,10 +50,10 @@ test('same-room rematches exhaust the deck, even as the number of players change
   }
 });
 
-test('two rooms keep separate decks and each covers all prompts in twelve full games', () => {
+test('two rooms keep separate decks and each covers every prompt before repeating', () => {
   const a = comedy.createDeck(), b = comedy.createDeck();
   const first = new Set(), second = new Set();
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < formats.size / 12; i++) {
     play(a, 12).forEach(q => first.add(q));
     play(b, 12).forEach(q => second.add(q));
   }
@@ -69,4 +69,19 @@ test('a three-round show never repeats a question across deck refills', () => {
     while (g.phase !== 'end') comedy.advance(g);
     assert.equal(g.used.size, 25);
   }
+});
+
+test('a TV picks up where its last room left off, so nights don’t repeat prompts', () => {
+  const tonight = comedy.createDeck();
+  const seen = new Set();
+  for (let i = 0; i < 5; i++) play(tonight, 8).forEach(q => seen.add(q));
+  // Tomorrow: a new room, started from the positions the TV saved.
+  const saved = JSON.parse(JSON.stringify(comedy.deckState(tonight)));
+  const tomorrow = comedy.createDeck(saved);
+  for (let i = 0; i < 5; i++) for (const q of play(tomorrow, 8)) {
+    assert.ok(!seen.has(q), 'repeated from last night: ' + q);
+    seen.add(q);
+  }
+  // Rubbish from storage is ignored rather than trusted.
+  assert.deepEqual(Object.values(comedy.deckState(comedy.createDeck({ blanks: -4, names: 'x', quick: 2.5 }))), [0, 0, 0, 0, 0, 0]);
 });

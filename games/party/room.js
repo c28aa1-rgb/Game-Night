@@ -29,7 +29,8 @@ module.exports = function install(id, rules) {
   });
   app.use(base, express.static(folder));
 
-  function create(tv) {
+  // `deck` is where this TV got to in the game's prompt deck, if it keeps one.
+  function create(tv, deck) {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     let code;
     do {
@@ -40,6 +41,7 @@ module.exports = function install(id, rules) {
     // The audience (games that allow one) watch on their phones and vote, but
     // hold no seat: they can join a full room or a game already underway.
     const room = { code, key: randomUUID(), tv, players: [], audience: [], hostId: null, game: null, settings };
+    if (rules.createDeck) room.deck = rules.createDeck(deck);
     rooms.set(code, room);
     return room;
   }
@@ -73,7 +75,8 @@ module.exports = function install(id, rules) {
       const peer = namespace.sockets.get(socketId);
       if (peer) peer.emit('state', { ...common, me, ...(game && rules.view(game, me)) });
     }
-    send(room.tv, null);
+    const tv = namespace.sockets.get(room.tv);
+    if (tv) tv.emit('state', { ...common, me: null, ...(rules.deckState && room.deck && { deck: rules.deckState(room.deck) }), ...(game && rules.view(game, null)) });
     for (const player of room.players) if (player.connected) send(player.socketId, player.id);
     for (const fan of room.audience) {
       const peer = fan.connected && namespace.sockets.get(fan.socketId);
@@ -147,7 +150,7 @@ module.exports = function install(id, rules) {
       if (typeof reply === 'function') reply(typeof result === 'string' ? { error: result } : result || { ok: true });
     });
 
-    on('screen', ({ code, key }) => {
+    on('screen', ({ code, key, deck }) => {
       if (room) return 'Screen already connected.';
       if (code) {
         const previous = rooms.get(code);
@@ -155,15 +158,16 @@ module.exports = function install(id, rules) {
         namespace.sockets.get(previous.tv)?.emit('seat_taken');
         room = previous;
         room.tv = socket.id;
-      } else room = create(socket.id);
+      } else room = create(socket.id, deck);
       broadcast(room);
       return { key: room.key, code: room.code };
     });
 
     on('fresh', () => {
       if (current()?.tv !== socket.id) return 'Only the TV can open a new lobby.';
+      const deck = room.deck && rules.deckState?.(room.deck);
       close(room);
-      room = create(socket.id);
+      room = create(socket.id, deck);
       broadcast(room);
       return { key: room.key, code: room.code };
     });

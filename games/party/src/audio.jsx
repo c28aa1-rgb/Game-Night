@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { clipUrl, readingFor } from './recordings';
 import { game } from './common';
 import { instruments } from './band';
-import { announcement, hostRotation, stageKey, timed, verdict } from './cues.mjs';
+import { announcement, hostLines, hostRotation, stageKey, timed, verdict } from './cues.mjs';
 
 const comedy = game === 'quiplash';
 // Background loops: Quiplash's late-night band plays throughout. Liar's Dice
@@ -147,7 +147,11 @@ function mixer(ctx, initial, onFailure) {
       lastReveal = null;
       if (preview && options.effects) scene.sound('browse', s);
       if (comedy && options.voice) {
+        // Load every host line now, while people join. A line fetched only
+        // when its moment arrives starts late on a slow connection, and the
+        // round intros would then be cut off when the timer moves on.
         clip('intro1');
+        for (const takes of Object.values(hostLines)) takes.forEach(clip);
         play('soundcheck', .25);
       }
       return;
