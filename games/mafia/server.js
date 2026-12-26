@@ -102,7 +102,7 @@ const NARRATION_HOLD_MS = envInt('MAFIA_NARRATION_HOLD_MS', 15000);
 const NARRATION_GAP_MS = envInt('MAFIA_NARRATION_GAP_MS', 900);
 
 const MIN_PLAYERS = 5;
-const MAX_PLAYERS = 12;
+const MAX_PLAYERS = 16;
 
 app.use(BASE, express.static(path.join(__dirname, 'public')));
 
@@ -132,6 +132,10 @@ const PALETTE = [
   { id: 'rose', name: 'Rose', hex: '#B5203C' },
   { id: 'bone', name: 'Bone', hex: '#DFE6E9' },
   { id: 'void', name: 'Void', hex: '#4A525C' },
+  { id: 'brown', name: 'Brown', hex: '#8B5A2B' },
+  { id: 'teal', name: 'Teal', hex: '#138A7F' },
+  { id: 'lavender', name: 'Lavender', hex: '#B69CF2' },
+  { id: 'peach', name: 'Peach', hex: '#FFB38A' },
 ];
 
 const colourById = (id) => PALETTE.find((c) => c.id === id) || null;
@@ -165,7 +169,8 @@ const isMafia = (role) => role === ROLES.MAFIA || role === ROLES.GODFATHER;
 function automaticMafiaCount(playerCount) {
   if (playerCount <= 6) return 1;
   if (playerCount <= 9) return 2;
-  return 3;
+  if (playerCount <= 12) return 3;
+  return 4;
 }
 
 // At parity Mafia already wins. Before the table fills, offer the five-seat options.

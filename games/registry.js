@@ -56,7 +56,7 @@ module.exports = [
     id: 'mafia',
     name: 'Mafia',
     tagline: 'Trust some. Question all. Survive together.',
-    players: '5–12 players · TV narrates, phones decide',
+    players: '5–16 players · TV narrates, phones decide',
     age: '7+',
     time: '15-60 min',
     accent: '#FF3B1F',
