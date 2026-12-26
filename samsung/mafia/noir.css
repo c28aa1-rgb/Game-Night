@@ -122,10 +122,11 @@ body.phone { background:#110c15; --klaxon:#ff785f; --terminal:#8ae2be; --radius:
 .tv .muster__head { padding:.55rem 1rem; background:#190f19ec; border:1px solid var(--trim); align-items:center }
 .tv .muster__head p { margin:0; color:#ffda95; font-size:clamp(12px,.98vw,19px) }
 .tv .muster__count { letter-spacing:.04em; font-weight:400 }
-.tv .muster__grid { grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-rows:min(9.1vw,15.5vh); gap:min(1.1vh,.65vw); padding:1.2vh 0 0; overflow-y:auto }
+/* Sixteen seats: four rows of four, short enough that the last row fits on screen. */
+.tv .muster__grid { grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-rows:min(7.2vw,12.4vh); gap:min(1.1vh,.65vw); padding:1.2vh 0 0; overflow-y:auto }
 .tv .recruit,.vacancy { justify-content:center; min-width:0; padding:3px; border:1px solid #e6b87c65; border-radius:3px; background:#160f19f5 }
 .tv .recruit { gap:.4vh; border-top:3px solid var(--suit) }
-.tv .recruit svg { width:min(4.1vw,8vh); height:auto }
+.tv .recruit svg { width:min(3.4vw,6.2vh); height:auto }
 .tv .recruit__name { font-size:clamp(13px,1.15vw,22px); font-weight:700 }
 .tv .recruit__colour { font-size:clamp(9px,.75vw,15px) }
 .tv .recruit.is-host { border-color:var(--brass); background:#2c1918f5 }
