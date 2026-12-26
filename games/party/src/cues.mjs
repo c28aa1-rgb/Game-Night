@@ -5,7 +5,7 @@ export function verdict(s) {
   if (s.options.length < 2) return 'solo';
   const winner = s.options.find(option => option.won);
   if (!winner) return s.options.some(option => option.votes) ? 'tie' : 'empty';
-  if (s.round !== 3 && s.total > 0 && winner.votes === s.total) return 'sweep';
+  if (s.round !== 3 && s.total > 0 && winner.votes === s.total && !s.options.some(o => !o.won && o.cheers)) return 'sweep';
   return 'win';
 }
 

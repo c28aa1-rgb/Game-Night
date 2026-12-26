@@ -36,7 +36,8 @@ const rules = {
   'quiplash': [
     'Rounds 1 and 2 • Write two punchlines. Everyone except the two writers votes on each matchup.',
     'Round 3 • All players answer the same new question. Everyone gets three votes to give to other players’ answers: all three to one, or spread them out.',
-    'Each vote is worth 100, 200, then 300 points. Winning outright adds one extra vote’s worth. Highest total wins.',
+    'Player votes are worth 100, 200, then 300 points. Winning outright adds one full vote’s worth. Highest total wins.',
+    'Each audience member picks one answer per vote, even in Round 3. The audience favorite gets half a vote in total. A split for first gives no bonus.',
   ],
   'secret-hitler': [
     'The Bureau wants three lit districts. Hidden agents of the Blackout want three outages. Agents know their teammates.',

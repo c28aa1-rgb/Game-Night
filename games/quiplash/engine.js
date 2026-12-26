@@ -154,14 +154,14 @@ function reveal(g) {
     option.voters = ballots.filter(([, pick]) => pick === i).map(([id]) => id);
     option.votes = option.voters.length;
   }
-  // The audience's favourite line, if they agree on one, is worth one extra
-  // vote, however many are watching. It can break a tie between the comics.
+  // The audience's favourite line, if they agree on one, gets half a
+  // vote in total, however many are watching. It can break a tie between the comics.
   const cheers = Object.values(g.crowd || {});
   const counts = g.options.map((_, i) => cheers.filter(pick => pick === i).length);
   const top = Math.max(0, ...counts);
   const favourite = top && counts.filter(n => n === top).length === 1 ? counts.indexOf(top) : -1;
-  g.options.forEach((o, i) => { o.crowd = i === favourite; o.cheers = counts[i]; });
-  const total = o => o.votes + (o.crowd ? 1 : 0);
+  g.options.forEach((o, i) => { o.crowd = i === favourite; o.crowdBonus = o.crowd ? .5 : 0; o.cheers = counts[i]; });
+  const total = o => o.votes + o.crowdBonus;
   const best = Math.max(...g.options.map(total));
   const unique = g.options.filter(o => total(o) === best).length === 1;
   for (const o of g.options) {
@@ -177,13 +177,13 @@ function advance(g) {
   if (g.phase === 'write') { collect(g); return vote(g); }
   if (g.phase === 'vote') return reveal(g);
   if (g.phase === 'tally') {
-    if (g.round === 3) return finish(g);
     g.round++;
     return intro(g);
   }
   if (g.phase !== 'reveal') return;
   if (++g.index < g.sets.length) return vote(g);
   g.history.push(Object.fromEntries(g.ids.map(id => [id, g.scores[id] - g.before[id]])));
+  if (g.round === 3) return finish(g);
   turn(g, 'tally', 15);
 }
 

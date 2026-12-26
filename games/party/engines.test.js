@@ -56,11 +56,11 @@ test('comedy writing is private, each prompt goes to two writers and one vote pe
         assert.equal(g.options[0].points, (final ? 3*(n-1) + 1 : n-1)*100*round);
         comedy.advance(g);
       }
-      assert.equal(g.phase, 'tally');
+      assert.equal(g.phase, final ? 'end' : 'tally');
       const { history } = comedy.view(g, null);
       assert.equal(history.length, round);
       for (const id of g.ids) assert.equal(history.reduce((sum, row) => sum + row[id], 0), g.scores[id]);
-      comedy.advance(g);
+      if (!final) comedy.advance(g);
     }
     assert.equal(g.phase, 'end');
     assert.ok(g.winners.length);
@@ -232,7 +232,7 @@ test('Quiplash round 3 gives everyone three votes to stack or spread', () => {
   assert.ok(shown.a.won);
 });
 
-test('Quiplash takes up to 16 players and an audience whose favourite is worth one vote', () => {
+test('Quiplash takes up to 16 players and an audience whose favourite is worth half a vote', () => {
   assert.equal(comedy.max, 16);
   assert.ok(comedy.audience);
   const g = { ids: ['a', 'b', 'c', 'd'], round: 1, turn: 0 };
@@ -257,9 +257,32 @@ test('Quiplash takes up to 16 players and an audience whose favourite is worth o
   const [zero, one] = g.options;
   assert.equal(one.crowd, true);
   assert.equal(zero.crowd, false);
-  // A 1-1 tie between the players, broken by the audience's single bonus vote.
+  // A 1-1 tie between the players, broken by the audience’s half vote.
   assert.equal(one.won, true);
-  assert.equal(one.points, 100 * (1 + 1 + 1));
+  assert.equal(one.crowdBonus, .5);
+  assert.equal(one.points, 250);
   assert.equal(zero.points, 100);
   assert.ok(comedy.cheer(g, 'late', { pick: 0 }), 'no audience votes after the reveal');
+});
+
+test('the pooled audience bonus scales by round, never stacks and vanishes on a split', () => {
+  for (const round of [1,2,3]) for (const split of [false,true]) {
+    const g = { ids:['a','b','c','d'], round, turn:0 };
+    comedy.start(g);
+    comedy.advance(g);
+    for (const id of g.ids) comedy.submit(g,id,{lines:['one '+id,'two '+id]});
+    for (let i=0; i<8; i++) comedy.cheer(g,'fan'+i,{pick:split ? i%2 : 0});
+    for (const o of comedy.view(g,null).options) assert.equal(o.cheers, undefined);
+    comedy.advance(g);
+    const first = g.options[0];
+    assert.equal(first.crowd, !split);
+    assert.equal(first.points, split ? 0 : 150 * round);
+    assert.equal(first.votes, 0);
+    assert.equal(g.options.filter(o => o.won).length, split ? 0 : 1);
+    if (round === 3) {
+      comedy.advance(g);
+      assert.equal(g.phase, 'end');
+      assert.equal(g.winners.length, split ? 4 : 1);
+    }
+  }
 });

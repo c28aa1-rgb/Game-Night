@@ -322,7 +322,10 @@ export function comedySounds(ctx, bus, load) {
     if (cue === 'intro') return intro(s);
     if (cue === 'write') return write();
     if (cue === 'vote') return vote(s);
-    if (['win', 'sweep', 'tie', 'empty', 'solo'].includes(cue)) return reveal(cue, s);
+    if (['win', 'sweep', 'tie', 'empty', 'solo'].includes(cue)) {
+      if (s.options?.some(o => o.crowd)) [76,81,88].forEach((note,i) => pop(.29 + i*.07,note,.07));
+      return reveal(cue, s);
+    }
     if (cue === 'tally') return tally(s);
     if (cue === 'end') return curtainCall();
     pop(0, 79, .1);

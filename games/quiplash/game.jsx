@@ -64,6 +64,18 @@ function Ovation() {
   </div>;
 }
 
+function AudienceChoice({ bonus }) {
+  return <span className="crowd-pick">
+    <svg viewBox="0 0 48 32" aria-hidden="true" fill="currentColor">
+      {[8,40,24].map((x,i) => <g key={x} style={{'--person':i}}>
+        <circle cx={x} cy={i===2 ? 7 : 13} r={i===2 ? 7 : 5}/>
+        <path d={i===2 ? 'M12 31 Q12 15 24 15 Q36 15 36 31Z' : x===8 ? 'M0 31 Q0 15 13 21 L9 31Z' : 'M48 31 Q48 15 35 21 L39 31Z'}/>
+      </g>)}
+    </svg>
+    Audience choice <b>+{bonus === .5 ? '½' : bonus} vote</b>
+  </span>;
+}
+
 function Board({ s, act, sent }) {
   const encore = s.round === 3;
   const outcome = verdict(s);
@@ -72,7 +84,9 @@ function Board({ s, act, sent }) {
   const many = Array.isArray(s.pick);
   const cast = many ? s.pick.length : 0;
   const left = (s.ballot || 1) - cast;
-  const votes = s.options.reduce((n, o) => n + (o.votes || 0), 0);
+  const weight = o => (o.votes || 0) + (o.crowdBonus || 0);
+  const votes = s.options.reduce((n,o) => n + weight(o), 0);
+  const split = reveal && s.options.some(o => o.cheers) && !s.options.some(o => o.crowd);
   const match = !encore && s.options.length === 2;
   const status = tv ? (encore ? 'Three votes each · vote on your phone' : 'Vote on your phone') + (s.crowd ? ' · audience too' : '') :
     s.watching ? (sent ? 'Audience vote locked in' : 'Audience vote · tap your favorite') :
@@ -90,6 +104,8 @@ function Board({ s, act, sent }) {
     {!reveal && <p role="status" className={'ballot-hint' + (sent ? ' locked' : '')}>{sent && '✓ '}{status}</p>}
     <div className={'lines ' + (encore ? 'encore' : match ? 'duel' : 'solo')}>
       {s.options.map((o, i) => {
+        const total = weight(o);
+        const count = Number.isInteger(total) ? total : (o.votes || '') + '½';
         const given = many ? s.pick.filter(p => p === i).length : 0;
         const picked = many ? given > 0 : s.pick === i;
         const mine = o.mine || (reveal && s.me === o.author);
@@ -101,12 +117,12 @@ function Board({ s, act, sent }) {
             <span className="line-label">
               {caption && <small>{picked && '✓ '}{caption}</small>}
               {o.won && <em>★ {results[outcome]}</em>}
-              {reveal && o.crowd && <em className="crowd-pick">Audience pick</em>}
             </span>
             <strong>{o.line}</strong>
+            {reveal && o.crowd && <AudienceChoice bonus={o.crowdBonus ?? 1}/>}
             {reveal && <div className="tally">
-              <div className="vote-track"><i style={{ transform: 'scaleX(' + o.votes / Math.max(1, votes) + ')' }} /></div>
-              <div className="credit"><b>{nameOf(s, o.author)}</b><span>{o.votes} {o.votes === 1 ? 'vote' : 'votes'}</span><em>+{o.points}</em></div>
+              <div className="vote-track"><i style={{ transform: 'scaleX(' + weight(o) / (votes || 1) + ')' }} /></div>
+              <div className="credit"><b>{nameOf(s, o.author)}</b><span>{count} {total > 0 && total <= 1 ? 'vote' : 'votes'}</span><em>+{o.points}</em></div>
               {o.voters?.length > 0 && <div className="voters">{[...new Set(o.voters)].map((id, k) => {
                 const times = o.voters.filter(v => v === id).length;
                 return <span key={id} style={{ '--k': k }}>{nameOf(s, id)}{times > 1 && ' ×' + times}</span>;
@@ -118,6 +134,7 @@ function Board({ s, act, sent }) {
       {match && !reveal && <div className="versus" aria-hidden="true">VS</div>}
     </div>
     {many && !tv && !reveal && cast > 0 && <button type="button" className="undo-vote" onClick={() => act({ unpick: true })}>Take back last vote</button>}
+    {split && <p className="audience-split">Audience tied · no bonus</p>}
     {reveal && !s.options.some(o => o.won) && <p className="decision">{results[outcome]}</p>}
     {reveal && !encore && <p className="leader">In the lead · {s.players.filter(p => s.scores[p.id] === Math.max(...Object.values(s.scores))).map(p => p.name).join(', ')}</p>}
     {outcome === 'sweep' && tv && createPortal(<Ovation />, document.body)}
@@ -181,7 +198,7 @@ function Interlude({ s, act }) {
       <p>Points this round · Running total</p>
       <Standings s={s} />
     </>}
-    <Advance s={s} act={act} label={intro ? 'Skip intro' : last ? 'Crown the winner' : 'Round ' + (s.round + 1)} />
+    <Advance s={s} act={act} label={intro ? 'Skip intro' : 'Round ' + (s.round + 1)} />
   </div>;
 }
 
@@ -194,7 +211,7 @@ export default function Comedy({ s, act }) {
   if (s.watching && writing) return <div className={'show' + (encore ? ' final-set' : '')}>
     <div className="eyebrow">Round {s.round} · {acts[s.round]} · Audience</div>
     <h1>{encore ? s.prompt : 'The comics are writing'}</h1>
-    <p>Get ready to vote. You’ll pick your favorite in every face-off.</p>
+    <p>Get ready to vote. The audience favorite earns ½ vote in each face-off.</p>
     <Countdown s={s} />
     <Progress s={s} outOf={s.total} label="ready" />
   </div>;
@@ -210,7 +227,7 @@ export default function Comedy({ s, act }) {
       </>}
     </> : <Board s={s} act={act} sent={sent} />}
     {!reveal && <Progress s={s} outOf={s.total} label={writing ? 'ready' : 'votes'} />}
-    <Advance s={s} act={act} label={reveal ? s.index + 1 === s.count ? 'Round results' : 'Continue' : 'Close early'}
+    <Advance s={s} act={act} label={!reveal ? 'Close early' : encore ? 'Crown the winner' : s.index + 1 === s.count ? 'Round results' : 'Continue'}
       warning={!reveal && 'Missing submissions will be skipped.'} />
   </div>;
 }

@@ -79,3 +79,9 @@ test('every introduction, writing round and tally has a host cue or public readi
     assert.equal(announcement({ phase: 'tally', round }), 'stand' + round);
   }
 });
+
+test('a dissenting audience prevents the unanimous sweep animation', () => {
+  const state = reveal(2, 0);
+  state.options[1].cheers = 1;
+  assert.equal(verdict(state), 'win');
+});
