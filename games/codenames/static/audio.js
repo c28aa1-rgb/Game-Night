@@ -268,17 +268,44 @@ function sceneOutput() {
   return output;
 }
 
-export function playAssassin(pan, impact) {
+/** Beat times come from the scene's own timeline (assassin.js), in seconds. */
+export function playAssassin({ ticks, land, team, dark, steps, cock, shots }) {
   if (!ensureContext()) return;
   const output = sceneOutput();
-  // Paper rising, a downward minor chord, then the rubber stamp at contact.
-  burst({ output, duration: .8, from: 300, to: 2400, attack: .46, gain: .09, pan });
-  tone({ output, freq: 147, freqEnd: 73.4, type: "triangle", duration: 2.5, gain: .18, attack: .14 });
-  tone({ output, freq: 349, freqEnd: 293.7, duration: 1.8, delay: .24, gain: .075, attack: .16 });
-  burst({ output, type: "lowpass", duration: .15, from: 2300, to: 180, gain: .24, delay: impact });
-  tone({ output, freq: 155, freqEnd: 55, duration: .37, gain: .27, delay: impact, attack: .003 });
-  tone({ output, freq: 110, type: "triangle", duration: 1.2, gain: .09, delay: impact + .01 });
-  burst({ output, duration: .42, from: 1900, to: 280, attack: .12, gain: .055, delay: 2.55, pan });
+  // The card winds up like a prize wheel
+  ticks.forEach((delay, i) => {
+    const p = i / ticks.length;
+    burst({ output, duration: .03, from: 2400 + 2200 * p, to: 1100, gain: .07 + .06 * p, delay });
+    tone({ output, freq: 330 + 420 * p, type: "triangle", duration: .05, gain: .04 + .03 * p, delay });
+  });
+  // The same happy notes as a right answer, choked off when the power dies
+  const root = team === "red" ? 261.63 : 329.63;
+  [1, 1.25, 1.5, 2].forEach((ratio, i) =>
+    tone({ output, freq: root * ratio, type: "triangle", duration: .6, gain: .13, delay: land + i * .055 }));
+  tone({ output, freq: 220, freqEnd: 28, type: "sawtooth", duration: .75, gain: .11, delay: dark });
+  burst({ output, type: "lowpass", duration: .22, from: 1500, to: 90, gain: .35, delay: dark });
+  // A held, sour low note under his footsteps
+  const last = shots[shots.length - 1].at;
+  tone({ output, freq: 55, type: "triangle", duration: last - dark + 1.5, gain: .16, attack: .9, delay: dark + .2 });
+  tone({ output, freq: 77.8, duration: last - dark + 1.5, gain: .1, attack: 1.4, delay: dark + .2 });
+  for (const { at, pan } of steps) {
+    tone({ output, freq: 118, freqEnd: 52, duration: .13, gain: .3, attack: .003, delay: at, pan });
+    burst({ output, duration: .04, from: 1900, to: 500, gain: .16, delay: at, pan });
+  }
+  for (const delay of [cock, cock + .09]) burst({ output, duration: .03, from: 4600, to: 2300, q: 3, gain: .26, delay });
+  for (const { at, pan, last: final } of shots) {
+    const size = final ? 1.35 : 1;
+    burst({ output, type: "highpass", duration: .06, from: 2600, to: 900, gain: .42 * size, attack: .001, delay: at });
+    burst({ output, type: "lowpass", duration: .34 * size, from: 3400, to: 110, gain: .6 * size, attack: .001, delay: at });
+    tone({ output, freq: 165, freqEnd: 34, duration: .3 * size, gain: .45 * size, attack: .001, delay: at });
+    burst({ output, type: "lowpass", duration: final ? 1.7 : .6, from: 800, to: 120, gain: .1 * size, attack: .03, delay: at + .06, pan });
+  }
+  tone({ output, freq: 49, freqEnd: 41, type: "triangle", duration: 2.4, gain: .22, delay: last + .05 });
+  // Dripping, after
+  for (let i = 0; i < 7; i++) {
+    const freq = 620 + (i * 233) % 420;
+    tone({ output, freq, freqEnd: freq * 1.7, duration: .07, gain: .05, delay: last + .55 + i * .27, pan: (i * .37) % 1.2 - .6 });
+  }
   return () => output.disconnect();
 }
 
