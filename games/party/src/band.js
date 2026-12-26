@@ -159,14 +159,42 @@ export function instruments(ctx, bus, game, load) {
         hit(4300 * pitch, t, .19, .31, 'noise', 720);
         hit(480 * pitch, t + .048, .1, .21, 'triangle', 180);
       }
+      const move = s.event?.move;
+      if (s.event?.bottom || kind === 'raised') {
+        hit(1700, 0, .52, .24, 'noise', 140);
+        hit(135, .17, .47, .18, 'triangle', 630);
+      }
       if (cue === 'browse') {
         flick(0, .85);
         flick(.055, 1.15);
         bells([60 + [0, 2, 4, 7, 9][s.settings.deck % 5]], .09);
-      } else if (!kind || kind === 'dug' || (s.phase !== 'react' && ['collect','grave','bomb'].includes(s.event?.move))) {
+      } else if (!kind || kind === 'dug' || (kind === 'play' && s.phase !== 'react' && ['collect','grave','bomb'].includes(move))) {
         for (let i = 0; i < 10; i++) flick(i * .058, .73 + .1 * (i % 4));
         stamp(.65);
-      } else if (kind === 'danger' || kind === 'flipped') {
+      } else if (kind === 'play' && move === 'swap') {
+        flick(0); flick(.08, .72);
+        hit(185, .29, .62, .18, 'triangle', 880);
+        hit(880, .29, .62, .14, 'sine', 185);
+        click(1.02); click(1.14);
+      } else if (kind === 'flipped') {
+        flick(0);
+        hit(110, .04, .93, .22, 'sine', 690);
+        bells([57, 64, 72, 85], .26, .18);
+      } else if (kind === 'danger' && move === 'implode') {
+        hit(78, 0, 2.38, .34, 'sine', 34);
+        for (let i = 0; i < 9; i++) {
+          const t = 2.3 * (1 - (1 - i/9)**1.6);
+          hit(140 + i*48, t, .38, .12, 'triangle', 60);
+          hit(850, t, .28, .11, 'noise', 3400);
+        }
+      } else if (kind === 'burst' && move === 'implode') {
+        if (s.phase !== 'burst') return;
+        hit(300, 0, .52, .3, 'noise', 7800);
+        hit(900, .03, .45, .16, 'sine', 140);
+        stamp(.48);
+        hit(165, .49, 1.58, .44, 'sine', 31);
+        bells([75, 68, 51], .65, .17);
+      } else if (kind === 'danger') {
         flick(0);
         hit(280, .08, .3, .21, 'triangle', 110);
         hit(3200, .15, .9, .17, 'noise', 6800);
@@ -201,6 +229,15 @@ export function instruments(ctx, bus, game, load) {
           stamp(.1 + i * .16);
           hit(180 + i*80, .1 + i*.16, .28, .19, 'triangle', 65);
         }
+      } else if (kind === 'sorted' || kind === 'raised') {
+        for (let i = 0; i < (s.event.count || 1); i++) flick(i*.081,.83 + i*.08);
+        click(.74);
+      } else if (kind === 'blocked') {
+        stamp(0);
+        bells([64, 52], .12);
+      } else if (kind === 'play' && move === 'reverse') {
+        hit(820, 0, .27, .17, 'sine', 180);
+        hit(180, .23, .43, .22, 'sine', 820);
       } else if (kind === 'peeked') {
         bells([76, 79, 83], 0, .12);
       } else if (kind === 'passed') {
@@ -208,6 +245,7 @@ export function instruments(ctx, bus, game, load) {
         flick(.12);
       } else {
         flick(0);
+        if (s.event?.from) s.event.from.slice(1).forEach((_,i) => flick(.07*(i+1)));
         if (kind === 'given' || kind === 'five' || kind === 'three' && s.event.found) bells([72, 79], .09);
         if (kind === 'hidden' || kind === 'bury') {
           hit(440, .08, .3, .18, 'sine', 105);

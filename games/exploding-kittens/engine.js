@@ -79,13 +79,13 @@ function endTurn(g) {
   else begin(g, following(g), 1, false);
 }
 
-function eliminate(g, id, card) {
+function eliminate(g, id, card, cause) {
   g.out.push(id);
   if (card) g.lost[id] = card;
   if (g.settings?.deck === 4) g.deadHands[id] = g.hands[id].splice(0);
   else g.discard.push(...g.hands[id].splice(0));
   g.open = null;
-  news(g, { kind: 'burst', id, move: card?.type });
+  news(g, { kind: 'burst', id, move: card?.type || cause });
   turn(g, 'burst', 4);
 }
 
@@ -111,7 +111,10 @@ function spendLife(g, id) {
   return life.type;
 }
 
-function draw(g, at = 0) {
+function draw(g, source = 'top') {
+  const at = source === 'bottom' ? g.deck.length - 1 : source === 'second' ? 1 : 0;
+  // Animate the public move without exposing card IDs or a private inspection.
+  const report = event => news(g, source === 'bottom' ? { ...event, bottom: true } : event);
   const actor = g.active;
   const thief = g.intercept[actor];
   const id = alive(g).includes(thief) ? thief : actor;
@@ -123,7 +126,7 @@ function draw(g, at = 0) {
   if (card.type !== 'shaken' && card.type !== 'implode') {
     g.hands[id].push(card);
     g.receipts[id] = { type: card.type, id: card.id };
-    news(g, { kind: 'draw', id });
+    report({ kind: 'draw', id });
     return endTurn(g);
   }
   if (card.type === 'shaken' && has(g,id,'streak') && g.deck.filter(c => ['shaken','implode'].includes(c.type)).length >= alive(g).length - 1) {
@@ -132,26 +135,27 @@ function draw(g, at = 0) {
     g.sheltered ??= {};
     (g.sheltered[id] ??= []).push(card,take(g,id,g.hands[id].indexOf(streak)));
     g.receipts[id] = { type: card.type, id: card.id, sheltered: true };
-    news(g, { kind:'draw', id });
+    report({ kind:'draw', id });
     return endTurn(g);
   }
   g.shaken = card;
   g.hider = id;
   if (card.type === 'implode' && !card.face) {
     card.face = true;
-    news(g, { kind: 'flipped', id, move: card.type });
+    report({ kind: 'flipped', id, move: card.type });
     return turn(g, 'tap');
   }
   const safe = card.type === 'shaken' && protection(g, id);
-  news(g, { kind: 'danger', id, move: card.type });
+  report({ kind: 'danger', id, move: card.type });
   // Only an unavoidable loss has a countdown, to show what was drawn.
   turn(g, safe ? 'defuse' : 'danger', safe ? 0 : 2.4);
 }
 
 function defuse(g) {
+  const lastOut = g.out.at(-1);
   const life = spendLife(g, g.hider);
   g.watch = life === 'zombie';
-  news(g, { kind: 'tap', id: g.hider, move: life });
+  news(g, { kind: 'tap', id: g.hider, move: life, revived: g.watch ? lastOut : undefined });
   turn(g, 'tap');
 }
 
@@ -263,7 +267,7 @@ function apply(g, slot) {
   if (['sip','pair','three'].includes(kind) && g.shield[target]) {
     g.hands[id].push(g.shield[target]);
     delete g.shield[target];
-    news(g,{kind:'play',id,move:'tower'});
+    news(g,{kind:'blocked',id,target});
     return turn(g,'turn');
   }
   if (kind === 'sip') {
@@ -279,7 +283,7 @@ function apply(g, slot) {
     return give(g, hand.indexOf(chosen));
   }
   if (['personal','reverse','deadAttack','blind','steal'].includes(kind)) {
-    news(g,{kind:'play',id,move:kind});
+    news(g,{kind:'play',id,move:kind,target});
     if (kind === 'personal') return begin(g,id,3,true);
     if (kind === 'reverse') { g.direction *= -1; return endTurn(g); }
     if (kind === 'deadAttack') return g.out.length ? begin(g, following(g), 3 * g.out.length, true) : endTurn(g);
@@ -287,10 +291,10 @@ function apply(g, slot) {
     if (kind === 'steal') g.intercept[target] = id;
     return turn(g,'turn');
   }
-  if (kind === 'pass') { endTurn(g); return news(g, { kind: 'passed', id }); }
+  if (kind === 'pass') { endTurn(g); return news(g, { kind: 'passed', id, move: kind }); }
   if (kind === 'superSkip') {
     begin(g, following(g), 1, false);
-    return news(g, { kind: 'passed', id });
+    return news(g, { kind: 'passed', id, move: kind });
   }
   if (kind === 'swap') {
     const last = g.deck.length - 1;
@@ -332,9 +336,9 @@ function look(g) {
     news(g,{kind:'unseen',id});
     return turn(g,'turn');
   }
-  news(g,{kind:'play',id,move:kind});
+  news(g,{kind:'play',id,move:kind,target});
   const top = g.deck.slice(0, ['vision','alter5'].includes(kind) ? 5 : 3).map(c=>c.type);
-  if (kind === 'bottom') return draw(g,g.deck.length-1);
+  if (kind === 'bottom') return draw(g,'bottom');
   if (['alter','alterNow','alter5','share'].includes(kind)) {
     g.peek = top;
     g.arranging = kind;
@@ -358,13 +362,16 @@ function look(g) {
     if (at >= 0) {
       if (g.shield[id]) g.hands[id].push(g.shield[id]);
       g.shield[id] = g.deck.splice(at,1)[0];
+      g.event.shielded = true;
     }
   }
   if (kind === 'arm') {
     const [winner,loser] = randomInt(2) ? [id,target] : [target,id];
     g.prize = false;
     g.hands[winner].push({type:'god',id:--g.godId});
-    if (!spendLife(g,loser)) return eliminate(g,loser);
+    if (!spendLife(g,loser)) return eliminate(g,loser,null,'devil');
+    g.event.winner = winner;
+    g.event.victim = loser;
     return endTurn(g);
   }
   if (kind === 'bark') {
@@ -372,20 +379,25 @@ function look(g) {
     const victim = holder || (alive(g).includes(g.barker) && g.barker);
     g.barker = victim ? null : id;
     if (holder) toss(g,holder,has(g,holder,'bark'));
-    if (victim && !spendLife(g,victim)) return eliminate(g,victim);
+    if (victim && !spendLife(g,victim)) return eliminate(g,victim,null,'bark');
+    g.event.victim = victim;
   }
   if (['collect','pot','grave','feed'].includes(kind)) {
     const dead = g.out.at(-1);
-    const hands = kind === 'grave' ? Object.values(g.deadHands) : [];
+    const contributors = kind === 'grave' ? Object.keys(g.deadHands) : [];
     if (kind !== 'grave') {
       let player = id;
       do {
-        if (kind !== 'feed' || (dead && player !== id)) hands.push(g.hands[player]);
+        if (kind !== 'feed' || (dead && player !== id)) contributors.push(player);
         player = following(g,player);
       } while (player !== id);
     }
-    for (const hand of hands) {
+    g.event.from = [];
+    if (kind === 'feed') g.event.target = dead;
+    for (const player of contributors) {
+      const hand = kind === 'grave' ? g.deadHands[player] : g.hands[player];
       if (!hand.length) continue;
+      g.event.from.push(player);
       const [card] = hand.splice(randomInt(hand.length),1);
       if (kind === 'feed') g.deadHands[dead].push(card);
       else g.deck.unshift(card);
@@ -407,6 +419,7 @@ function resolve(g, data) {
     g.peek = g.deck.slice(0,n).map(c => c.type);
     if (kind === 'share') g.shared = {id:following(g),types:g.peek};
     g.arranging = null;
+    news(g, { kind: 'sorted', id: g.active, move: kind, count: n });
     return turn(g,'turn');
   }
   g.arranging = g.peek = null;
@@ -418,9 +431,10 @@ function resolve(g, data) {
   }
   if (kind === 'heck' && data.choice === 'other') {
     g.deck.unshift(g.deck.pop());
+    news(g, { kind: 'raised', id: g.active });
     return endTurn(g);
   }
-  return draw(g,kind === 'heck' ? g.deck.length-1 : data.choice === 'other' && g.deck.length > 1 ? 1 : 0);
+  return draw(g, kind === 'heck' ? 'bottom' : data.choice === 'other' && g.deck.length > 1 ? 'second' : 'top');
 }
 
 // Runs when a countdown ends. In the other phases it is the host moving the

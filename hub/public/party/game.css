@@ -960,8 +960,8 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .ek-mid .ek-attack b{font-size:2.9em}
 .ek-back{display:grid;place-items:center;background:repeating-linear-gradient(45deg,#8b1b32 0 3px,#a42137 3px 6px);border:3px solid #fff0cf;outline:1px solid #f1c771;outline-offset:-7px;border-radius:8%;width:100%;height:100%;box-shadow:0 4px 9px #11040977}
 .ek-back .ek-crest{width:67%!important}
-.ek-shuffle,.ek-shuffle>div,.ek-fly{position:absolute;inset:0;pointer-events:none;opacity:0}
-.ek-shuffle,.ek-fly{z-index:4}
+.ek-shuffle,.ek-shuffle>div{position:absolute;inset:0;pointer-events:none;opacity:0}
+.ek-shuffle{z-index:4}
 .ek-return{display:flex;align-items:center;justify-content:center;gap:3vw;max-width:57vw}
 .ek-return>.ek-back,.ek-return>.su-card{--w:min(11vw,19vh);width:var(--w);height:auto;aspect-ratio:.71;flex:none;transform:rotate(-8deg)}
 .ek-return h2{white-space:normal;font-size:min(3.2vw,5.6vh);margin:.32em auto;text-wrap:balance}
@@ -1077,7 +1077,6 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 @media(prefers-reduced-motion:no-preference){
   .ek-shuffle{opacity:1}
   .ek-shuffle>div{animation:ek-riffle .56s ease-in-out}
-  .ek-fly{animation:ek-draw .68s ease-out}
   .ek-strike,.ek-attack{animation:ek-shock .5s cubic-bezier(.2,.8,.25,1.35)}
   .ek-attack .ek-bolt{animation:ek-pulse 1s infinite alternate}
   .ek-receipt,.ek-gift,.ek-return,.ek-danger-cards,.ek-winner,.ek-victory h1{animation:ek-pop .48s cubic-bezier(.25,.72,.25,1.25)}
@@ -1094,7 +1093,117 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
   @keyframes ek-pop{from{transform:scale(.48) rotate(-6deg);opacity:0}}
   @keyframes ek-flourish{from{transform:rotateY(88deg) translateY(50px);opacity:0}}
   @keyframes ek-riffle{0%{opacity:0}18%,80%{opacity:1}49%{transform:translate(var(--offset),-12%) rotate(var(--tilt))}100%{opacity:0}}
-  @keyframes ek-draw{0%{opacity:1}60%{opacity:1;transform:translate(62%,-32%) rotate(17deg)}100%{opacity:0;transform:translate(120%,-60%) rotate(26deg) scale(.5)}}
   @keyframes ek-shock{from{transform:translateY(-40px) rotate(-18deg) scale(1.8);opacity:.2}55%{transform:rotate(10deg)}}
   @keyframes ek-pulse{to{filter:drop-shadow(0 0 8px #ffbb36);transform:scale(1.14)}}
+}
+
+/* Card movement follows the public event. Phone effects live inside the crest. */
+.ek-emblem{flex:none;position:relative}
+.ek-emblem>.ek-crest{display:block}
+.ek-exchange,.ek-exchange>div,.ek-under,.ek-spread-backs,.ek-spread-backs>div{position:absolute;inset:0;pointer-events:none;opacity:0}
+.ek-exchange,.ek-under,.ek-spread-backs{z-index:4;isolation:isolate;font-size:calc(var(--w)*.122);--edge:#83f6ff}
+.ek-exchange>div:first-child{--edge:#ffda59}
+.ek-exchange .ek-back,.ek-under .ek-back{background:linear-gradient(145deg,#08344b,#14153a);border-color:var(--edge);outline-color:var(--edge);box-shadow:0 0 1.3em var(--edge);color:var(--edge)}
+.ek-exchange>div:first-child .ek-back{background:linear-gradient(145deg,#881a33,#38142e)}
+.ek-exchange b,.ek-under b{white-space:nowrap;position:absolute;top:49%;left:50%;transform:translate(-50%,-50%);background:var(--edge);border-radius:5px;color:#12211e;font-weight:1000;text-transform:uppercase;letter-spacing:.05em;padding:.21em .58em}
+.ek-emblem>:is(.ek-exchange,.ek-under,.ek-spread-backs){inset:4% 18%;font-size:.4rem}
+@media(orientation:landscape) and (max-height:600px){
+  .ek-emblem :is(.ek-exchange,.ek-under) b{display:none}
+}
+.ek-emblem .ek-back{border-width:1px;outline-offset:-3px}
+.ek-emblem .ek-back .ek-crest{width:65%}
+.ek-flights{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size;z-index:2}
+.ek-flights>div{position:absolute;width:min(8cqw,14cqh);aspect-ratio:.71;translate:-50% -50%;opacity:0;filter:drop-shadow(0 0 12px #ffcf75aa)}
+.ek-stamp{position:absolute;pointer-events:none;white-space:nowrap;left:50%;top:47%;translate:-50% -50%;opacity:0;font:1000 italic min(3.65vw,6vh)/1 DM,sans-serif;letter-spacing:-.025em;color:#102815;background:#ffda6a;border:4px solid currentColor;outline:4px solid #fff1bd;padding:.24em .54em;border-radius:.27em;box-shadow:0 .2em .8em #0b0d13aa;z-index:5}
+.ek-stamp[data-stop=true]{background:#b62126;color:white}
+.ek-seat-pulse{position:absolute;inset:-.2em;grid-column:1/-1!important;border-radius:inherit;pointer-events:none;opacity:0;border:.18em solid #ffc765;box-shadow:0 0 1em #ff7825}
+.ek-seat-pulse[data-good=true]{border-color:#98ffe3;box-shadow:0 0 1em #37ffb5}
+@media(prefers-reduced-motion:no-preference){
+  .ek-exchange,.ek-spread-backs{opacity:1}
+  .ek-exchange>div{animation:ek-cross 1.45s ease-in-out both;--side:1;--height:1}
+  .ek-exchange>div:first-child{--side:-1;--height:-1}
+  .ek-under{animation:ek-bottom 1.12s ease-in-out both}
+  .ek-under.raised{animation-name:ek-raise}
+  .su-pile:has(.ek-under)>:is(i,strong){animation:ek-lift 1.08s ease-in-out}
+  .ek-spread-backs>div{animation:ek-read 1.15s ease-in-out both;transform-origin:50% 115%}
+  .ek-spread-backs.sorted>div{animation-direction:reverse}
+  .ek-flights>div{animation:ek-carry .83s cubic-bezier(.3,.1,.38,1) both}
+  .ek-seat-pulse{animation:ek-ripple .72s ease-out 2}
+  .ek-stamp{animation:ek-stamp 1.12s both}
+  .su-peek .su-card,.su-review .su-card,.ek-secret{animation:ek-flourish .44s ease-out}
+  .ek-emblem>.ek-crest{animation:ek-pop .34s ease-out}
+  .ek-column>div{transition:top .095s ease-out}
+  .ek-column:not(:has(.ek-flip))>div .su-card{animation:ek-flourish .5s ease-out}
+  @keyframes ek-cross{
+    0%,100%{transform:translateY(calc(var(--height)*-3%)) scale(.86);opacity:0}
+    14%{opacity:1;transform:translateY(calc(var(--height)*20%)) scale(.89)}
+    37%{transform:translate(calc(var(--side)*55%),calc(var(--height)*22%)) rotate(calc(var(--side)*-10deg)) scale(.86)}
+    62%{transform:translate(calc(var(--side)*55%),calc(var(--height)*-22%)) rotate(calc(var(--side)*10deg)) scale(.86)}
+    85%{opacity:1;transform:translateY(calc(var(--height)*-21%)) scale(.89)}
+  }
+  @keyframes ek-lift{30%,58%{translate:0 -14%}}
+  @keyframes ek-bottom{
+    0%{opacity:0;transform:translateY(6%) scale(.9);clip-path:inset(90% 0 0)}
+    25%{opacity:1;transform:translateY(33%) scale(.93);clip-path:inset(55% 0 0)}
+    51%,67%{opacity:1;transform:translate(-38%,12%) rotate(-15deg) scale(.88);clip-path:inset(-25%)}
+    100%{opacity:0;transform:translate(-58%,60%) rotate(-28deg) scale(.38)}
+  }
+  @keyframes ek-raise{
+    0%{opacity:0;transform:translateY(20%)}
+    26%{opacity:1;transform:translate(-60%,26%) rotate(-18deg) scale(.8)}
+    70%{opacity:1;transform:translate(-62%,-29%) rotate(12deg) scale(.8)}
+    90%{opacity:1;transform:translateY(-12%)}
+    100%{opacity:0}
+  }
+  @keyframes ek-read{0%,100%{opacity:0;transform:scale(.8)}23%,68%{opacity:1;transform:translateY(-17%) rotate(var(--angle)) scale(.9)}}
+  @keyframes ek-ripple{0%{opacity:1}100%{opacity:0;transform:scale(1.15,1.5)}}
+  @keyframes ek-carry{
+    0%{opacity:0;transform:scale(.45)}
+    20%,76%{opacity:1}
+    50%{transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5 - 7cqh)) rotate(var(--tilt))}
+    100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}
+  }
+  @keyframes ek-stamp{0%{opacity:0;transform:scale(1.8) rotate(-18deg)}18%,70%{opacity:1;transform:rotate(-8deg)}84%{opacity:1;transform:scale(1.04) rotate(-8deg)}100%{opacity:0;transform:translateY(-35%) rotate(-8deg) scale(.9)}}
+}
+
+/* The first Imploding Kitten turns over. The second collapses inwards. */
+.ek-flip{position:relative;width:min(13vw,22vh);aspect-ratio:.71;flex:none;perspective:900px;isolation:isolate;transform:rotate(-7deg)}
+.ek-flipper{position:absolute;inset:0;transform-style:preserve-3d}
+.ek-flipper>.ek-back,.ek-flipper>.su-card{--w:100%;position:absolute;inset:0;backface-visibility:hidden}
+.ek-flipper>.ek-back{transform:rotateY(180deg)}
+.ek-flipper>.su-card,.ek-column .ek-flipper>.su-card{transform:none;width:100%;outline:2px solid #d4fcff;box-shadow:0 0 24px #8de4ff}
+.ek-column .ek-flip{width:64px}
+.ek-column .ek-flip .ek-orbit{width:185%}
+.ek-return[data-flipped=true] .ek-kicker{color:#a6f6ff}
+.ek-danger[data-implode=true],.ek-boom[data-implode=true]{background:radial-gradient(ellipse,#1d0638 18%,#150925d9 46%,transparent 72%)}
+.ek-danger[data-implode=true]:before,.ek-boom[data-implode=true]:before{background:repeating-conic-gradient(#9352dd38 0deg 3deg,transparent 4deg 13deg)}
+.ek-danger[data-implode=true] h2,.ek-boom[data-implode=true] h2{text-shadow:0 .06em #532282}
+.ek-danger[data-implode=true] .ek-danger-cards{position:relative;isolation:isolate}
+.ek-danger[data-implode=true] .su-card{box-shadow:0 0 0 3px #91f4ff,0 2px 25px #8370f8}
+.ek-danger[data-implode=true]>:not(.ek-danger-cards){z-index:2}
+.ek-orbit{position:absolute;width:230%;aspect-ratio:1;left:50%;top:50%;translate:-50% -50%;pointer-events:none;z-index:-1;mask-image:radial-gradient(black 49%,transparent 71%)}
+.ek-horizon{position:absolute;inset:0;border-radius:50%;background:radial-gradient(closest-side,#0c031f 39%,white 41%,#a0ffff 42%,#9455ff 44%,#4a188a99 53%,transparent 82%),repeating-conic-gradient(from 30deg,#0000 0deg 9deg,#86eeff55 10deg,#0000 11deg 23deg)}
+.ek-horizon:before,.ek-horizon:after{content:'';position:absolute;inset:33% 6%;border:solid #d9ffff;border-width:3px 0 5px;border-radius:50%;transform:rotate(-22deg);box-shadow:0 -5px 8px #8550ff,0 4px 14px #5fe6ff,inset 0 2px 12px #7e48fe}
+.ek-horizon:after{inset:27% 4%;border-color:#d3a2ff;transform:rotate(-31deg);border-width:1px 0 4px}
+.ek-orbit>span{position:absolute;inset:0;transform:rotate(var(--angle))}
+.ek-orbit>span:before{content:'';position:absolute;top:calc(50% - var(--distance));left:50%;width:.7%;height:6%;border-radius:100%;background:#dbfbff;box-shadow:0 0 6px #90b7ff}
+.ek-collapse{position:relative;display:grid;height:31vh;place-items:center;isolation:isolate}
+.ek-collapse .ek-orbit{width:min(105vw,65vh)}
+.ek-collapse strong{font:1000 italic min(13vw,12vh)/1 DM,sans-serif;letter-spacing:-.07em;color:#eaffff;text-shadow:0 .07em #9e5efe,0 .13em #310c77,0 0 .34em #7be9ff;transform:rotate(-7deg);-webkit-text-stroke:.03em #270946}
+@media(prefers-reduced-motion:no-preference){
+  .ek-flipper{animation:ek-turn-over 1.15s cubic-bezier(.22,.55,.2,1) both}
+  .ek-horizon{animation:ek-spin 5s ease-out both}
+  .ek-orbit>span{animation:ek-pull 1.25s var(--delay) ease-in 2 both}
+  .ek-danger[data-implode=true] .su-card{animation:ek-crush 2.35s ease-in both}
+  .ek-danger[data-implode=true] .ek-horizon{animation:ek-spin 2.38s ease-in both}
+  .ek-collapse .ek-horizon{animation:ek-snap 1.18s ease-in-out both}
+  .ek-collapse .ek-orbit>span{animation-iteration-count:1;animation-duration:.6s}
+  .ek-collapse strong{animation:ek-fwomp .66s .47s both}
+  .ek-boom[data-implode=true] h2{animation-delay:.78s}
+  @keyframes ek-turn-over{0%{transform:rotateY(180deg) scale(.55)}30%{transform:rotateY(169deg)}74%{transform:rotateY(-14deg) scale(1.07)}100%{transform:rotateY(0)}}
+  @keyframes ek-spin{to{rotate:1turn}}
+  @keyframes ek-pull{0%{opacity:0;rotate:-85deg}30%{opacity:1}100%{opacity:0;rotate:55deg;scale:.23}}
+  @keyframes ek-crush{0%,46%{transform:rotate(-7deg)}67%{transform:rotate(6deg) scale(1.08)}100%{transform:rotate(450deg) scale(.01);opacity:0}}
+  @keyframes ek-snap{0%{rotate:0}43%{rotate:170deg;scale:.06}65%{opacity:1;scale:1.32}100%{opacity:.25;scale:1}}
+  @keyframes ek-fwomp{0%{opacity:0;transform:scale(.05)}45%{opacity:1;transform:scale(1.15) rotate(-10deg)}}
 }

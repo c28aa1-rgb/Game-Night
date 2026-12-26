@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { nameOf, own, tv, Timer } from '../party/src/common';
 import { buzz } from '../party/src/haptics';
 import { cards, decks, order, composition, flavorHelp, play } from './cards';
 import { Card, color, Crest } from './look';
-import { Attack, Burst, CardBack, Danger, Hide, Players, Receipt, Risk, Steal } from './scenes';
+import { CardBack, DeckEffect, Flights, FlipKitten, Stamp } from './effects';
+import { Attack, Burst, Danger, Hide, Players, Receipt, Risk, Steal } from './scenes';
 export { Victory as ExplodingKittensWin } from './scenes';
 
 
@@ -20,19 +21,25 @@ function story(s) {
   const whom = id => id === s.me ? 'you' : nameOf(s, id);
   const a = who(e.id), b = whom(e.target);
   switch (e.kind) {
-    case 'draw': return s.got ? 'You drew ' + cards[s.got].name + '.' : a + ' drew a card.';
+    case 'draw': return (s.got ? 'You drew ' + cards[s.got].name : a + ' drew a card') + (e.bottom ? ' from the bottom.' : '.');
+    case 'raised': return a + ' moved the bottom card to the top.';
+    case 'sorted': return a + ' reordered the top ' + count(e.count, 'card') + '.';
+    case 'blocked': return who(e.target) + ' blocked the theft with Tower of Power.';
     case 'danger': return a + ' drew an ' + cards[e.move].name + '!';
     case 'flipped': return a + ' flipped the Imploding Kitten face up.';
-    case 'tap': return a + ' used ' + cards[e.move].name + '.';
+    case 'tap': return a + ' used ' + cards[e.move].name + (e.revived ? ' and revived ' + whom(e.revived) : '') + '.';
     case 'bury': return a + ' chose a card to bury.';
-    case 'burst': return a + ' exploded!';
+    case 'burst': return a + (e.move === 'implode' ? ' imploded!' : ' exploded!');
     case 'hidden': return a + ' returned a card to the deck.';
-    case 'play': return a + ' played ' + called(e.move) + '.';
+    case 'play':
+      if (e.winner) return who(e.winner) + ' got Godcat. ' + who(e.victim) + ' defused Devilcat.';
+      if (e.victim) return who(e.victim) + ' defused Barking Kitten.';
+      return a + ' played ' + called(e.move) + (e.target && ['blind','steal','mark'].includes(e.move) ? ' on ' + b : '') + '.';
     case 'cap': return a + ' played ' + cards.cap.name + '. ' + (e.on === s.me ? 'Your' : nameOf(s, e.on) + '’s') + ' card is cancelled'
       + (e.off ? '.' : ', so ' + called(e.move) + ' is back on.');
     case 'asked': return a + ' asked ' + b + ' for a card.';
     case 'given': return a + ' took ' + (s.got ? cards[s.got].name : 'a card') + ' from ' + b + '.';
-    case 'passed': return a + ' skipped a turn.';
+    case 'passed': return a + (e.move === 'superSkip' ? ' skipped all remaining turns.' : ' skipped a turn.');
     case 'dared': return a + ' attacked ' + b + ' · ' + e.turns + ' turns.';
     case 'dug': return a + ' shuffled the deck.';
     case 'peeked': return a + ' looked at ' + count(e.count, 'card') + '.';
@@ -55,27 +62,28 @@ function headline(s) {
 }
 
 function DrawPile({ s }) {
-  const shuffling = s.event?.kind === 'dug' || (s.phase !== 'react' && ['bomb','collect','grave'].includes(s.event?.move));
+  const shuffling = s.event?.kind === 'dug' || (s.event?.kind === 'play' && s.phase !== 'react' && ['bomb','collect','grave'].includes(s.event?.move));
   return <div className="su-deck">
     <div className="su-pile" role="img" aria-label={s.left + ' cards left in the deck'}>
       {Array.from({ length: Math.min(5, Math.ceil(s.left / 8)) }, (_, i) => <i key={i} style={{ '--i': i }} />)}
       <strong><Crest/>{s.left}</strong>
       {shuffling && <div key={s.event.n} className="ek-shuffle">{Array.from({length:8},(_,i) =>
         <div key={i} style={{'--offset':(i%2 ? 85 : -85)+'%', '--tilt':(i%2 ? 22 : -22)+'deg',animationDelay:i*.063+'s'}}><CardBack/></div>)}</div>}
-      {s.event?.kind === 'draw' && <div key={s.event.n} className="ek-fly"><CardBack/></div>}
+      <DeckEffect key={s.event?.n} s={s}/>
     </div>
     <span>Draw pile</span>
   </div>;
 }
 
 function DiscardPile({ s }) {
+  const reduced = useReducedMotion();
   const top = s.empties.slice(-4);
   return <div className="su-discard">
     <div className="su-fan">{!top.length && <i><Crest/></i>}
       <AnimatePresence initial={false}>{top.map((type, i) => {
         const n = s.empties.length - top.length + i;
         return <motion.span key={n + type} initial={{ y: -90, opacity: 0, rotate: 24 }} animate={{ x: (i - top.length + 1) * 10 + '%', y: 0, opacity: 1, rotate: (n * 47 % 13) - 6 }}
-          exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 24 }}><Card type={type} /></motion.span>;
+          exit={{ opacity: 0 }} transition={reduced ? {duration:0} : {type:'spring', stiffness:320, damping:24}}><Card type={type} /></motion.span>;
       })}</AnimatePresence>
     </div>
     <span>Discard pile</span>
@@ -198,7 +206,7 @@ function Phone({ s, act }) {
   const placing = s.phase === 'tap' && s.hider === s.me;
   return <section className="su-phone" data-active={mine && !out}>
     {mine && s.attacked && !placing && <Attack s={s}/>}
-    <div className="ek-person"><Crest/><div><h2>{headline(s)}{mine && s.turns > 1 && s.phase === 'turn' && <small>{s.turns} turns to take</small>}</h2>
+    <div className="ek-person"><div className="ek-emblem" key={s.event?.n}><Crest/><DeckEffect s={s}/></div><div><h2>{headline(s)}{mine && s.turns > 1 && s.phase === 'turn' && <small>{s.turns} turns to take</small>}</h2>
     <p key={s.event?.n} className="su-story" aria-live="polite">{story(s)}</p>
 
     </div></div>
@@ -206,8 +214,8 @@ function Phone({ s, act }) {
     {!placing && !out && s.phase === 'turn' && <Receipt s={s}/>}
     {s.got && s.event.kind === 'given' && <div className="ek-gift"><Card type={s.got}/>
       {s.me === s.event.id ? 'You took ' : 'You gave away '}{cards[s.got].name}</div>}
-    {s.clue != null && <p>Clairvoyance · position {s.clue+1}</p>}
-    {s.shared && <p>Shared with you · {s.shared.map(t=>cards[t].name).join(' → ')}</p>}
+    {s.clue != null && <p className="ek-secret">Clairvoyance · position {s.clue+1}</p>}
+    {s.shared && <p className="ek-secret">Shared with you · {s.shared.map(t=>cards[t].name).join(' → ')}</p>}
     <Nope s={s} act={act} />
     {s.phase === 'react' && <p className="su-wait">Nope window <Timer key={s.turn} remaining={s.remaining} /></p>}
     {out ? <p className="su-hint">You’re out. Watch the table to see who survives.</p> :
@@ -231,9 +239,9 @@ function Table({ s }) {
   const next = live[(live.indexOf(s.active) + s.direction + live.length) % live.length];
   if (s.phase === 'burst') return <Burst s={s}/>;
   if (s.phase === 'defuse' || s.phase === 'danger') return <Danger s={s}/>;
-  if (s.phase === 'tap') return <div className="ek-return">
-    {event.kind === 'bury' ? <CardBack/> : <Card type={event.kind === 'flipped' ? 'implode' : event.move}/>}
-    <div><div className="ek-kicker">{event.kind === 'tap' ? 'Defused!' : event.kind === 'flipped' ? 'Face up!' : 'Bury'}</div>
+  if (s.phase === 'tap') return <div className="ek-return" data-flipped={event.kind==='flipped'}>
+    {event.kind === 'bury' ? <CardBack/> : event.kind === 'flipped' ? <FlipKitten/> : <Card type={event.move}/>}
+    <div><div className="ek-kicker">{event.kind === 'tap' ? 'Defused!' : event.kind === 'flipped' ? 'Face up · Lethal when drawn again' : 'Bury'}</div>
       <h2>{headline(s)}</h2><p>{story(s)}</p></div>
   </div>;
   return <div className="su-center">
@@ -241,7 +249,7 @@ function Table({ s }) {
     <h2>{headline(s)}</h2>
     <div className="ek-mid">
       <Risk s={s}/>
-      <div className="su-piles"><DrawPile s={s}/><DiscardPile s={s}/></div>
+      <div className="su-piles"><DrawPile s={s}/><DiscardPile s={s}/><Stamp key={event?.n} s={s}/></div>
       {s.attacked ? <Attack s={s}/> :
         <div className="ek-next"><span>{s.direction === 1 ? '↻' : '↺'}</span><small>Up next</small><strong>{nameOf(s,next)}</strong></div>}
     </div>
@@ -259,5 +267,6 @@ export default function ExplodingKittens({ s, act }) {
   return <section className={'su-table ' + s.phase}>
     <Players s={s}/>
     <Table s={s}/>
+    <Flights key={s.event?.n} s={s}/>
   </section>;
 }

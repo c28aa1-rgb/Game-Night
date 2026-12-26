@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { nameOf, tv } from '../party/src/common';
 import { buzz } from '../party/src/haptics';
 import { Card, Crest, Seat } from './look';
+import { CardBack, FlipKitten, Orbit, seatPoint } from './effects';
 import { cards, flavorHelp } from './cards';
 
 export function Bolt() {
@@ -24,9 +25,13 @@ export function Players({ s }) {
     const out = s.out.includes(id);
     const active = id === (s.hider || s.active) && !out;
     const hit = id === s.active && s.attacked && !out;
-    const angle = (i / s.ids.length) * Math.PI * 2;
-    const style = { left: 50 + Math.sin(angle)*41 + '%', top: 50 - Math.cos(angle)*42 + '%' };
+    const [x,y] = seatPoint(s.ids,id);
+    const style = { left: x+'%', top: y+'%' };
+    const revived = s.event?.revived === id;
+    const target = s.event?.victim || s.event?.target;
+    const pulse = revived || s.event?.winner === id || (target === id && s.phase !== 'react');
     return <li key={id} className={out ? 'out' : active ? 'active' : ''} style={style} data-hit={hit}>
+      {pulse && <span key={s.event.n} className="ek-seat-pulse" data-good={revived || s.event.winner===id} aria-hidden="true"/>}
       <Seat index={i}/><span>{nameOf(s, id)}</span>
       <b>{out ? 'Out' : s.held[id] + (s.held[id] === 1 ? ' card' : ' cards')}</b>
       {hit && <strong className="ek-strike" key={s.turns}><Bolt/>×{s.turns}</strong>}
@@ -39,10 +44,6 @@ export function Risk({ s }) {
     <b>{s.risk}%</b><div><strong>{s.shaken} Exploding Kitten{s.shaken !== 1 && 's'}</strong>
     <small>{s.left} cards left · {s.face === 0 ? 'Imploding Kitten next' : 'Draw chance'}</small></div>
   </div>;
-}
-
-export function CardBack() {
-  return <span className="ek-back" aria-hidden="true"><Crest/></span>;
 }
 
 export function Steal({ s, target, slot, choose }) {
@@ -73,7 +74,7 @@ export function Receipt({ s }) {
   if (!r || r.id === closed) return null;
   return <button key={r.id} className="ek-receipt" onClick={() => close(r.id)}>
     <Card type={r.type}/><span aria-live="polite">
-      <small>{r.sheltered ? 'Sheltered by Streaking Kitten' : 'You drew'}</small>
+      <small>{s.got && s.event.bottom && 'From the bottom · '}{r.sheltered ? 'Sheltered by Streaking Kitten' : 'You drew'}</small>
       <strong>{cards[r.type].name}</strong>
       {!r.sheltered && <span>{cards[r.type].help || flavorHelp}</span>}
     </span><b aria-label="Dismiss">×</b>
@@ -83,10 +84,12 @@ export function Receipt({ s }) {
 export function Danger({ s, act }) {
   const move = s.event.move;
   const safe = s.phase === 'defuse';
-  return <div className="ek-danger" role="status">
-    <div className="ek-kicker">{tv ? nameOf(s,s.event.id) + ' drew' : 'In your hand'}</div>
+  const imploding = move === 'implode';
+  return <div className="ek-danger" data-implode={imploding} role="status">
+    <div className="ek-kicker">{tv ? nameOf(s,s.event.id) + ' drew' : 'In your hand'}{s.event.bottom && ' · From the bottom'}</div>
     <h2>{cards[move].name}!</h2>
     <div className="ek-danger-cards">
+      {imploding && <Orbit/>}
       <Card type={move}/>{s.rescue && <Card type={s.rescue}/>}
     </div>
     {safe ? tv ? <p>Waiting for {nameOf(s,s.hider)} to defuse</p> : <>
@@ -123,7 +126,7 @@ export function Hide({ s, act }) {
           const fraction = (i+.5) / Math.min(24,s.left);
           return <i key={i} style={{top:fraction*100+'%', '--gap':fraction < portion ? '-18px':'18px'}}/>;
         })}
-        <div style={{top:portion*100+'%'}}><Card type={s.hazard}/><span>◀</span></div>
+        <div style={{top:portion*100+'%'}}>{s.event.kind === 'flipped' ? <FlipKitten/> : <Card type={s.hazard}/>}<span>◀</span></div>
       </div>
       <div className="ek-depth">
         <small>Position</small>
@@ -154,9 +157,12 @@ function Sparks({ win }) {
 
 export function Burst({ s }) {
   const mine = s.me === s.event.id;
-  return <div className="ek-boom" role="status">
-    <Sparks/>
-    <div className="ek-cloud"><strong>BOOM!</strong></div>
+  const imploded = s.event.move === 'implode';
+  return <div className="ek-boom" data-implode={imploded} role="status">
+    {imploded ? <div className="ek-collapse"><Orbit/><strong>FWOMP!</strong></div> : <>
+      <Sparks/>
+      <div className="ek-cloud"><strong>BOOM!</strong></div>
+    </>}
     <h2>{mine ? 'You’re' : nameOf(s,s.event.id)+' is'} out!</h2>
   </div>;
 }
