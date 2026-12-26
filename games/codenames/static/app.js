@@ -11,10 +11,10 @@ import {
   updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-import * as rawSfx from "./audio.js?v=assassin3";
+import * as rawSfx from "./audio.js?v=assassin4";
 import { spyMusic } from "./music.js?v=spy3";
 import { deal } from "./motion.js?v=assassin1";
-import { showAssassin } from "./assassin.js?v=3";
+import { preloadAssassin, showAssassin } from "./assassin.js?v=4";
 import { WORD_BANK } from "./words.js";
 
 // The spymaster's phone must never make sound — only the shared board does.
@@ -1026,12 +1026,7 @@ async function revealCard(index) {
   try {
     // No transaction, no serverTimestamp: this write lands in the local cache
     // immediately and the snapshot fires before the network round-trip.
-    await updateDoc(getRoomRef(view.roomCode), patch).catch(error => {
-      // Rules that do not know the color must not cost anyone the reveal
-      if (error?.code !== "permission-denied" || !("by" in patch.lastEvent)) throw error;
-      delete patch.lastEvent.by;
-      return updateDoc(getRoomRef(view.roomCode), patch);
-    });
+    await updateDoc(getRoomRef(view.roomCode), patch);
   } catch (error) {
     el.spymasterStatus.textContent = friendlyError(error, "Could not reveal that card.");
     sfx.playError();
@@ -2002,7 +1997,7 @@ function showScreen(name) {
 
   $("redealDialog").close("");
   view.screen = name;
-  if (name === "board") sfx.loadAssassin();
+  if (name === "board") { sfx.loadAssassin(); preloadAssassin(); }
   updateControls(view.room);
   document.body.dataset.screen = name;
 
