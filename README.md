@@ -53,16 +53,9 @@ The links open each game's start page. Times are estimates for one game.
 
 **Choosing an Exploding Kittens deck?** The host previews eight editions and three house mixes on the TV, adds optional expansions and opens **View cards** for descriptions. The deck adjusts as players join. Tap **Deal cards** when everyone is ready.
 
-## TV options
+## Samsung TV launcher
 
-The browser version runs without installing a TV app. For a dedicated launcher, choose your platform.
-
-| Platform | What you need | Setup |
-| --- | --- | --- |
-| Samsung TV | Tizen 6.5+, Tizen Studio and your Samsung signing certificate | [Download the TV kit](https://c28aa1-rgb.github.io/Game-Night/samsung/GameNightTV.zip) · [Installation guide](tizen/Setup.txt) |
-| Apple TV | tvOS 17+, a Mac and Xcode 16+ | [Download the Xcode project](https://c28aa1-rgb.github.io/Game-Night/apple-tv/GameNight-AppleTV.zip) · [Build and install](apple-tv/README.md) |
-
-The native Apple TV app has its own game selection and music options. The table above describes the web library.
+You can play in a browser or install a dedicated launcher on a Samsung TV running Tizen 6.5 or newer. [Download the TV kit](https://c28aa1-rgb.github.io/Game-Night/samsung/GameNightTV.zip) and follow the [installation guide](tizen/Setup.txt) to sign it with Tizen Studio and your Samsung certificate.
 
 ## Run locally
 

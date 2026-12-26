@@ -400,13 +400,9 @@ function publicState(room) {
     // Which music is switched on. Global rather than per-room, but it rides
     // along with the state so every screen can name the set without polling —
     // "which songs am I actually going to hear" is the first thing anyone asks.
-    sets: room.musicKey
-      ? room.catalogMode
-        ? { active: [{ id: 'catalog', label: 'TV songbook' }], total: tvCatalog.length }
-        : { active: [{ id: 'classics', label: 'Concert classics' }], total: classics.length }
-      : activeSetSummary(),
+    sets: activeSetSummary(),
     playbackFailed: room.playbackFailed,
-    canRetry: !room.musicKey && room.playbackFailed,
+    canRetry: room.playbackFailed,
     winner: room.winner,
     // Includes the discard pile, since those cards are still coming back. The
     // filter matters: a card can sit in the deck behind the cursor and still be
@@ -427,23 +423,6 @@ function publicState(room) {
 }
 
 const roomControls = require('../../lib/room-controls');
-const classics = require('../../apple-tv/Assets/Music/deck.json');
-
-// The TV can also use the existing songbook with a user-operated music player.
-// Never send the current card or the TV resume key to phone controllers.
-const tvCatalog = require('./song-catalog.json').map(({ title, artist, year }, i) =>
-  ({ id: 'card-' + i, title, artist, year }));
-
-function songRequest(room) {
-  if (room.catalogMode) return { song: room.currentCard };
-  return room.musicKey ? { track: room.currentCard.id } : { spotifyUri: room.currentCard.id };
-}
-
-function enableTvMusic(room, catalogMode) {
-  room.catalogMode = catalogMode;
-  room.musicKey = crypto.randomUUID();
-  room.spotifyReady = true; // Legacy phone clients use this as the start gate.
-}
 
 function removePlayer(room, player) {
   const index = room.players.indexOf(player);
@@ -645,10 +624,9 @@ function buildChoices(correct, pool, count = 6) {
 }
 
 function startGame(room) {
-  const playable = room.catalogMode ? tvCatalog : room.musicKey ? classics : activeSongs();
-  if (room.musicKey && !room.tvSockets.size) return { error: 'Reconnect the Apple TV first.' };
+  const playable = activeSongs();
   const needed = room.players.length + MIN_DECK_BUFFER;
-  if (!room.musicKey && playable.length < needed) {
+  if (playable.length < needed) {
     const total = playableSongs().length;
     return {
       error: total < needed
@@ -855,13 +833,11 @@ function beginPlayback(room) {
 // Also recover when the screen disappears or the SDK never responds.
 function requestSong(room, reconnect = false) {
   clearTimeout(room.playbackTimer);
-  if (!room.musicKey) {
-    const card = room.currentCard;
-    room.playbackTimer = setTimeout(() => {
-      if (room.currentCard === card && canPlace(room)) reportFailure(room);
-    }, 18000);
-  }
-  toTv(room, 'song_started', reconnect ? { ...songRequest(room), reconnect } : songRequest(room));
+  const card = room.currentCard;
+  room.playbackTimer = setTimeout(() => {
+    if (room.currentCard === card && canPlace(room)) reportFailure(room);
+  }, 18000);
+  toTv(room, 'song_started', { spotifyUri: card.id, reconnect });
 }
 
 function reportFailure(room) {
@@ -1235,33 +1211,9 @@ io.on('connection', (socket) => {
 
   // --- TV -----------------------------------------------------------------
 
-  // A separate handshake prevents an old server from silently serving
-  // Spotify IDs to a TV with only the bundled sound recordings.
-  socket.on('concert_tv', (payload, ack) => openTv(false, payload, ack));
-  socket.on('catalog_tv', (payload, ack) => openTv(true, payload, ack));
-  function openTv(catalogMode, payload, ack) {
-    if (typeof ack !== 'function') return;
-    if (room()) return ack({ error: 'This TV is already connected.' });
-    const { code, key } = payload || {};
-    const target = code ? rooms.get(code) : createRoom();
-    if (!code) enableTvMusic(target, catalogMode);
-    if (!target?.musicKey || target.catalogMode !== catalogMode || (code && target.musicKey !== key)) {
-      return ack({ error: 'This TV session has ended.' });
-    }
-    attach(target);
-    target.tvSockets.add(socket.id);
-    target.spotifyReady = true;
-    ack({ code: target.code, key: target.musicKey });
-    broadcast(target);
-    if (target.currentCard && target.phase !== PHASES.TURN_INTRO) {
-      socket.emit('song_started', songRequest(target));
-    }
-  }
-
   socket.on('register_tv', (payload = {}, ack) => {
     const requested = String(payload.code || '').toUpperCase();
     const target = (requested && rooms.get(requested)) || createRoom();
-    if (target.musicKey) return ack?.({ error: 'Use the paired Apple TV for this room.' });
     attach(target);
     target.tvSockets.add(socket.id);
     if (typeof ack === 'function') ack({ ok: true, code: target.code });
@@ -1291,8 +1243,8 @@ io.on('connection', (socket) => {
     const target = room();
     if (!target || !target.tvSockets.has(socket.id)) return;
     if ((!canPlace(target) && !target.stealClaim) || !target.currentCard) return;
-    const track = target.musicKey ? payload?.track : payload?.spotifyUri;
-    if ((target.musicKey || track) && track !== target.currentCard.id) return;
+    const track = payload?.spotifyUri;
+    if (track && track !== target.currentCard.id) return;
     reportFailure(target);
   });
 
@@ -1354,7 +1306,7 @@ io.on('connection', (socket) => {
     const target = room();
     if (!target || !target.tvSockets.has(socket.id)) return;
     if ((!canPlace(target) && !target.stealClaim) || !target.currentCard) return;
-    if ((target.musicKey ? payload?.track : payload?.spotifyUri) !== target.currentCard.id) return;
+    if (payload?.spotifyUri !== target.currentCard.id) return;
     clearTimeout(target.playbackTimer);
     if (target.playbackStarted && !target.playbackFailed) return;
     target.playbackFailed = false;
@@ -1400,7 +1352,7 @@ io.on('connection', (socket) => {
     if (!target) return ack?.({ error: 'That game has ended.' });
     const player = findPlayerBySocket(target, socket.id);
     if (!player || player.id !== target.hostId) return ack?.({ error: 'Only the host can retry.' });
-    if (!canPlace(target) || !target.playbackFailed || target.musicKey) {
+    if (!canPlace(target) || !target.playbackFailed) {
       return ack?.({ error: 'Nothing to retry.' });
     }
     if (!target.tvSockets.size) return ack?.({ error: 'Reconnect the TV to this room first.' });
@@ -1414,10 +1366,8 @@ io.on('connection', (socket) => {
     const target = room();
     if (!target) return ack?.({ error: 'That game has ended.' });
     const player = findPlayerBySocket(target, socket.id);
-    const manualSkip = target.catalogMode && target.tvSockets.has(socket.id)
-      && payload?.track === target.currentCard?.id && !target.playbackStarted;
-    if (!manualSkip && (!player || player.id !== target.hostId)) return ack?.({ error: 'Only the host can skip.' });
-    if (!canPlace(target) || (!manualSkip && !target.playbackFailed)) {
+    if (!player || player.id !== target.hostId) return ack?.({ error: 'Only the host can skip.' });
+    if (!canPlace(target) || !target.playbackFailed) {
       return ack?.({ error: 'Nothing is playing to skip.' });
     }
 
@@ -1447,19 +1397,9 @@ io.on('connection', (socket) => {
       return ack?.({ error: 'Only the host or the TV can open a new room.' });
     }
 
-    if (target.musicKey && !target.tvSockets.size) return ack?.({ error: 'Reconnect the Apple TV first.' });
     const fresh = createRoom();
     clearTimers(target);
     toTv(target, 'stop_music', {});
-    if (target.musicKey) {
-      enableTvMusic(fresh, target.catalogMode);
-      // The key travels only to the existing TV, never to the phones.
-      for (const id of target.tvSockets) {
-        io.sockets.sockets.get(id)?.leave(`room:${target.code}`);
-        io.to(id).emit('concert_room', { code: fresh.code, key: fresh.musicKey });
-      }
-      fresh.spotifyReady = false;
-    }
     io.to(`room:${target.code}`).emit('room_closed', { code: fresh.code });
     dropRoom(target.code);
 
@@ -1524,8 +1464,7 @@ io.on('connection', (socket) => {
     }
 
     const card = target.currentCard;
-    const choices = target.musicKey ? target.pool : songPool;
-    const titles = buildChoices(card.title, choices.map((s) => s.title));
+    const titles = buildChoices(card.title, songPool.map((s) => s.title));
     /*
      * A record billed to two acts asks an unfair question if only one of them
      * scores, so both go on the board and either one wins it. The decoys are
@@ -1538,7 +1477,7 @@ io.on('connection', (socket) => {
      */
     const artists = buildChoices(
       splitArtists(card.artist),
-      choices.flatMap((s) => splitArtists(s.artist)));
+      songPool.flatMap((s) => splitArtists(s.artist)));
 
     target.stealClaim = {
       returnPhase: target.phase,

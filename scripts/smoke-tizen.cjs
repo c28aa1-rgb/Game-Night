@@ -53,14 +53,19 @@ async function check(browser) {
   assert.equal(checks, 1);
   assert.equal(downloads, 0);
 
-  // Add a thirteenth game without changing any installed files.
+  // Add a game without changing any installed files.
   const catalog = JSON.parse(original.match(/const catalog = (.*);<\/script>/)[1]);
   catalog.games.push({ ...catalog.games[1], name: 'Bonus', id: 'bonus', path: 'bonus/tv/' });
   latest = original.replace(/const catalog = (.*);<\/script>/, () => 'const catalog = ' + JSON.stringify(catalog) + ';</script>');
   await refresh();
-  await ui.locator('#page').getByText('1 / 2').waitFor();
+  await ui.locator('img[alt="Bonus"]').waitFor({ state: 'attached' });
+  const bonus = catalog.games.length - 1;
+  await ui.locator('#page').getByText('1 / ' + Math.ceil(catalog.games.length / 12)).waitFor();
   await focus('Codenames');
-  for (let i = 0; i < 3; i++) await key('ArrowDown');
+  // Codenames is in column two. Start at the first column before paging down.
+  await key('ArrowLeft');
+  for (let i = 0; i < bonus % 4; i++) await key('ArrowRight');
+  for (let i = 0; i < Math.floor(bonus / 4); i++) await key('ArrowDown');
   await focus('Bonus');
   await key('Enter');
   await page.locator('#game:visible').waitFor();

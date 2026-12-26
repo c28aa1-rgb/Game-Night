@@ -27,7 +27,6 @@ test('all game routes, metadata and local assets are present under the Pages pre
   assert.equal(cards.at(-1), '/Game-Night/karaoke/');
   assert.ok(!cards.includes('/Game-Night/draft/'));
   assert.ok(read('codenames/index.html').includes('href="/Game-Night/draft/"'));
-  assert.ok(files.includes('hub/spy.html'));
   assert.ok(files.includes('herd-mentality/pasture.mp3'));
   for (const prefix of ['', 'samsung/']) {
     assert.ok(read(prefix + 'herd-mentality/sfx.js').includes('/Game-Night/herd-mentality/pasture.mp3'));
@@ -36,22 +35,6 @@ test('all game routes, metadata and local assets are present under the Pages pre
   assert.ok(read('samsung/draft/index.html').includes('id="phoneBtn"'));
   assert.ok(read('samsung/draft/app.js').includes("io('/draft'"));
   assert.equal(files.includes('samsung/draft/phone.html'), false);
-  assert.equal(files.some(file => file.includes('PrivateMusic') || file.includes('MusicKit')), false);
-  const media = read('apple-tv/content.json');
-  const release = JSON.parse(read('apple-tv/current.json'));
-  assert.ok(release.build >= 2);
-  assert.equal(release.revision, require('node:crypto').createHash('sha256').update(media).digest('hex'));
-  assert.ok(Buffer.byteLength(media) < 40_000_000);
-  const assets = JSON.parse(media);
-  for (const name of Object.keys(assets)) assert.match(name, /^([A-Za-z0-9_-]+\/)?[A-Za-z0-9_-]+\.(jpg|png|mp3|m4a|json)$/);
-  for (const { id } of games) assert.ok(assets[id + '.jpg']);
-  const list = name => JSON.parse(Buffer.from(assets[name + '.json'], 'base64'));
-  assert.equal(list('colors').length, 480);
-  assert.ok(list('words').length >= 25);
-  for (const [folder, name] of [['Music', 'deck'], ['Sing', 'book']]) {
-    for (const { id } of list(folder + '/' + name)) assert.ok(assets[folder + '/' + id + '.m4a']);
-  }
-  assert.ok(files.includes('apple-tv/GameNight-AppleTV.zip'));
   for (const prompt of Object.values(require('../games/quiplash/prompts.json')).flat()) {
     const id = require('node:crypto').createHash('sha256').update(prompt).digest('hex').slice(0, 12);
     assert.ok(files.includes('hub/party/audio/cards/' + id + '.mp3'), 'Missing reading for ' + prompt);

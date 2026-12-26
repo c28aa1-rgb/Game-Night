@@ -12,7 +12,7 @@
 | HTTP routes, shared Socket.IO server and QR links | [Site entry point](../server.js), [host](../lib/host.js), [room directory](../lib/join.js) and [Pages redirects](../lib/pages.js) |
 | Host transfer, seat removal and undo | [Server controls](../lib/room-controls.js) and [phone controls](../hub/public/room-controls.js) |
 | Shared party rooms, views, music and sound effects | [Room server](../games/party/room.js), [React source](../games/party/src/), [styles](../hub/public/party/game.css) and [audio notes](../hub/public/party/audio/README.md) |
-| Public site and TV distributions | [Pages builder](../scripts/build-pages.js), [Samsung launcher](../tizen/) and [Apple TV app](../apple-tv/README.md) |
+| Public site and Samsung TV | [Pages builder](../scripts/build-pages.js) and [Samsung launcher](../tizen/) |
 
 ## Build and test
 
@@ -101,7 +101,6 @@ Use `npm run eval:herd-ai -- --local` for offline evaluation. `npm run eval:herd
 
 For staging, set `GAME_PAGES_URL` including the project path and `GAME_BACKEND_URL` to the server origin in both environments. Use `PAGES_REDIRECT=false` to serve the web UI directly from Render. Leave it unset for local development. `SITE_URL` can pin the local server's canonical origin for share metadata. Keep secrets out of static builds.
 
-### TV releases
+### Samsung TV releases
 
-- **Samsung** · `npm run build:tizen` writes the unsigned kit to `_tizen/`. Pages publishes the kit and launcher library. Installed launchers check `samsung/launcher.json` for updates. Keep the format 1 message protocol compatible. Widget changes require signing and reinstalling with the same author certificate. See [installation steps](../tizen/Setup.txt).
-- **Apple TV** · `npm run build:apple-tv` assembles the Xcode project in `_apple-tv/`. Pages publishes the project and content updates. See [the native app guide](../apple-tv/README.md) for signing, simulator testing and updates.
+`npm run build:tizen` writes the unsigned kit to `_tizen/`. Pages publishes the kit and launcher library. Installed launchers check `samsung/launcher.json` for updates. Keep the format 1 message protocol compatible. Widget changes require signing and reinstalling with the same author certificate. See [installation steps](../tizen/Setup.txt).
