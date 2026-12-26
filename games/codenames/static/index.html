@@ -7,12 +7,11 @@
   <title>Codenames</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=safelight1" />
   <link rel="preload" href="anton.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="shadow.svg" as="image" />
   <link rel="preload" href="agents.webp" as="image" />
   <link rel="stylesheet" href="/hub/tutorial/tutorial.css" />
   <link rel="stylesheet" href="/hub/tv-guide/launcher.css" />
   <script defer src="/hub/tv-guide/launcher.js"></script>
-  <link rel="stylesheet" href="style.css?v=agency3" />
+  <link rel="stylesheet" href="style.css?v=assassin1" />
   <script src="/hub/game-menu.js"></script>
 </head>
 <body>
@@ -184,13 +183,14 @@
       <div class="table-plane">
         <div id="board" class="board" aria-label="Codenames board"></div>
         <div id="assassinScene" hidden aria-hidden="true">
-          <div class="case-file">
-            <div class="case-photo">
-              <span class="case-id">NO. <span class="case-number"></span></span>
-              <strong class="case-stamp">Assassin</strong>
+          <div class="scene-dark"></div>
+          <div class="card hero-card">
+            <div class="card-inner">
+              <div class="card-face card-front"><span class="card-word"></span></div>
+              <div class="card-face card-back"><span class="card-word"></span><span class="card-identity"></span></div>
             </div>
-            <span class="case-word"></span>
           </div>
+          <canvas></canvas>
         </div>
       </div>
 
@@ -314,6 +314,6 @@
 
   <script defer src="/hub/tutorial/tutorial.js"></script>
   <script src="/hub/room-controls.js"></script>
-  <script type="module" src="app.js?v=menu1"></script>
+  <script type="module" src="app.js?v=assassin4"></script>
 </body>
 </html>
