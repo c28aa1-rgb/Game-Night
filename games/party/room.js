@@ -29,7 +29,8 @@ module.exports = function install(id, rules) {
   });
   app.use(base, express.static(folder));
 
-  function create(tv) {
+  // `deck` is where this TV got to in the game's prompt deck, if it keeps one.
+  function create(tv, deck) {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     let code;
     do {
@@ -37,7 +38,10 @@ module.exports = function install(id, rules) {
     } while (!codes.claim(code, id, base + '/play'));
     // Games can offer host settings, like Liar's Dice's starting dice.
     const settings = Object.fromEntries(Object.entries(rules.settings || {}).map(([k, o]) => [k, o.value]));
-    const room = { code, key: randomUUID(), tv, players: [], hostId: null, game: null, settings };
+    // The audience (games that allow one) watch on their phones and vote, but
+    // hold no seat: they can join a full room or a game already underway.
+    const room = { code, key: randomUUID(), tv, players: [], audience: [], hostId: null, game: null, settings };
+    if (rules.createDeck) room.deck = rules.createDeck(deck);
     rooms.set(code, room);
     return room;
   }
@@ -47,7 +51,7 @@ module.exports = function install(id, rules) {
     clearTimeout(room.handoff);
     rooms.delete(room.code);
     codes.release(room.code);
-    for (const player of room.players) {
+    for (const player of [...room.players, ...room.audience]) {
       const socket = namespace.sockets.get(player.socketId);
       socket?.emit('room_closed');
       socket?.leave('room:' + room.code);
@@ -60,6 +64,7 @@ module.exports = function install(id, rules) {
     const common = {
       code: room.code, host: room.hostId, min: rules.min, max: rules.max,
       players: room.players.map(({ id, name, connected }) => ({ id, name, connected })),
+      crowd: rules.audience ? room.audience.filter(a => a.connected).length : undefined,
       phase: game?.phase || 'lobby', turn: game?.turn || 0, match: game?.match,
       remaining: game?.deadline ? Math.max(0, game.deadline - Date.now()) : null,
       round: game?.round, scores: game?.scores, winners: game?.winners,
@@ -70,8 +75,13 @@ module.exports = function install(id, rules) {
       const peer = namespace.sockets.get(socketId);
       if (peer) peer.emit('state', { ...common, me, ...(game && rules.view(game, me)) });
     }
-    send(room.tv, null);
+    const tv = namespace.sockets.get(room.tv);
+    if (tv) tv.emit('state', { ...common, me: null, ...(rules.deckState && room.deck && { deck: rules.deckState(room.deck) }), ...(game && rules.view(game, null)) });
     for (const player of room.players) if (player.connected) send(player.socketId, player.id);
+    for (const fan of room.audience) {
+      const peer = fan.connected && namespace.sockets.get(fan.socketId);
+      if (peer) peer.emit('state', { ...common, me: fan.id, watching: true, ...(game && rules.view(game, fan.id, true)) });
+    }
     controls.publish(namespace, room, game ? 'Removing a player ends this match and returns everyone to the lobby.' : '');
     clearTimeout(room.clock);
     if (game?.deadline) {
@@ -132,6 +142,7 @@ module.exports = function install(id, rules) {
   namespace.on('connection', socket => {
     let room;
     const seat = () => room?.players.find(p => p.socketId === socket.id);
+    const fan = () => room?.audience.find(a => a.socketId === socket.id);
     const current = () => rooms.get(room?.code) === room ? room : null;
     const bindDevice = controls.bind(socket, current, broadcast, remove, undoable);
     const on = (event, handler) => socket.on(event, (data, reply) => {
@@ -139,7 +150,7 @@ module.exports = function install(id, rules) {
       if (typeof reply === 'function') reply(typeof result === 'string' ? { error: result } : result || { ok: true });
     });
 
-    on('screen', ({ code, key }) => {
+    on('screen', ({ code, key, deck }) => {
       if (room) return 'Screen already connected.';
       if (code) {
         const previous = rooms.get(code);
@@ -147,15 +158,16 @@ module.exports = function install(id, rules) {
         namespace.sockets.get(previous.tv)?.emit('seat_taken');
         room = previous;
         room.tv = socket.id;
-      } else room = create(socket.id);
+      } else room = create(socket.id, deck);
       broadcast(room);
       return { key: room.key, code: room.code };
     });
 
     on('fresh', () => {
       if (current()?.tv !== socket.id) return 'Only the TV can open a new lobby.';
+      const deck = room.deck && rules.deckState?.(room.deck);
       close(room);
-      room = create(socket.id);
+      room = create(socket.id, deck);
       broadcast(room);
       return { key: room.key, code: room.code };
     });
@@ -170,8 +182,20 @@ module.exports = function install(id, rules) {
     function join(data, returning) {
       const target = rooms.get(text(data.code, 8).toUpperCase());
       if (!target) return 'Check the room code on the TV.';
-      if (room && (seat() || room.tv === socket.id)) return 'Already connected.';
+      if (room && (seat() || fan() || room.tv === socket.id)) return 'Already connected.';
       if (typeof socket.handshake.auth.device !== 'string' || socket.handshake.auth.device.length < 16) return 'Reconnect this device.';
+      const watcher = rules.audience && (returning ? target.audience.find(a => a.id === data.playerId)
+        : data.audience && { id: randomUUID(), name: text(data.name, 18) });
+      if (watcher) {
+        if (!returning) target.audience.push(watcher);
+        namespace.sockets.get(watcher.socketId)?.emit('seat_taken');
+        room = target;
+        watcher.socketId = socket.id;
+        watcher.connected = true;
+        socket.join('room:' + room.code);
+        broadcast(room);
+        return { code: room.code, playerId: watcher.id, audience: true };
+      }
       let player;
       if (returning) {
         player = target.players.find(p => p.id === data.playerId);
@@ -238,9 +262,25 @@ module.exports = function install(id, rules) {
       }
       broadcast(room);
     });
+    // An audience vote. Not a game move, so the host's Undo never lands on one.
+    on('cheer', data => {
+      const watcher = fan();
+      if (!current() || !watcher || !room.game || !rules.cheer) return 'Join a game first.';
+      const g = room.game;
+      if (data.match !== g.match || data.turn !== g.turn) return 'This turn has ended.';
+      const result = rules.cheer(g, watcher.id, data);
+      if (typeof result === 'string') return result;
+      broadcast(room);
+    });
     socket.on('disconnect', () => {
       if (!current()) return;
       const player = seat();
+      const watcher = fan();
+      if (watcher) {
+        watcher.connected = false;
+        watcher.socketId = null;
+        return broadcast(room);
+      }
       if (room.tv === socket.id) room.tv = null;
       else if (player) {
         player.socketId = null;

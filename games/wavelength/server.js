@@ -20,7 +20,8 @@ const POSITIONS = 61;
 const MIDPOINT = 30;
 const MIN_ROUNDS = 3;
 const MAX_ROUNDS = 10;
-const PHONE_ROLES = ['clue', 'guess'];
+// One phone per team, passed between the clue giver and the guessers.
+const PHONE_ROLES = ['phone'];
 const CODE_WORDS = [
   'WAVE', 'TONE', 'PULSE', 'ECHO', 'VIBE', 'SYNC', 'BAND', 'BEAM', 'HERTZ', 'LENS',
   'DIAL', 'NODE', 'SIGN', 'RING', 'GLOW', 'PHASE', 'METER', 'CHORD', 'AMPX', 'FREQ',
@@ -84,8 +85,8 @@ function newRoom() {
     hostId: null,
     get players() { return this.teams.flatMap(team => PHONE_ROLES.map(role => team[role])).filter(Boolean); },
     teams: [
-      { clue: null, guess: null },
-      { clue: null, guess: null },
+      { phone: null },
+      { phone: null },
     ],
     tvSockets: new Set(),
     roundCount: 6,
@@ -123,9 +124,7 @@ function publicState(room) {
     phase: room.phase,
     teams: room.teams.map((team, index) => ({
       id: index,
-      connected: PHONE_ROLES.every((role) => !!team[role]?.socketId),
-      clueConnected: !!team.clue?.socketId,
-      guessConnected: !!team.guess?.socketId,
+      connected: !!team.phone?.socketId,
     })),
     roundCount: room.roundCount,
     turn: room.turn,
@@ -154,14 +153,16 @@ function privateState(room, session) {
   return {
     team,
     role,
-    roleLabel: role === 'clue' ? 'CLUE GIVER' : 'GUESSING PHONE',
+    roleLabel: 'TEAM PHONE',
     isActive,
     canHost: session.id === room.hostId,
-    canShowTarget: room.phase === 'clue' && isActive && role === 'clue',
-    targetIndex: room.phase === 'clue' && isActive && role === 'clue' ? room.targetIndex : null,
-    canMove: room.phase === 'guess' && isActive && role === 'guess',
-    canLock: room.phase === 'guess' && isActive && role === 'guess',
-    canSkip: room.phase === 'clue' && isActive && role === 'clue',
+    // The target goes to the team's phone only while the clue giver holds
+    // it; once they've given the clue the phone is passed on without it.
+    canShowTarget: room.phase === 'clue' && isActive,
+    targetIndex: room.phase === 'clue' && isActive ? room.targetIndex : null,
+    canMove: room.phase === 'guess' && isActive,
+    canLock: room.phase === 'guess' && isActive,
+    canSkip: room.phase === 'clue' && isActive,
   };
 }
 
@@ -288,8 +289,7 @@ app.get(`${BASE}/api/join-info`, async (req, res) => {
   const url = joinCodes.joinUrl(req, code);
   const room = rooms.get(code);
   const teams = room ? room.teams.map((team) => ({
-    clue: { occupied: !!team.clue, connected: !!team.clue?.socketId },
-    guess: { occupied: !!team.guess, connected: !!team.guess?.socketId },
+    phone: { occupied: !!team.phone, connected: !!team.phone?.socketId },
   })) : [];
   try {
     const qr = await QRCode.toDataURL(url, { margin: 1, width: 420, color: { dark: '#06111E', light: '#FFFFFF' } });
@@ -343,19 +343,18 @@ nsp.on('connection', (socket) => {
   socket.on('join_team', (payload = {}, ack) => {
     const target = rooms.get(normalCode(payload.code));
     const team = Number(payload.team);
-    const role = String(payload.role || '');
+    const role = 'phone';
     if (!target) return ack?.({ error: 'That room has ended.' });
     if (!Number.isInteger(team) || team < 0 || team > 1) return ack?.({ error: 'Choose Team 1 or Team 2.' });
-    if (!PHONE_ROLES.includes(role)) return ack?.({ error: 'Choose a clue-giver or guessing phone.' });
     const existing = target.teams[team][role];
     const token = String(payload.token || '');
     if (token && token !== existing?.token) return ack?.({ error: 'This seat was released. Choose an available seat.', released: true });
-    if (existing && existing.token !== token && existing.socketId) return ack?.({ error: `That ${role} phone is already connected.` });
-    if (existing && existing.token !== token && !existing.socketId) return ack?.({ error: `That ${role} phone is reserved. Rejoin from its original device.` });
+    if (existing && existing.token !== token && existing.socketId) return ack?.({ error: `Team ${team + 1} already has its phone.` });
+    if (existing && existing.token !== token && !existing.socketId) return ack?.({ error: `Team ${team + 1}'s phone is reserved. Rejoin from that phone.` });
     if (activeSession(target, socket.id) && activeSession(target, socket.id) !== existing) return ack?.({ error: 'Already seated.' });
     const session = existing || {
       id: randomId(), token: randomId(), team, role,
-      name: `Team ${team + 1} · ${role === 'clue' ? 'Clue giver' : 'Guesser'}`,
+      name: `Team ${team + 1}`,
     };
     if (session.socketId && session.socketId !== socket.id) {
       const displaced = nsp.sockets.get(session.socketId);
@@ -387,20 +386,20 @@ nsp.on('connection', (socket) => {
     if (!session) return;
     if (target.phase !== 'lobby' || session.id !== target.hostId) return ack?.({ error: 'Only the host can set up the game.' });
     const ready = target.teams.every((team) => PHONE_ROLES.every((role) => !!team[role]?.socketId));
-    if (!ready) return ack?.({ error: 'All four team phones need to join.' });
+    if (!ready) return ack?.({ error: 'Each team needs its phone to join.' });
     startGame(target); broadcast(target); ack?.({ ok: true });
   });
 
   socket.on('clue_given', (payload = {}, ack) => {
     const target = room(); const session = target && phone(target, ack);
-    if (!session || target.phase !== 'clue' || session.team !== target.activeTeam || session.role !== 'clue') return ack?.({ error: 'Only the active clue-giver phone can finish the clue.' });
+    if (!session || target.phase !== 'clue' || session.team !== target.activeTeam) return ack?.({ error: 'Only the team giving the clue can finish it.' });
     target.phase = 'guess'; broadcast(target); ack?.({ ok: true });
   });
 
   socket.on('skip_prompt', (payload = {}, ack) => {
     const target = room(); const session = target && phone(target, ack);
-    if (!session || target.phase !== 'clue' || session.team !== target.activeTeam || session.role !== 'clue') {
-      return ack?.({ error: 'Only the active clue-giver phone can skip this prompt.' });
+    if (!session || target.phase !== 'clue' || session.team !== target.activeTeam) {
+      return ack?.({ error: 'Only the team giving the clue can skip this prompt.' });
     }
     drawPrompt(target);
     broadcast(target);
@@ -409,7 +408,7 @@ nsp.on('connection', (socket) => {
 
   socket.on('move_marker', (payload = {}, ack) => {
     const target = room(); const session = target && phone(target, ack);
-    if (!session || target.phase !== 'guess' || session.team !== target.activeTeam || session.role !== 'guess') return ack?.({ error: 'Only the active guessing phone can move the marker.' });
+    if (!session || target.phase !== 'guess' || session.team !== target.activeTeam) return ack?.({ error: 'Only the guessing team can move the marker.' });
     const delta = Number(payload.delta);
     if (delta !== -1 && delta !== 1) return ack?.({ error: 'Move one notch at a time.' });
     target.markerIndex = Math.max(0, Math.min(POSITIONS - 1, target.markerIndex + delta));
@@ -418,7 +417,7 @@ nsp.on('connection', (socket) => {
 
   socket.on('lock_guess', (payload = {}, ack) => {
     const target = room(); const session = target && phone(target, ack);
-    if (!session || target.phase !== 'guess' || session.team !== target.activeTeam || session.role !== 'guess') return ack?.({ error: 'Only the active guessing phone can lock the marker.' });
+    if (!session || target.phase !== 'guess' || session.team !== target.activeTeam) return ack?.({ error: 'Only the guessing team can lock the marker.' });
     const result = pointsFor(target.markerIndex, target.targetIndex);
     target.scores[target.activeTeam] += result.points;
     target.lastScore = { ...result, team: target.activeTeam };

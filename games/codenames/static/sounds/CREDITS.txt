@@ -1,0 +1,7 @@
+Recordings for the assassin's entrance. All CC0 1.0 (public domain), cut to length.
+
+Gunshots, rack, splats, gush, dread: OpenGameArt authors, by way of the
+  game-sound-effects library (github.com/ChrisWu132/game-sfx)
+Footsteps: Kenney, RPG Audio (kenney.nl), by way of the same library
+Rise, tick, cheer, switch, power down, slam, drip: SFX Kit by Wyzowl
+  (github.com/wyzowl/sfx-kit)

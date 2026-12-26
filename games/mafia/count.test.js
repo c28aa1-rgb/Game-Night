@@ -5,7 +5,7 @@ const { io: connect } = require('socket.io-client');
 const { io, server } = require('../../lib/host');
 require('./server');
 
-test('Mafia count follows the host setting, table size and actual deal', { timeout: 15000 }, async t => {
+test('Mafia count follows the host setting, table size and actual deal', { timeout: 30000 }, async t => {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const sockets = [];
@@ -24,7 +24,7 @@ test('Mafia count follows the host setting, table size and actual deal', { timeo
   const { code } = await emit(tv, 'register_tv');
   const phones = [];
   const config = mafiaCount => emit(phones[0], 'set_config', { mafiaCount, godfather: true });
-  for (let n = 1; n <= 12; n++) {
+  for (let n = 1; n <= 16; n++) {
     const phone = client();
     const seat = await emit(phone, 'join_game', { code, name: 'Player ' + n });
     assert.ok(seat.ok);
@@ -35,7 +35,7 @@ test('Mafia count follows the host setting, table size and actual deal', { timeo
     assert.ok((await emit(phones[1], 'set_config', { mafiaCount: 1 })).error);
     for (const invalid of [0, '2', 1.5, max + 1]) assert.ok((await config(invalid)).error);
     for (const count of [null, 1, max]) {
-      const expected = count ?? (n <= 6 ? 1 : n <= 9 ? 2 : 3);
+      const expected = count ?? (n <= 6 ? 1 : n <= 9 ? 2 : n <= 12 ? 3 : 4);
       assert.ok((await config(count)).ok);
       const intro = once(phones[0], 'game_state');
       assert.ok((await emit(phones[0], 'start_game')).ok);
@@ -56,7 +56,7 @@ test('Mafia count follows the host setting, table size and actual deal', { timeo
       assert.ok((await emit(phones[0], 'reset_game')).ok);
     }
   }
-  for (let n = 11; n >= 10; n--) {
+  for (let n = 15; n >= 10; n--) {
     const next = once(phones[0], 'game_state');
     assert.ok((await emit(phones[0], 'kick_player', { playerId: phones.pop().playerId })).ok);
     assert.equal((await next)[0].config.mafiaCount, Math.floor((n - 1) / 2));

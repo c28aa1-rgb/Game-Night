@@ -3,24 +3,68 @@ const { createHash } = require('node:crypto');
 const prompts = require('./prompts.json');
 const { shuffle, turn, text, finish } = require('../party/turn');
 
-// Keep a shuffled ring of formats for the lifetime of this room. Each writer
-// gets two neighbouring prompts, including the last and first in the ring.
-function createDeck() {
-  return shuffle(Object.keys(prompts)).map(format => ({ format, remaining: [] }));
+// Every format has a fixed order of prompts, reshuffled the same way each
+// time it comes round again (a "cycle"), so where a room has got to is just a
+// count per format. The TV keeps those counts between sessions and the next
+// room carries on from them: no prompt repeats, across nights and rooms on
+// that TV, until every prompt in its format has been played. A ring of
+// formats spreads each game across them; each writer gets two neighbouring
+// prompts, including the last and first in the ring.
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function cycleOrder(format, cycle) {
+  const seed = [...format].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) + cycle * 7919;
+  const random = seeded(seed);
+  const cards = [...prompts[format]];
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
+}
+
+function createDeck(start = {}) {
+  return shuffle(Object.keys(prompts)).map(format => {
+    const pos = Number(start?.[format]);
+    return { format, pos: Number.isInteger(pos) && pos > 0 ? pos : 0 };
+  });
+}
+
+// What the TV saves: how far each format has got.
+function deckState(deck) {
+  return Object.fromEntries(deck.map(pile => [pile.format, pile.pos]));
+}
+
+function draw(pile, used) {
+  const size = prompts[pile.format].length;
+  const cycle = Math.floor(pile.pos / size);
+  if (pile.cycle !== cycle || !pile.order) { pile.cycle = cycle; pile.order = cycleOrder(pile.format, cycle); }
+  const i = pile.pos % size;
+  // A new cycle can bring back a prompt this show has already had: swap in a fresh one.
+  if (used.has(pile.order[i])) {
+    const j = pile.order.findIndex((card, k) => k > i && !used.has(card));
+    if (j > 0) [pile.order[i], pile.order[j]] = [pile.order[j], pile.order[i]];
+  }
+  pile.pos++;
+  return pile.order[i];
 }
 
 function deal(deck, count, used) {
   const cards = [];
-  const left = deck.reduce((n, pile) => n + pile.remaining.length, 0);
+  const left = deck.reduce((n, pile) => {
+    const size = prompts[pile.format].length;
+    return n + (pile.pos % size ? size - pile.pos % size : 0);
+  }, 0);
   for (let i = 0; i < count; i++) {
     const pile = deck.shift();
     deck.push(pile);
-    if (!pile.remaining.length) {
-      pile.remaining = shuffle(prompts[pile.format]);
-      // Draw from the end. A refill can supply several more cards this match.
-      pile.remaining.sort((a, b) => Number(used.has(b)) - Number(used.has(a)));
-    }
-    cards.push(pile.remaining.pop());
+    cards.push(draw(pile, used));
     used.add(cards.at(-1));
   }
   const reruns = new Set(left ? cards.slice(left) : []);
@@ -41,10 +85,10 @@ function start(g, deck = createDeck()) {
 
 function intro(g) {
   g.before = { ...g.scores };
-  // Each round's intro lasts as long as the host's recording for it, plus a
-  // breath, so the prompts reach the phones just as the host finishes:
-  // intro1.mp3 22.2s (explains the game), intro2.mp3 7.5s, intro3.mp3 14.6s.
-  turn(g, 'intro', ({ 1: 25, 2: 10, 3: 17 })[g.round] || 17);
+  // Each round's intro lasts as long as the host's recording for it (the TV
+  // preloads them), plus about a second, so the prompts reach the phones just
+  // as the host finishes: intro1.mp3 22.2s, intro2.mp3 7.5s, intro3.mp3 14.6s.
+  turn(g, 'intro', ({ 1: 24, 2: 9, 3: 16 })[g.round] || 16);
 }
 
 function write(g) {
@@ -88,9 +132,13 @@ function vote(g) {
   const set = g.sets[g.index];
   g.options = shuffle(Object.entries(set.lines).map(([author, line]) => ({ author, line })));
   g.votes = {};
+  g.crowd = {};
   g.eligible = g.ids.filter(id => g.round === 3 || !set.writers.includes(id));
   if (g.options.length < 2) return reveal(g);
-  turn(g, 'vote', g.round === 3 ? 40 : 22);
+  // The final round puts every player's line on screen with three votes
+  // each, so it gets more time the more players there are: 40 seconds for up
+  // to six, plus 3 seconds a player after that (64 seconds for 14, 70 for 16).
+  turn(g, 'vote', g.round === 3 ? Math.min(70, 40 + 3 * Math.max(0, g.ids.length - 6)) : 22);
 }
 
 // Round 3 gives everyone three votes to spread however they like, so a
@@ -106,11 +154,19 @@ function reveal(g) {
     option.voters = ballots.filter(([, pick]) => pick === i).map(([id]) => id);
     option.votes = option.voters.length;
   }
-  const best = Math.max(...g.options.map(o => o.votes));
-  const unique = g.options.filter(o => o.votes === best).length === 1;
+  // The audience's favourite line, if they agree on one, is worth one extra
+  // vote, however many are watching. It can break a tie between the comics.
+  const cheers = Object.values(g.crowd || {});
+  const counts = g.options.map((_, i) => cheers.filter(pick => pick === i).length);
+  const top = Math.max(0, ...counts);
+  const favourite = top && counts.filter(n => n === top).length === 1 ? counts.indexOf(top) : -1;
+  g.options.forEach((o, i) => { o.crowd = i === favourite; o.cheers = counts[i]; });
+  const total = o => o.votes + (o.crowd ? 1 : 0);
+  const best = Math.max(...g.options.map(total));
+  const unique = g.options.filter(o => total(o) === best).length === 1;
   for (const o of g.options) {
-    o.won = unique && o.votes === best;
-    o.points = 100 * g.round * (o.votes + (o.won ? 1 : 0));
+    o.won = unique && total(o) === best;
+    o.points = 100 * g.round * (total(o) + (o.won ? 1 : 0));
     g.scores[o.author] += o.points;
   }
   turn(g, 'reveal', g.round === 3 ? 20 : 10);
@@ -162,8 +218,27 @@ function submit(g, id, { lines, pick, draft, unpick }) {
   } else return 'You cannot submit right now.';
 }
 
-function view(g, me) {
+// An audience member's vote: one pick per face-off, round 3 included.
+function cheer(g, id, { pick }) {
+  if (g.phase !== 'vote') return 'Voting is closed.';
+  if (id in g.crowd) return 'Your vote is in.';
+  if (!Number.isInteger(pick) || !g.options[pick]) return 'Pick a line.';
+  g.crowd[id] = pick;
+}
+
+function view(g, me, watching) {
   if (['intro', 'tally', 'end'].includes(g.phase)) return { history: g.history };
+  if (watching) {
+    const prompt = g.phase === 'write' ? (g.round === 3 ? g.sets[0].prompt : undefined) : g.sets[g.index].prompt;
+    return {
+      index: g.index, count: g.sets.length, prompt, ballot: 1,
+      ready: g.phase === 'write' ? Object.keys(g.submitted) : g.eligible.filter(id => done(g, id)),
+      total: g.phase === 'write' ? g.ids.length : g.eligible.length,
+      canVote: g.phase === 'vote' && !(me in g.crowd),
+      pick: g.crowd?.[me],
+      options: g.phase !== 'write' && g.options.map(o => g.phase === 'vote' ? { line: o.line, mine: false } : o),
+    };
+  }
   const writing = g.phase === 'write';
   const prompt = !writing || g.round === 3 ? g.sets[g.index].prompt : undefined;
   return {
@@ -179,4 +254,4 @@ function view(g, me) {
     options: !writing && g.options.map(o => g.phase === 'vote' ? { line: o.line, mine: o.author === me } : o),
   };
 }
-module.exports = { min: 3, max: 12, createDeck, start, advance, submit, view };
+module.exports = { min: 3, max: 16, audience: true, createDeck, deckState, start, advance, submit, cheer, view };

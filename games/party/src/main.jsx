@@ -31,6 +31,9 @@ if (page === 'start' && api) {
   fetch(api + '/healthz', { mode: 'no-cors', credentials: 'omit', cache: 'no-store', keepalive: true }).catch(() => {});
 }
 
+// Games whose rooms take an audience: watchers who vote but hold no seat.
+const audience = game === 'quiplash';
+
 function Join({ send }) {
   return <main className="join pass">
     <a className="back" href={base}>← Game Night</a>
@@ -38,6 +41,7 @@ function Join({ send }) {
     <form onSubmit={async e => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(e.target));
+      if (e.nativeEvent.submitter?.value === 'audience') data.audience = true;
       const result = await send('join_game', data);
       if (!result?.playerId) return;
       localStorage.setItem(key(result.code), result.playerId);
@@ -48,6 +52,8 @@ function Join({ send }) {
       <label>Your name<input name="name" required maxLength="18" autoComplete="name" placeholder="Your name" defaultValue={localStorage.getItem(sharedName) || localStorage.getItem(lastName) || ''} /></label>
       <label>Room code<input name="code" required autoComplete="off" placeholder="ABCD" defaultValue={code} maxLength="4" pattern="[A-Za-z]{4}" /></label>
       <button className="primary">Join game</button>
+      {audience && <button className="minor audience-join" value="audience">Join as audience</button>}
+      {audience && <p className="audience-note">Full room or game already going? Join the audience and vote on every face-off.</p>}
     </form>
     <Rules />
   </main>;
@@ -65,19 +71,20 @@ function Lobby({ s, send }) {
       <Poster />
       <div className="invite">
         <img alt="Scan to join this room" src={[api, game, 'api', 'qr', s.code].join('/')} />
-        <div><div className="eyebrow">Scan to join</div><strong>{s.code}</strong><span>One phone each</span></div>
+        <div><div className="eyebrow">Scan to join</div><strong>{s.code}</strong><span>{audience ? 'One phone each · audience welcome' : 'One phone each'}</span></div>
       </div>
     </section>}
     <section className="roll">
       <div className="eyebrow">{info.range} · {info.length}</div>
-      <h1>{tv ? theme.room : theme.seat}</h1>
-      {!tv && <p>{info.tagline}</p>}
+      <h1>{tv ? theme.room : s.watching ? 'You’re in the audience' : theme.seat}</h1>
+      {!tv && <p>{s.watching ? 'You’ll vote on every face-off. Sit back until the show starts.' : info.tagline}</p>}
       <div className="roster">
         {s.players.map((p, i) => <Entrance type="pop" key={p.id}>
           <small>{String(i + 1).padStart(2,'0')}</small>
           <b>{p.name}</b><em>{!p.connected ? 'Away' : s.host === p.id ? 'Host' : s.me === p.id ? 'You' : ''}</em>
         </Entrance>)}
       </div>
+      {s.crowd > 0 && <p className="crowd-count">+ {s.crowd} in the audience</p>}
       <Settings s={s} send={send} />
       {own(s) ? <>
         {offline && <p>Remove offline seats in Players or wait for them to return.</p>}
@@ -154,7 +161,12 @@ function Room() {
     socket.on('seat_taken', stop);
     socket.on('room_closed', stop);
     socket.on('disconnect', () => connect(false));
-    socket.on('state', state => { set(state); warn(''); });
+    socket.on('state', state => {
+      set(state); warn('');
+      // The TV remembers how far it has got through the prompt deck, so the
+      // next room (tonight or another night) carries on without repeats.
+      if (tv && state.deck) try { localStorage.setItem(game + '.deck', JSON.stringify(state.deck)); } catch { /* Session only. */ }
+    });
     // Socket.IO stops retrying rejected namespaces. A screen opened while
     // the backend is updating must also recover when the new server arrives.
     let retry;
@@ -175,10 +187,12 @@ function Room() {
         let resume;
         try { resume = JSON.parse(sessionStorage.getItem(tvKey)); }
         catch { /* Storage may be unavailable in an embedded TV browser. */ }
-        const result = await send('screen', resume || {});
+        let deck;
+        try { deck = JSON.parse(localStorage.getItem(game + '.deck')); } catch { /* None yet. */ }
+        const result = await send('screen', { ...(resume || {}), deck });
         if (result?.error && resume) {
           sessionStorage.removeItem(tvKey);
-          await send('screen');
+          await send('screen', { deck });
         }
       } else {
         const room = new URL(location.href).searchParams.get('room')?.toUpperCase();
@@ -202,7 +216,8 @@ function Room() {
   // A steady board only jumps to the top for a new player, not after each card.
   useEffect(() => { window.scrollTo(0, 0); }, [steady ? s?.phase + ':' + s?.active + ':' + s?.settings?.picking : s?.turn]);
   const picking = s?.phase === 'lobby' && s.settings?.picking;
-  const act = data => send('act', { ...data, match: s.match, turn: s.turn });
+  // Audience members vote through their own event; everything else is a move.
+  const act = data => send(s.watching ? 'cheer' : 'act', { ...data, match: s.match, turn: s.turn });
   return <>
     {ended ? <main className="join"><h1>Session ended</h1><a href={url} className="primary">Back to {info.title}</a></main> :
       !s ? (tv ? <Opening message={error} /> : <Join send={send} />) :

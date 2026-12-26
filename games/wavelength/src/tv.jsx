@@ -39,7 +39,7 @@ function App() {
       if (response.error) setNotice(response.error);
       if (response.code) {
         window.history.replaceState({}, '', `/wavelength/tv?room=${response.code}`);
-        setNotice('Room ready. Scan the code with all four phones.');
+        setNotice('Room ready. Scan the code with one phone per team.');
       }
     })();
   }, [connected]);
@@ -65,7 +65,7 @@ function App() {
     if (!state || !soundOn || !window.WavelengthSFX) return;
     const sound = window.WavelengthSFX;
     const prompt = `${state.prompt?.low || ''}|${state.prompt?.high || ''}`;
-    const seats = state.teams.reduce((total, team) => total + Number(team.clueConnected) + Number(team.guessConnected), 0);
+    const seats = state.teams.reduce((total, team) => total + Number(team.connected), 0);
     sound.lobby(state.phase === 'lobby');
     if (state.phase === 'lobby' && last.current.seats !== null && seats > last.current.seats) sound.seatReady(seats);
     if (last.current.phase !== state.phase && state.phase === 'clue') sound.roundStart();
@@ -82,7 +82,7 @@ function App() {
   if (!state) return <main className="tv tv--loading"><p className="readout">{notice}</p></main>;
   const reveal = state.reveal;
   const roundLabel = state.tiebreaker ? 'SUDDEN DEATH' : `ROUND ${Math.min(state.turn + (state.phase !== 'reveal' ? 1 : 0), state.roundCount)} OF ${state.roundCount}`;
-  const turnMessage = state.phase === 'clue' ? `${teamName(state.activeTeam)} CLUE GIVER IS READING THE SIGNAL` : state.phase === 'guess' ? `${teamName(state.activeTeam)} GUESSING PHONE IS CALIBRATING` : state.phase === 'reveal' ? 'THE SIGNAL IS REVEALED' : roundLabel;
+  const turnMessage = state.phase === 'clue' ? `${teamName(state.activeTeam)} CLUE GIVER IS READING THE SIGNAL` : state.phase === 'guess' ? `${teamName(state.activeTeam)} IS CALIBRATING` : state.phase === 'reveal' ? 'THE SIGNAL IS REVEALED' : roundLabel;
   return <main className="tv">
     <header className="tv__bar">
       <a className="wordmark" href="/wavelength">WAVELENGTH</a>
@@ -129,9 +129,9 @@ function Winner({ state }) {
 
 function Lobby({ state, join, notice }) {
   return <div className="tv-lobby">
-    <div className="tv-lobby__copy"><span className="readout">CALIBRATION ROOM</span><h1>Find the point where two minds meet.</h1><p>Four phones. Two clue givers. Two guessing controls. One shared spectrum.</p>
+    <div className="tv-lobby__copy"><span className="readout">CALIBRATION ROOM</span><h1>Find the point where two minds meet.</h1><p>Two teams. One phone each, passed from the clue giver to the guessers. One shared spectrum.</p>
       <a className="tv-lobby__teams" href="/draft">Need teams? Spin for them</a>
-      <div className="team-lights">{state.teams.flatMap((team, index) => [<span key={`${index}-clue`} className={team.clueConnected ? 'ready' : ''}>{teamName(index)} CLUE {team.clueConnected ? 'READY' : 'WAITING'}</span>, <span key={`${index}-guess`} className={team.guessConnected ? 'ready' : ''}>{teamName(index)} GUESS {team.guessConnected ? 'READY' : 'WAITING'}</span>])}</div>
+      <div className="team-lights">{state.teams.map((team, index) => <span key={index} className={team.connected ? 'ready' : ''}>{teamName(index)} PHONE {team.connected ? 'READY' : 'WAITING'}</span>)}</div>
     </div>
     <div className="qr-panel">{join?.qr ? <img src={join.qr} alt={`QR code to join room ${state.code}`} /> : <div className="qr-placeholder" />}
       <strong>{state.code}</strong>{join?.url && <span><em>{siteOf(join.url)}</em></span>}<small>{notice}</small></div>

@@ -49,7 +49,7 @@ test('the host rotates reactions independently of countdowns and other calls', (
   assert.equal(take('sweep'), 'sweep-b');
   assert.equal(take('ten'), 'ten-b');
   assert.equal(take('sweep'), 'sweep-c');
-  assert.equal(take('sweep'), 'sweep');
+  for (const next of ['sweep-d', 'sweep-e', 'sweep-f', 'sweep']) assert.equal(take('sweep'), next);
 });
 
 test('lobby openings rotate across TV reloads and keep the original soundcheck', () => {

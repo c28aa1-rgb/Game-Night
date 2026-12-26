@@ -1207,3 +1207,8 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
   @keyframes ek-snap{0%{rotate:0}43%{rotate:170deg;scale:.06}65%{opacity:1;scale:1.32}100%{opacity:.25;scale:1}}
   @keyframes ek-fwomp{0%{opacity:0;transform:scale(.05)}45%{opacity:1;transform:scale(1.15) rotate(-10deg)}}
 }
+/* Audience: a second way in on the join form, a count on the lobby, a badge on the results. */
+.audience-join{width:100%;margin-top:.55rem}
+.audience-note{margin:.5rem 0 0;font-size:.82rem;text-align:center;color:inherit;text-shadow:none;opacity:.8}
+.crowd-count{margin:.6rem 0 0;font-weight:800;opacity:.85}
+.line-label em.crowd-pick{background:#ffbc33;color:var(--ink);transform:rotate(2deg)}

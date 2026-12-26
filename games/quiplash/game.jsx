@@ -74,7 +74,8 @@ function Board({ s, act, sent }) {
   const left = (s.ballot || 1) - cast;
   const votes = s.options.reduce((n, o) => n + (o.votes || 0), 0);
   const match = !encore && s.options.length === 2;
-  const status = tv ? (encore ? 'Three votes each · vote on your phone' : 'Vote on your phone') :
+  const status = tv ? (encore ? 'Three votes each · vote on your phone' : 'Vote on your phone') + (s.crowd ? ' · audience too' : '') :
+    s.watching ? (sent ? 'Audience vote locked in' : 'Audience vote · tap your favorite') :
     sent ? (many ? 'All three votes in' : 'Vote locked in') :
     !s.canVote ? 'You wrote one of these. Sit this vote out.' :
     many ? (cast ? left + (left === 1 ? ' vote' : ' votes') + ' left · tap again to stack them' : 'You have 3 votes · give them to one answer or spread them out') :
@@ -100,6 +101,7 @@ function Board({ s, act, sent }) {
             <span className="line-label">
               {caption && <small>{picked && '✓ '}{caption}</small>}
               {o.won && <em>★ {results[outcome]}</em>}
+              {reveal && o.crowd && <em className="crowd-pick">Audience pick</em>}
             </span>
             <strong>{o.line}</strong>
             {reveal && <div className="tally">
@@ -188,7 +190,14 @@ export default function Comedy({ s, act }) {
   const writing = s.phase === 'write';
   const reveal = s.phase === 'reveal';
   const encore = s.round === 3;
-  const sent = s.ready.includes(s.me);
+  const sent = s.watching ? s.pick !== undefined : s.ready.includes(s.me);
+  if (s.watching && writing) return <div className={'show' + (encore ? ' final-set' : '')}>
+    <div className="eyebrow">Round {s.round} · {acts[s.round]} · Audience</div>
+    <h1>{encore ? s.prompt : 'The comics are writing'}</h1>
+    <p>Get ready to vote. You’ll pick your favorite in every face-off.</p>
+    <Countdown s={s} />
+    <Progress s={s} outOf={s.total} label="ready" />
+  </div>;
   return <div className={'show' + (encore ? ' final-set' : '')}>
     <div className="eyebrow">Round {s.round} · {encore || writing ? acts[s.round] : 'Face-off ' + (s.index + 1) + ' of ' + s.count}</div>
     {writing ? <>

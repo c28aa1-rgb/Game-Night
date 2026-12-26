@@ -45,6 +45,8 @@ const JOIN_PALETTE = [
   { id: 'cyan', name: 'Cyan', hex: '#26C6D6' }, { id: 'purple', name: 'Purple', hex: '#8B3FE0' },
   { id: 'lime', name: 'Lime', hex: '#9BD62B' }, { id: 'rose', name: 'Rose', hex: '#B5203C' },
   { id: 'bone', name: 'Bone', hex: '#DFE6E9' }, { id: 'void', name: 'Void', hex: '#4A525C' },
+  { id: 'brown', name: 'Brown', hex: '#8B5A2B' }, { id: 'teal', name: 'Teal', hex: '#138A7F' },
+  { id: 'lavender', name: 'Lavender', hex: '#B69CF2' }, { id: 'peach', name: 'Peach', hex: '#FFB38A' },
 ];
 
 // ---------------------------------------------------------------------------
