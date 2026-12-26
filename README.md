@@ -40,7 +40,7 @@ The links open each game's start page. Times are estimates for one game.
 | [Quiplash](https://c28aa1-rgb.github.io/Game-Night/quiplash/) | 3–12 | 10–20 | Write punchlines on your phone and vote for the funniest. |
 | [Dixit](https://c28aa1-rgb.github.io/Game-Night/dixit/) | 3–8 | 15–25 | Give a clue that leads some players to your painting. |
 | [Codenames](https://c28aa1-rgb.github.io/Game-Night/codenames/) | 4+ | 15–30 | Link your team's words with a clue. Only spymasters should see the key. |
-| [Wavelength](https://c28aa1-rgb.github.io/Game-Night/wavelength/) | 4+ | 15–30 | Use four phones across two teams to find a hidden spot on a spectrum. |
+| [Wavelength](https://c28aa1-rgb.github.io/Game-Night/wavelength/) | 4+ | 15–30 | Each team passes one phone around to find a hidden spot on a spectrum. |
 | [Chameleon](https://c28aa1-rgb.github.io/Game-Night/chameleon/) | 4–12 | 15–30 | Give clues and spot the player who never saw the secret word. |
 | [Herd Mentality](https://c28aa1-rgb.github.io/Game-Night/herd-mentality/) | 4–12 | 20–30 | Match the most popular answer and avoid the Pink Cow. |
 | [Mafia](https://c28aa1-rgb.github.io/Game-Night/mafia/) | 5–12 | 15–60 | The TV narrates. The town debates and votes to uncover the Mafia. |

@@ -80,7 +80,7 @@ module.exports = [
     id: 'wavelength',
     name: 'Wavelength',
     tagline: 'Find the exact point where your minds meet.',
-    players: '4+ players \u00b7 TV + 4 phones',
+    players: '4+ players \u00b7 TV + 2 phones',
     age: '11+',
     time: '15-30 min',
     accent: '#F3B342',
