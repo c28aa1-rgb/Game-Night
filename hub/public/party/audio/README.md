@@ -32,3 +32,10 @@ site owner downloaded from Pixabay: "Jazz Spy Music" by Tunetank
 (`jazz-spy.mp3`), "Secret Double Agent (Spy)" by Alana Jordan
 (`double-agent.mp3`) and "Far Nights (Spy)" by Leberch (`far-nights.mp3`), all
 loudness-normalised to -18 LUFS.
+
+Mafia's lobby music (`games/mafia/public/music/`) is also tracks the site
+owner downloaded from Pixabay: "Noir Alley" by WelbornWorks
+(`noir-alley.mp3`), "Film Noir 60 Seconds (Big Band)" by Sonican
+(`big-band.mp3`) and "Noir Jazz Detective: Midnight Mystery" by Alex Morgan
+(`midnight-mystery.mp3`), all loudness-normalised to -18 LUFS. They play on
+the TV's lobby only, in turn, and fade out when the game starts.
