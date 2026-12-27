@@ -103,6 +103,8 @@ Use `npm run eval:herd-ai -- --local` for offline evaluation. `npm run eval:herd
 
 For staging, set `GAME_PAGES_URL` including the project path and `GAME_BACKEND_URL` to the server origin in both environments. Use `PAGES_REDIRECT=false` to serve the web UI directly from Render. Leave it unset for local development. `SITE_URL` can pin the local server's canonical origin for share metadata. Keep secrets out of static builds.
 
+The Game Night footer shows the first seven characters of the website and server source commits. Compare both with the intended `main` commit. The Pages publish commit has a different ID. **Check again** reads the published `version.json` and Render’s `/healthz` without reusing the browser cache. If the open page is older than the published site, choose **Reload site**. A match alone can still mean both services are on the previous release.
+
 ### Samsung TV releases
 
 `npm run build:tizen` writes the unsigned kit to `_tizen/`. Pages publishes the kit and launcher library. Installed launchers check `samsung/launcher.json` for updates. Keep the format 1 message protocol compatible. Widget changes require signing and reinstalling with the same author certificate. See [installation steps](../tizen/Setup.txt).

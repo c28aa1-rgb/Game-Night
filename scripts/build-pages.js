@@ -5,6 +5,7 @@ const path = require('node:path');
 const games = require('../games/registry');
 const tizen = require('./build-tizen');
 const { renderHub } = require('../lib/hub');
+const { revision } = require('../lib/release');
 const { backend, site, landingPages } = require('../lib/pages');
 
 const root = path.resolve(__dirname, '..');
@@ -80,6 +81,7 @@ function build(output) {
     const folder = game.type === 'node' ? 'public' : 'static';
     copy(path.join(root, 'games', game.id, folder), game.id === 'hitster' ? '' : game.id + '/', game);
   }
+  write('version.json', JSON.stringify({ revision }));
   write('index.html', rewrite(renderHub(site.href.slice(0, -1)), 'index.html'));
   write('404.html', fs.readFileSync(path.join(output, 'hub/404.html')));
   write('.nojekyll', '');

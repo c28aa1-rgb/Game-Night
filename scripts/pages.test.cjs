@@ -22,6 +22,11 @@ test('all game routes, metadata and local assets are present under the Pages pre
   const files = fs.readdirSync(output, { recursive: true });
   const read = file => fs.readFileSync(path.join(output, file), 'utf8');
   const hub = read('index.html');
+  const { revision } = JSON.parse(read('version.json'));
+  assert.equal(revision, require('../lib/release').revision);
+  assert.ok(hub.includes('data-revision="' + (revision || '') + '"'));
+  assert.ok(hub.includes('Site <code>' + (revision?.slice(0, 7) || 'Unknown') + '</code>'));
+  assert.ok(hub.includes(site.pathname + 'hub/release.js?v='));
   const cards = Array.from(hub.matchAll(/<a class="card" href="([^"]+)"/g), match => match[1]);
   // Draft Night is a tool, opened from the team games, not a card. Karaoke stays last.
   assert.equal(cards.at(-1), '/Game-Night/karaoke/');
@@ -149,6 +154,10 @@ test('Render redirects only page routes and retains room and Spotify parameters'
   for (const route of ['/healthz', '/api/config', '/j/LEAF', '/socket.io/', '/karaoke-api/rooms/TEST/events']) {
     assert.equal((await get(route)).status, 200);
   }
+  const health = await get('/healthz', { headers: { Origin: site.origin } });
+  assert.equal(health.headers.get('access-control-allow-origin'), site.origin);
+  assert.equal(health.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await health.json(), { ok: true, revision: require('../lib/release').revision });
   const preflight = await get('/codenames/api/join-code', { method: 'OPTIONS', headers: { Origin: site.origin } });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('access-control-allow-origin'), site.origin);
@@ -189,7 +198,7 @@ test('Samsung kit opens all TV editions and keeps phone links on the standard si
     assert.ok(page.includes('data-base="' + site.pathname + '"'));
     assert.ok(!read(relative + 'index.html').includes('samsung/remote.js'));
   }
-  assert.ok(read('index.html').includes("roomServer + '/healthz'"));
+  assert.ok(read('hub/release.js').includes("roomServer + '/healthz'"));
   assert.ok(read('callback/index.html').includes(site.pathname + 'spotify-auth.js'));
   for (const prefix of ['', 'samsung/']) {
     const auth = read(prefix + 'spotify-auth.js');

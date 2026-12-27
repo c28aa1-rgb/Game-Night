@@ -4,13 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Game Night</title>
-<script>
-  // Start waking the room server before the player picks a game.
-  const roomServer = document.documentElement.dataset.backend;
-  if (roomServer) fetch(roomServer + '/healthz', {
-    mode: 'no-cors', credentials: 'omit', cache: 'no-store', keepalive: true
-  }).catch(() => {});
-</script>
+<script async src="/hub/release.js?v=<!--BUILD-->"></script>
 <meta name="description" content="Pick a screen. Gather a room. Party games, music, and friendly competition for your next game night." />
 <link rel="canonical" href="<!--SITE_ORIGIN-->/" />
 <meta property="og:type" content="website" />
@@ -38,7 +32,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <link rel="preload" href="/hub/fonts/bowlby.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/hub/tv-guide/launcher.css" />
-<link rel="stylesheet" href="/hub/home.css" />
+<link rel="stylesheet" href="/hub/home.css?v=<!--BUILD-->" />
 <script defer src="/hub/tv-guide/launcher.js"></script>
 <script defer src="/hub/home.js"></script>
 </head>
@@ -98,6 +92,17 @@
     </div>
     <div class="shelf"><!--TILES--></div>
   </main>
+  <footer class="wrap release" data-revision="<!--REVISION-->" aria-label="Game Night versions">
+    <div class="release-versions">
+      <span>Site <code><!--BUILD--></code></span>
+      <span>Server <code id="server-revision">…</code></span>
+    </div>
+    <span id="release-status" role="status">Checking versions…</span>
+    <button id="check-release" type="button" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 7M20 5v6h-6"/></svg>
+      <span>Check again</span>
+    </button>
+  </footer>
 
   <dialog id="room" aria-labelledby="join-title">
     <button class="close" type="button" aria-label="Close">×</button>

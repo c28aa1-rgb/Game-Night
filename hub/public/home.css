@@ -183,3 +183,24 @@ dialog#scanner[open] { display:grid; place-items:center }
 /* Phones scan the TV's code; computers get the TV setup guide. */
 @media not (pointer: coarse) { #scan { display:none } }
 @media (pointer: coarse) { #tv-setup, #sound-test { display:none } }
+
+.release, .release-versions, #check-release { display:flex; align-items:center; justify-content:center }
+.release {
+  border-top:1px solid var(--line); gap:8px 24px; flex-wrap:wrap;
+  padding:16px 0 max(24px, env(safe-area-inset-bottom));
+  color:#bfb9cb; font-size:14px;
+}
+.release-versions { gap:18px; flex-wrap:wrap }
+.release code { font:600 13px ui-monospace,monospace; color:var(--paper); margin-left:3px }
+#release-status { display:flex; gap:8px; align-items:center }
+#release-status::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor }
+#release-status[data-state=match] { color:#90dfb0 }
+#release-status:is([data-state=different],[data-state=stale]) { color:var(--yellow) }
+#check-release { min-height:44px; padding:0 8px; gap:6px; color:var(--paper); font-weight:700 }
+#check-release svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round }
+#check-release:hover { color:var(--yellow) }
+#check-release:disabled { opacity:.55; cursor:wait }
+@media (max-width:615px) {
+  .release { gap:5px 12px; font-size:13px }
+  .release-versions { width:100%; padding:6px 0 }
+}
