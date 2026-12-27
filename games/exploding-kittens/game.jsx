@@ -5,7 +5,7 @@ import { buzz } from '../party/src/haptics';
 import { cards, decks, order, composition, flavorHelp, play } from './cards';
 import { Card, color, Crest } from './look';
 import { CardBack, DeckEffect, Flights, FlipKitten, Stamp } from './effects';
-import { Attack, Burst, Danger, Hide, Players, Receipt, Risk, Steal } from './scenes';
+import { Attack, Burst, Danger, Hide, Players, Receipt, Risk, FaceDownHand } from './scenes';
 export { Victory as ExplodingKittensWin } from './scenes';
 
 
@@ -141,7 +141,7 @@ function Turn({ s, act }) {
     <p className="su-hint" aria-live="polite">{only && <strong>{only.name} · </strong>}{hint}</p>
     {move?.target && <div className="su-choose" role="group" aria-label="Choose a player">{s.ids.filter(id => id !== s.me && !s.out.includes(id)).map(id =>
       <button key={id} aria-pressed={target === id} disabled={['sip','mark','pair','three'].includes(move.kind) && !s.held[id]} onClick={() => {aim(id); choose(null);}}>{nameOf(s, id)} <small>{s.held[id]}</small></button>)}</div>}
-    {move?.kind === 'pair' && target && <Steal s={s} target={target} slot={slot} choose={choose}/>}
+    {move?.kind === 'pair' && target && <FaceDownHand s={s} target={target} slot={slot} choose={choose}/>}
     {move?.want && <div className="su-choose" role="group" aria-label="Choose a card">{wanted.map(type =>
       <button key={type} aria-pressed={want === type} style={{ '--card': color(type) }} onClick={() => ask(type)}>{cards[type].name}</button>)}</div>}
     {chosen.length > 0 && <button className="su-clear" onClick={() => { pick([]); aim(null); ask(null); choose(null); }}>Clear selection · {chosen.length}</button>}
@@ -156,8 +156,9 @@ function Turn({ s, act }) {
 function Give({ s, act }) {
   const [picked, pick] = useState(null);
   return <>
-    <Hand s={s} picked={[picked]} tap={pick} />
-    <div className="su-actions"><button className="primary" disabled={!picked} onClick={() => act({ action: 'give', card: picked })}>Give this card</button></div>
+    {s.blind ? <FaceDownHand s={s} target={s.me} slot={picked} choose={pick}/> :
+      <Hand s={s} picked={[picked]} tap={pick} />}
+    <div className="su-actions"><button className="primary" disabled={picked == null} onClick={() => act(s.blind ? {action:'give', slot:picked} : {action:'give', card:picked})}>Give this card</button></div>
   </>;
 }
 
@@ -222,7 +223,7 @@ function Phone({ s, act }) {
       placing ? <Hide s={s} act={act} /> :
       s.phase === 'sip' && s.asked === s.me ? <Give s={s} act={act} /> :
       mine && ['inspect','arrange'].includes(s.phase) ? <Review key={s.turn} s={s} act={act} /> :
-      s.blind ? <div className="su-panel">Your hand is hidden until you draw.{mine && <>
+      s.blind ? <div className="su-panel">Your hand is hidden until you draw.{mine && s.phase === 'turn' && <>
         <button onClick={() => act({action:'blind'})}>Try Skip or Shuffle, otherwise draw</button>
         <button className="primary" onClick={() => act({action:'draw'})}>Draw a card</button></>}</div> :
       s.phase === 'turn' && mine ? <Turn s={s} act={act} /> :

@@ -183,8 +183,9 @@ function submit(g, id, data) {
   }
   if (g.phase === 'sip') {
     if (id !== g.pending.target) return 'Wait for them to choose a card.';
-    const at = g.hands[id].findIndex(c => c.id === data.card);
-    if (action !== 'give' || at < 0) return 'Choose a card to give.';
+    // A cursed player still chooses a card for Favor, from their shuffled backs.
+    const at = g.blind[id] ? data.slot : g.hands[id].findIndex(c => c.id === data.card);
+    if (action !== 'give' || !Number.isInteger(at) || at < 0 || at >= g.hands[id].length) return 'Choose a card to give.';
     g.open = null;
     return give(g, at);
   }
@@ -481,7 +482,7 @@ function view(g, me) {
     asked: g.pending?.target,
     open: open && { id: open.id, kind: open.kind, last: open.caps.at(-1) || open.id } };
   if (!me) return visible;
-  visible.blind = !!g.blind[me] && g.phase === 'turn';
+  visible.blind = !!g.blind[me];
   visible.hand = visible.blind ? [] : g.hands[me];
   visible.clue = g.clues?.[me];
   if (g.shared?.id === me) visible.shared = g.shared.types;

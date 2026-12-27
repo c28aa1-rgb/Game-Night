@@ -225,7 +225,7 @@ test('random complete games keep every card, leak no hands and end with one winn
       assert.ok(step < 3000);
       const id = g.ids[randomInt(0, n)];
       if (g.open && randomInt(0, 3)) submit(g, id, { action: 'cap' });
-      else if (g.phase === 'sip') submit(g, g.pending.target, { action: 'give', card: g.hands[g.pending.target][0].id });
+      else if (g.phase === 'sip') submit(g, g.pending.target, { action: 'give', card: g.hands[g.pending.target][0].id, slot: 0 });
       else if (g.phase === 'tap') submit(g, g.hider, { action: 'hide', depth: randomInt(0, g.deck.length + 1) });
       else if (g.phase === 'turn' && g.hands[g.active].length && randomInt(0, 2)) {
         const hand = g.hands[g.active], k = [1, 1, 2, 3, 5][randomInt(0, 5)];
@@ -378,4 +378,156 @@ test('attacks pass 2, 4 and 6 turns and only stack the unpaid balance', () => {
   for (let i = 0; i < 7; i++) submit(g, 'p1', {action:'draw'});
   assert.equal(g.active, 'p2');
   assert.equal(view(g, null).attacked, false);
+});
+
+// Exercise every standalone action through the real play path, including
+// moves that publish a second, different event after the Nope window.
+test('each action produces the matching public cue and only the intended private information', () => {
+  const actions = {
+    dare: 'dared', targeted: 'dared', pass: 'passed', superSkip: 'passed', dig: 'dug', now: 'dug',
+    light: 'peeked', vision: 'peeked', sip: 'asked', bottom: 'draw', clone: 'swap',
+    swap: 'swap', bomb: 'bomb', reverse: 'reverse', personal: 'personal', blind: 'blind', steal: 'steal',
+    alter: 'alter', alter5: 'alter5', alterNow: 'alterNow', share: 'share', reveal: 'reveal',
+    bury: 'bury', deeper: 'deeper', heck: 'heck', pot: 'pot', collect: 'collect', tower: 'tower',
+    mark: 'mark', bark: 'bark', arm: 'arm', deadAttack: 'deadAttack', feed: 'feed', grave: 'grave',
+  };
+  assert.deepEqual(order.filter(t => play([t], 'swap')).sort(), Object.keys(actions).sort());
+  for (const [type, cue] of Object.entries(actions)) {
+    const pile = ['grape','swamp','toast','shaken','pass','dig'];
+    const g = table({p0:[type,'tap'],p1:['tap'],p2:['tap'],p3:[]},pile);
+    g.out = ['p3'];
+    g.deadHands.p3 = [card('toast')];
+    if (type === 'arm') g.prize = true;
+    if (type === 'clone') g.discard.push(card('swap'));
+    assert.equal(put(g,'p0',[type],{target:'p1'}), undefined, type);
+    if (g.phase === 'react') {
+      assert.equal(view(g,'p0').peek, undefined, type);
+      advance(g);
+    }
+    const publicView = view(g,null);
+    const e = publicView.event;
+    assert.equal(e.kind === 'play' ? e.move : e.kind, cue, type);
+    for (const key of ['hand','receipt','got','peek','clue','shared']) assert.ok(!(key in publicView), type);
+    switch (type) {
+      case 'swap': case 'clone':
+        assert.deepEqual(g.deck.map(c=>c.type), ['dig',...pile.slice(1,-1),'grape']); break;
+      case 'now': case 'dig':
+        assert.deepEqual(g.deck.map(c=>c.type).sort(),pile.slice().sort()); break;
+      case 'pass': case 'superSkip': assert.equal(g.active,'p1'); break;
+      case 'dare': case 'targeted': assert.deepEqual([g.active,g.turns],['p1',2]); break;
+      case 'deadAttack': assert.deepEqual([g.active,g.turns],['p1',3]); break;
+      case 'personal': assert.deepEqual([g.active,g.turns],['p0',3]); break;
+      case 'reverse': assert.deepEqual([g.active,g.direction],['p2',-1]); break;
+      case 'light': case 'vision': assert.equal(view(g,'p0').peek.length,type === 'light' ? 3 : 5); break;
+      case 'sip': assert.equal(publicView.asked,'p1'); break;
+      case 'reveal': assert.deepEqual(publicView.reveal,pile.slice(0,3)); break;
+      case 'alter': case 'alter5': case 'alterNow': case 'share': {
+        const n = type === 'alter5' ? 5 : 3;
+        assert.equal(g.phase,'arrange');
+        const order = Array.from({length:n},(_,i)=>n-1-i);
+        assert.equal(submit(g,'p0',{action:'resolve',order}), undefined);
+        assert.equal(g.event.kind,'sorted');
+        assert.deepEqual(g.deck.slice(0,n).map(c=>c.type),pile.slice(0,n).reverse());
+        assert.equal(Boolean(view(g,'p1').shared),type === 'share');
+        assert.equal(view(g,'p2').shared,undefined);
+        break;
+      }
+      case 'bottom':
+        assert.equal(e.bottom,true);
+        assert.equal(view(g,'p0').got,'dig');
+        assert.equal(view(g,'p1').got,undefined); break;
+      case 'heck': case 'deeper': case 'bury':
+        assert.equal(g.phase,'inspect');
+        assert.deepEqual(view(g,'p0').peek,[type === 'heck' ? 'dig' : 'grape']);
+        assert.equal(submit(g,'p0',{action:'resolve',choice:type === 'bury' ? 'keep' : 'other'}),undefined);
+        if (type === 'deeper') assert.equal(view(g,'p0').got,'swamp');
+        if (type === 'heck') assert.deepEqual([g.event.kind,g.deck[0].type],['raised','dig']);
+        if (type === 'bury') assert.equal(view(g,'p0').hazard,'grape');
+        break;
+      case 'bomb': assert.equal(g.deck[0].type,'shaken'); break;
+      case 'pot': case 'collect': assert.deepEqual(e.from,['p0','p1','p2']); break;
+      case 'feed': assert.deepEqual([e.from,e.target,g.deadHands.p3.length],[['p1','p2'],'p3',3]); break;
+      case 'grave': assert.deepEqual([e.from,g.deadHands.p3.length],[['p3'],0]); break;
+      case 'mark': assert.deepEqual(publicView.marked,[{id:'p1',type:'tap'}]); break;
+      case 'blind': assert.deepEqual(view(g,'p1').hand,[]); break;
+      case 'steal':
+        submit(g,'p0',{action:'draw'});
+        submit(g,'p1',{action:'draw'});
+        assert.equal(view(g,'p0').got,'swamp'); break;
+      case 'tower':
+        assert.equal(e.shielded,true);
+        submit(g,'p0',{action:'draw'});
+        g.hands.p1.push(card('sip'));
+        put(g,'p1',['sip'],{target:'p0'});
+        assert.equal(g.event.kind,'blocked'); break;
+      case 'bark': assert.equal(g.barker,'p0'); break;
+      case 'arm':
+        assert.ok(types(g,e.winner).includes('god'));
+        assert.equal(types(g,e.victim).length,0); break;
+    }
+  }
+});
+
+test('every cat design uses the same pair and wild-card transfers', () => {
+  const { cards } = require('../exploding-kittens/cards');
+  const cats = order.filter(t=>cards[t].flavor);
+  assert.equal(cats.length,14);
+  for (const type of cats) {
+    assert.equal(play([type]),null);
+    assert.equal(play([type,type,'feral']).kind,'three');
+    for (const partner of [type,'feral']) {
+      const g = table({p0:[type,partner],p1:['pass']},['shaken']);
+      assert.equal(put(g,'p0',[type,partner],{target:'p1',slot:0}),undefined);
+      assert.equal(g.event.kind,'given');
+      assert.equal(view(g,'p0').got,'pass');
+      assert.equal(view(g,null).got,undefined);
+    }
+  }
+});
+
+test('passive cards trigger only at their relevant event, including bottom hazards', () => {
+  for (const type of ['god','tap','zombie']) {
+    const g = table({p0:['bottom',type],p1:['clair'],p2:[]},['dig','shaken']);
+    g.out = ['p2']; g.deadHands.p2 = [card('toast')];
+    put(g,'p0',['bottom']);
+    advance(g);
+    assert.equal(g.event.bottom,true);
+    assert.equal(view(g,'p0').rescue,type);
+    submit(g,'p0',{action:'defuse'});
+    assert.equal(g.event.revived,type === 'zombie' ? 'p2' : undefined);
+    submit(g,'p0',{action:'hide',depth:1});
+    assert.equal(view(g,'p1').clue,type === 'zombie' ? 1 : undefined);
+    assert.equal(view(g,null).clue,undefined);
+  }
+  const sheltered = table({p0:['streak'],p1:[]},['shaken','shaken']);
+  submit(sheltered,'p0',{action:'draw'});
+  assert.equal(view(sheltered,'p0').receipt.sheltered,true);
+  assert.equal(view(sheltered,null).event.kind,'draw');
+  for (const type of ['arm','bark']) {
+    const g = table({p0:[type],p1:type === 'bark' ? ['bark'] : []},['shaken']);
+    g.prize = type === 'arm';
+    put(g,'p0',[type],{target:'p1'});
+    advance(g);
+    assert.equal(g.phase,'burst');
+    assert.equal(g.event.move,type === 'arm' ? 'devil' : 'bark');
+  }
+});
+
+test('a cursed hand stays hidden during reactions and gives a face-down slot for Favor', () => {
+  const g = table({p0:['blind','light','sip'],p1:['tap','dig']},['toast','shaken']);
+  put(g,'p0',['blind'],{target:'p1'});
+  put(g,'p0',['light']);
+  assert.deepEqual(view(g,'p1').hand,[]);
+  advance(g);
+  put(g,'p0',['sip'],{target:'p1'});
+  assert.deepEqual(view(g,'p1').hand,[]);
+  const first = g.hands.p1[0];
+  assert.ok(submit(g,'p1',{action:'give',card:first.id}));
+  assert.ok(submit(g,'p1',{action:'give',slot:2}));
+  assert.equal(submit(g,'p1',{action:'give',slot:0}),undefined);
+  assert.equal(view(g,'p0').got,first.type);
+  assert.deepEqual(view(g,'p1').hand,[]);
+  submit(g,'p0',{action:'draw'});
+  submit(g,'p1',{action:'draw'});
+  assert.equal(view(g,'p1').blind,false);
 });

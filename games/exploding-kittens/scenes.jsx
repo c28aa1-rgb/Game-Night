@@ -46,14 +46,14 @@ export function Risk({ s }) {
   </div>;
 }
 
-export function Steal({ s, target, slot, choose }) {
+export function FaceDownHand({ s, target, slot, choose }) {
   const length = s.held[target];
   const size = Math.ceil(length / Math.max(1, Math.ceil(length / 7)));
   const fan = useRef(null);
   useEffect(() => { fan.current?.scrollIntoView({block:'center'}); }, [target]);
   if (!length) return null;
   return <div ref={fan} className="ek-steal">
-    <strong>Pick a card from {nameOf(s,target)}</strong>
+    <strong>{target === s.me ? 'Pick a face-down card to give' : 'Pick a card from ' + nameOf(s,target)}</strong>
     <div className="ek-fingers" role="group" aria-label="Face-down hand">
       {Array.from({length:Math.ceil(length/size)}, (_,row) => {
         const n = Math.min(size, length - row * size);
