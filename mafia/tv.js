@@ -26,7 +26,8 @@ const el = (id) => document.getElementById(id);
 const A = window.MafiaAvatar;
 const SFX = window.MafiaSFX;
 const Narrator = window.MafiaNarrator;
-const Music = window.LobbyMusic;
+// Recorded noir tracks in the lobby (music.js), in place of the shared bed.
+const Music = window.MafiaMusic || window.LobbyMusic;
 const Cinematics = window.MafiaCinematics;
 
 let state = null;
@@ -151,8 +152,8 @@ const AMBIENCE_FOR = {
 /**
  * The lobby's music.
  *
- * A separate thing from the ambience above, and from a different file: the bed
- * that plays on every game's waiting screen, shared from /hub/lobby-music.js.
+ * A separate thing from the ambience above, and from a different file: three
+ * recorded noir tracks played in turn by /mafia/music.js.
  * It belongs to exactly one phase — the lobby — and has to be gone by the time
  * anything else on this screen makes a noise. The opening is the case that
  * matters: it is ninety seconds of recorded town dialogue over a score of its
