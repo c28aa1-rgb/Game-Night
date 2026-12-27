@@ -44,8 +44,13 @@ window.RoomControls = (() => {
         .undo-msg.bad { color:#ffaaa8 }
         .undo-msg:empty { display:none }
         .confirm-undo { color:#201925; background:#ffd05e }
+        .open[hidden], .leave[hidden] { display:none }
+        .leave { background:#19182399; font-size:13px; border-radius:24px; min-height:36px; padding:8px 15px;
+          color:#faf9ffcc; box-shadow:none }
+        .confirm-leave { color:#ffaaa8; background:#492b37 }
       </style>
       <div class="row"><button class="open" aria-haspopup="dialog"><b>Host</b><span>Players</span></button>
+      <button class="leave" hidden aria-haspopup="dialog">Leave room</button>
       <button class="undo" hidden aria-label="Undo the last move" title="Undo the last move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/>
         <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button></div><span class="undo-msg" role="status"></span>
@@ -55,7 +60,7 @@ window.RoomControls = (() => {
     const list = root.querySelector('.list');
     const error = root.querySelector('[role=alert]');
     const title = root.querySelector('h2');
-    let roster, signature;
+    let roster, signature, leave = null;
     const add = (parent, tag, text, handler, style) => {
       const el = document.createElement(tag);
       el.textContent = text;
@@ -137,6 +142,33 @@ window.RoomControls = (() => {
       if (!dialog.open) dialog.showModal();
     }
     undoButton.onclick = () => { undoMsg.textContent = ''; confirmUndo(); };
+    // Before a game starts any player can step out; the room asks first.
+    const leaveButton = root.querySelector('.leave');
+    leaveButton.onclick = () => {
+      title.textContent = 'Leave';
+      list.replaceChildren();
+      error.textContent = '';
+      add(list, 'p', 'Leave this room? You can join again with the room code.');
+      const footer = add(list, 'footer', '');
+      add(footer, 'button', 'Stay', () => dialog.close()).focus();
+      const yes = add(footer, 'button', 'Leave room', async () => {
+        yes.disabled = true;
+        try {
+          await leave();
+        } catch (e) {
+          error.textContent = e.message;
+          yes.disabled = false;
+        }
+      }, 'confirm-leave');
+      if (!dialog.open) dialog.showModal();
+    };
+    function layout() {
+      const openButton = root.querySelector('.open');
+      openButton.hidden = !roster;
+      leaveButton.hidden = !leave;
+      container.hidden = !roster && !leave;
+      if (!mount) document.body.style.setProperty('--controls-height', container.offsetHeight + 'px');
+    }
     root.querySelector('header button').onclick = () => dialog.close();
     root.querySelector('.open').onclick = () => { render(); dialog.showModal(); };
     return {
@@ -145,15 +177,21 @@ window.RoomControls = (() => {
         if (key === signature) return;
         signature = key;
         roster = next;
-        container.hidden = !next;
-        if (!mount) document.body.style.setProperty('--controls-height', container.offsetHeight + 'px');
-        if (!next) return dialog.close();
+        layout();
+        if (!next) return title.textContent === 'Leave' || dialog.close();
         root.querySelector('.open b').textContent = next.label || 'Host';
         root.querySelector('.open span').textContent = 'Players · ' + next.players.length;
         undoButton.hidden = !next.undoable;
         undoButton.disabled = !next.canUndo;
+        if (dialog.open && title.textContent === 'Leave') return;
         if (dialog.open && title.textContent !== 'Undo') render();
         else if (dialog.open && !next.canUndo) dialog.close();
+      },
+      // `handler` leaves the room, or null when this phone can't leave now.
+      setLeave(handler) {
+        leave = handler;
+        if (!leave && title.textContent === 'Leave') dialog.close();
+        layout();
       },
       destroy() { dialog.close(); container.remove(); if (!mount) document.body.style.removeProperty('--controls-height'); },
     };
@@ -175,12 +213,20 @@ window.RoomControls = (() => {
       if (result?.error) throw new Error(result.error);
     });
     socket.on('host_roster', ui.update);
+    const forget = code => localStorage.removeItem(typeof storageKey === 'function' ? storageKey(code) : storageKey);
+    socket.on('seat_controls', ({ canLeave }) => ui.setLeave(canLeave ? async () => {
+      const result = await socket.timeout(6000).emitWithAck('leave_game', {});
+      if (result?.error) throw new Error(result.error);
+      socket.disconnect();
+      forget(result.code);
+      location.reload();
+    } : null));
     for (const event of ['disconnect', 'seat_taken', 'room_closed']) {
-      socket.on(event, () => ui.update(null));
+      socket.on(event, () => { ui.update(null); ui.setLeave(null); });
     }
     socket.on('kicked', ({ code }) => {
       socket.disconnect();
-      localStorage.removeItem(typeof storageKey === 'function' ? storageKey(code) : storageKey);
+      forget(code);
       alert('The host removed you from room ' + code + '.');
       location.reload();
     });
