@@ -159,11 +159,12 @@ function DeckStage({ s, send, need, tv, qr }) {
   </section>;
 }
 
-export function Crest() {
+export function Crest({ out }) {
   return <svg className="ek-crest" viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
     <path d="M25 58 20 24 44 42Q60 36 76 42L100 24 95 58C111 117 9 117 25 58Z" fill="currentColor" fillOpacity=".08"/>
     <path d="M54 38C63 32 51 22 64 20S79 28 82 14M82 6V2M88 9l5-3M76 8l-4-4M31 72 9 68M31 78 8 83M89 72l22-4M89 78l23 5"/>
-    <path d="M36 62q5-6 13 1-4 10-13-1m48 0q-5-6-13 1 4 10 13-1M56 73h8l-4 4Z" fill="currentColor"/>
+    {out ? <path d="M35 56l13 13m0-13L35 69m37-13l13 13m0-13L72 69M56 73h8l-4 4Z" strokeWidth="5"/> :
+      <path d="M36 62q5-6 13 1-4 10-13-1m48 0q-5-6-13 1 4 10 13-1M56 73h8l-4 4Z" fill="currentColor"/>}
     <path d="M60 77q-2 8-9 4M60 77q2 8 9 4M18 98q42 33 84 0" />
   </svg>;
 }
@@ -178,9 +179,9 @@ const seatColors = [
   '#adbeff', '#ff877e', '#70dcad', '#d2a0ff', '#f6e9ce',
 ];
 
-export function Seat({ index }) {
+export function Seat({ index, out }) {
   return <i className="ek-seat" aria-hidden="true" style={{'--seat': seatColors[index % seatColors.length]}}>
-    <Crest/><b>{index+1}</b>
+    <Crest out={out}/><b>{index+1}</b>
   </i>;
 }
 

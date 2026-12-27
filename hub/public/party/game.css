@@ -907,7 +907,7 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
 .su-list>p{padding:.35em 0 .8em;color:var(--soft)}
 @media(prefers-reduced-motion:no-preference){
   .ek-fan>div{animation:ek-spread .55s cubic-bezier(.18,.7,.22,1.12)}
-  .su-hand button,.su-pile,.su-story,.su-players .active{animation:ek-in .24s ease-out}
+  .su-hand button,.su-pile,.su-story{animation:ek-in .24s ease-out}
   @keyframes ek-spread{from{transform:rotate(0deg) translateY(10%);opacity:.3}}
   @keyframes ek-in{from{opacity:.35;translate:0 5px}}
 }
@@ -952,17 +952,77 @@ dialog .fk-sheet{font-size:.95rem;margin-bottom:1.4rem}
   @keyframes ek-reach{0%,70%,88%,100%{transform:rotate(0)}74%,82%{transform:rotate(7deg)}78%{transform:rotate(-3deg)}}
 }
 .su-table .su-players{position:absolute;inset:0;pointer-events:none;z-index:3}
-.su-table .su-players li{position:absolute;width:17vw;transform:translate(-50%,-50%);font-size:min(1.55vw,2.56vh);line-height:1.18;gap:.15em .65em;padding:.42em .68em;border-radius:.85em;border:2px solid #ffffff32;background:#181931;box-shadow:0 .25em #100f24}
+.su-table .su-players li{position:absolute;width:17vw;transform:translate(-50%,-50%);transform-origin:0 0;font-size:min(1.55vw,2.56vh);line-height:1.18;gap:.15em .65em;padding:.42em .68em;border-radius:.85em;border:2px solid #ffffff32;background:#181931;box-shadow:0 .25em #100f24}
 .su-table .su-players li>span:not(.ek-seat-pulse){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .su-table .ek-seat{width:2.45em;border-color:var(--ink)}
 .su-table .ek-seat b{background:var(--ink)}
-.su-table .su-players .active{animation:none;background:var(--gold);border-color:#fff4b6;box-shadow:0 .25em #b9612d,0 0 1.6em #ffb23e42}
+.su-table .su-players .active{background:var(--gold);border-color:#fff4b6;box-shadow:0 .25em #b9612d,0 0 1.6em #ffb23e42}
 .su-table .su-players .active:after{content:"";position:absolute;left:50%;bottom:-.91em;transform:translateX(-50%);border:.5em solid transparent;border-top:.55em solid var(--gold);border-bottom:0}
 .su-table .su-players .active[data-row=bottom]:after{top:-.62em;bottom:auto;transform:translateX(-50%) rotate(180deg)}
 .su-table .su-players li[data-hit=true]{background:#972d1d;color:#fff5d9;box-shadow:0 0 2em #ff711caa;border-color:#ff9856}
 .su-players li[data-hit=true]>b{color:#ffe2ac}
 .ek-strike{position:absolute;right:-.3em;bottom:-.55em;display:flex;align-items:center;gap:.05em;border:2px solid #ffdb89;border-radius:12px;background:#591307;color:#ffdb71;font-size:1.35em;padding:0 .32em}
 .ek-bolt{width:1em;height:1.35em;color:#ffd761;flex:none}
+
+/* Seat reactions live on the player tile so the name moves with the impact. */
+.su-table .su-players li:is([data-effect=fuse],[data-effect=pull],[data-effect=flip],[data-effect=save],[data-effect=revive],[data-effect=block]){
+  background:var(--surface);color:#fff9e6;border-color:var(--rim);box-shadow:0 .22em #100e23,0 0 1.35em var(--glow);z-index:1
+}
+.su-players li[data-effect=fuse]{--surface:#9c2620;--rim:#ffca5d;--glow:#ff551bc9}
+.su-players li:is([data-effect=pull],[data-effect=flip]){--surface:#47177c;--rim:#9df8ff;--glow:#9460ff}
+.su-players li:is([data-effect=save],[data-effect=revive],[data-effect=block]){--surface:#0d5449;--rim:#a4ffac;--glow:#38eaaf75}
+.su-table .su-players li[data-effect]>b{color:var(--rim,currentColor)}
+.su-table .su-players li[data-effect].active:after{border-top-color:var(--rim,var(--gold))}
+.su-table .su-players li:is([data-effect=fuse],[data-effect=save],[data-effect=revive],[data-effect=block]){padding-right:2.1em}
+.ek-lit,.ek-saved,.ek-zap{position:absolute;right:-.55em;width:2.85em;top:50%;translate:0 -50%;rotate:10deg;filter:drop-shadow(0 .18em .02em #19082999)}
+.ek-saved{width:2.5em;rotate:9deg}
+.ek-zap{right:30%;opacity:0;color:#fff79d}
+.ek-zap .ek-bolt{width:135%;height:auto}
+.ek-shards{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.ek-shards i{position:absolute;rotate:var(--angle);width:.39em;height:1.1em;background:#ffcc54;box-shadow:0 0 .5em #f62;opacity:0}
+.ek-shards i:nth-child(3n){background:#fff9d4;width:.8em;height:.8em}
+.ek-shards i:nth-child(3n+1){background:#ff6e23}
+[data-effect=collapse] .ek-shards i{background:#cafaff;box-shadow:0 0 .5em #9154ff}
+.su-hand button:is([data-hazard=true],[data-rescue=true]) .su-card{outline:3px solid var(--halo);box-shadow:0 0 16px var(--halo)}
+.su-hand button[data-hazard=true]{--halo:#ff6541;z-index:1}
+.su-hand button[data-rescue=true]{--halo:#9cff97;z-index:1}
+@media(prefers-reduced-motion:no-preference){
+  .su-players [data-effect=fuse],.su-hand button[data-hazard=true] .su-card{animation:ek-rattle .38s ease-in-out 3}
+  .ek-ember{transform-origin:65px 22px;animation:ek-twinkle .52s ease-in-out infinite alternate}
+  .su-players [data-effect=pull]{animation:ek-warp 2.36s ease-in both}
+  .su-players [data-effect=flip] .ek-seat{animation:ek-roll .8s ease-out}
+  .su-players :is([data-effect=save],[data-effect=block],[data-effect=revive]),.su-hand button[data-rescue=true] .su-card{animation:ek-spring .55s ease-out}
+  .ek-saved{animation:ek-shock .48s ease-out}
+  .su-players li:is([data-effect=blast],[data-effect=collapse]){animation:ek-scorch 1.45s ease-out both;z-index:2}
+  .su-players li[data-effect=collapse]{animation-name:ek-vanish}
+  .ek-shards i{animation:ek-scatter .86s ease-out both}
+  [data-effect=collapse] .ek-shards i{animation-direction:reverse;animation-duration:.48s}
+  .su-players [data-effect=catch]{animation:ek-spring .45s var(--arrival)}
+  .su-players [data-effect=catch] .ek-seat-pulse{animation-delay:var(--arrival);animation-iteration-count:1}
+  .su-players [data-effect=send]{animation:ek-release .46s ease-out}
+  .su-players :is([data-effect=cancel],[data-effect=strike]){animation:ek-rattle .37s .13s ease-out 2}
+  .ek-zap{animation:ek-thunder .52s ease-out both}
+  @keyframes ek-thunder{0%{scale:2;opacity:0}28%{scale:1;opacity:1}62%{opacity:1}100%{scale:.6;opacity:0}}
+  @keyframes ek-release{40%{scale:.9 1.08;rotate:-2deg}}
+  @keyframes ek-roll{from{rotate:y -360deg}}
+  @keyframes ek-rattle{15%,65%{translate:-.16em;rotate:-2deg}40%,80%{translate:.16em;rotate:2deg}}
+  @keyframes ek-twinkle{to{scale:.68;rotate:40deg}}
+  @keyframes ek-spring{25%{scale:1.07 1.15}53%{scale:.97 .92}75%{scale:1.02 1.05}}
+  @keyframes ek-warp{55%{scale:1.04 .83;rotate:-3deg}80%{scale:.88 1.15;rotate:4deg}100%{scale:.85;rotate:-4deg}}
+  @keyframes ek-scatter{0%{transform:translateY(0);opacity:0}12%,55%{opacity:1}100%{transform:translateY(var(--range)) rotate(150deg);opacity:0}}
+  @keyframes ek-scorch{
+    0%,32%{opacity:1;filter:none;background:#a62e1b;color:white;border-color:#ffda72;box-shadow:0 0 2em #ff6b21}
+    12%{scale:1.08 1.16;rotate:-4deg}
+    24%{scale:.95;rotate:4deg}
+    48%{scale:1;rotate:-2deg;opacity:1;filter:grayscale(.4)}
+  }
+  @keyframes ek-vanish{
+    0%{scale:.85;rotate:-4deg;opacity:1;filter:none;background:#47177c;border-color:#9df8ff}
+    30%,45%{scale:0;rotate:260deg;opacity:0}
+    46%{scale:.45;rotate:0deg;opacity:0}
+    75%{scale:1.05;opacity:.84}
+  }
+}
 .su-table .su-fan>i{background:#191b3655;border-color:#c2c7ff77}
 .su-table .ek-risk b,.su-table .ek-next>span{background:radial-gradient(closest-side,#202042 86%,transparent 89%),conic-gradient(#ffad57 var(--risk,0%),#c2c7ff44 0)}
 [data-game=exploding-kittens] .su-table h2{font:400 min(3.5vw,5.45vh)/1.15 Bowlby,Impact,sans-serif;letter-spacing:-.025em;max-width:62vw;text-shadow:0 .08em #141326}

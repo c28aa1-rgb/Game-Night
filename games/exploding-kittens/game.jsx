@@ -92,7 +92,9 @@ function DiscardPile({ s }) {
 }
 
 function Hand({ s, picked, tap, multiple = false }) {
-  const types = order.filter(type => s.hand.some(c => c.type === type));
+  // Keep both reactions visible even if the hand scrolls to several rows.
+  const first = s.hazard ? [s.hazard, s.rescue].filter(Boolean) : [];
+  const types = [...first, ...order.filter(type => !first.includes(type))].filter(type => s.hand.some(c => c.type === type));
   const columns = Math.min(4, types.length);
   return <><div className="su-count">Your hand <b>{count(s.hand.length, "card")}</b></div><div className="su-hand" role="group" aria-label="Your hand">{types.map((type,i) => {
     const center = (Math.min(columns,types.length - Math.floor(i/columns)*columns)-1)/2;
@@ -102,6 +104,7 @@ function Hand({ s, picked, tap, multiple = false }) {
     const selected = stack.filter(card => picked.includes(card.id)).length;
     const total = stack.length;
     return <button key={type} style={{'--angle':offset*4+'deg','--rise':offset**2*3+'px','--wide':tilt*3+'deg','--arc':tilt**2*1.45+'px'}}
+      data-hazard={type === s.hazard} data-rescue={type === s.rescue}
       data-fresh={s.receipt?.type === type} aria-pressed={selected > 0} className={total > 1 ? 'stack' : ''}
       aria-label={cards[type].name + ', ' + total + ' held, ' + selected + ' selected'}
       onClick={() => {buzz([12],[0]); multiple ? tap(stack, selected) : tap(stack[0].id);}}>

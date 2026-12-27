@@ -20,20 +20,81 @@ export function Attack({ s }) {
   </div>;
 }
 
+// Use the public event recipient, not the turn owner. Intercepts, Barking
+// Kittens and Armageddon can all hit someone other than the active player.
+function reaction(s, id) {
+  const e = s.event;
+  if (!e) return;
+  if (e.kind === 'cap') return e.on === id ? 'cancel' : undefined;
+  if (s.phase === 'react') return;
+  if (e.id === id) {
+    if (e.kind === 'danger') return e.move === 'implode' ? 'pull' : 'fuse';
+    if (e.kind === 'burst') return e.move === 'implode' ? 'collapse' : 'blast';
+    if (e.kind === 'flipped') return 'flip';
+    if (e.kind === 'tap') return 'save';
+    if (e.kind === 'hidden') return 'send';
+    if (['draw','given','blocked','five'].includes(e.kind) || e.shielded || (e.kind === 'three' && e.found)) return 'catch';
+  }
+  if (e.victim === id) return 'save';
+  if (e.revived === id) return 'revive';
+  if (e.winner === id) return 'prize';
+  if ((e.kind === 'dared' && e.target === id) ||
+      (e.kind === 'play' && ['personal','deadAttack'].includes(e.move) && s.attacked && s.active === id)) return 'strike';
+  if (e.target === id) {
+    if (e.kind === 'blocked') return 'block';
+    if (e.kind === 'given' || (e.kind === 'three' && e.found)) return 'send';
+    return 'target';
+  }
+}
+
+const status = {fuse:'In danger!', pull:'Imploding!', flip:'Face up', save:'Defused!', revive:'Revived!', prize:'Godcat!', block:'Blocked!'};
+
+function Fuse() {
+  return <svg className="ek-lit" viewBox="0 0 90 100" aria-hidden="true">
+    <g stroke="#1a1026" strokeWidth="5" strokeLinejoin="round">
+      <path d="M44 41Q27 3 65 20" fill="none" strokeWidth="9"/>
+      <path d="M44 41Q27 3 65 20" fill="none" stroke="#ffce6e"/>
+      <path fill="#30223d" d="M24 45l-2-12 24-6 4 12Q70 45 70 67A32 32 0 1 1 24 45Z"/>
+      <path d="M14 65q2-11 12-14" stroke="#fff6d9" strokeLinecap="round" fill="none"/>
+      <path d="M38 52l6 18m2 9v.3" stroke="#ffda65" strokeWidth="7" strokeLinecap="round"/>
+    </g>
+    <g className="ek-ember">
+      <path fill="#ffe469" stroke="#fa601a" strokeWidth="4" d="M65 1l5 13 15-3-10 11 10 12-15-4-5 13-5-14-14 4 10-11-10-12 14 4Z"/>
+      <circle cx="65" cy="22" r="6" fill="#fff"/>
+    </g>
+  </svg>;
+}
+
+function SeatEffect({ effect }) {
+  if (effect === 'fuse') return <Fuse/>;
+  if (['save','revive','block'].includes(effect)) return <svg className="ek-saved" viewBox="0 0 64 72" aria-hidden="true">
+    <path fill="#1a7757" stroke="#bcffab" strokeWidth="5" d="M32 4Q48 13 60 13V31Q60 55 32 68Q4 55 4 31V13Q17 13 32 4Z"/>
+    <path d="M17 34l10 10 20-22" fill="none" stroke="#fff9d8" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>;
+  if (effect === 'blast' || effect === 'collapse') return <div className="ek-shards" aria-hidden="true">
+    {Array.from({length:16}, (_,i) => <i key={i} style={{'--angle':(i*22.5+12)+'deg', '--range':(4 + i%4 * 1.8)+'em'}}/>)}
+  </div>;
+  if (effect === 'strike') return <div className="ek-zap"><Bolt/></div>;
+}
+
 export function Players({ s }) {
   return <ol className="su-players" aria-label="Players">{s.ids.map((id,i) => {
     const out = s.out.includes(id);
     const active = id === (s.hider || s.active) && !out;
-    const hit = id === s.active && s.attacked && !out;
     const [x,y] = seatPoint(s.ids,id);
-    const style = { left: x+'%', top: y+'%' };
-    const revived = s.event?.revived === id;
-    const target = s.event?.victim || s.event?.target;
-    const pulse = revived || s.event?.winner === id || (target === id && s.phase !== 'react');
-    return <li key={id} className={out ? 'out' : active ? 'active' : ''} style={style} data-row={y < 50 ? 'top' : 'bottom'} data-hit={hit}>
-      {pulse && <span key={s.event.n} className="ek-seat-pulse" data-good={revived || s.event.winner===id} aria-hidden="true"/>}
-      <Seat index={i}/><span>{nameOf(s, id)}</span>
-      <b>{out ? 'Out' : s.held[id] + (s.held[id] === 1 ? ' card' : ' cards')}</b>
+    const effect = reaction(s,id);
+    const hit = id === s.active && s.attacked && !out && !status[effect];
+    const style = { left: x+'%', top: y+'%', '--arrival': s.event?.bottom ? '1.44s' : '.67s' };
+    // Restart impacts on consecutive plays, without replaying them for
+    // timer ticks or when another player reconnects.
+    return <li key={effect ? id + ':' + s.event.n : id} className={out ? 'out' : active ? 'active' : ''} style={style}
+      data-row={y < 50 ? 'top' : 'bottom'} data-hit={hit} data-effect={effect}>
+      {effect && <SeatEffect effect={effect}/>}
+      {['target','strike','prize','catch','revive'].includes(effect) &&
+        <span className="ek-seat-pulse" data-good={['prize','catch','revive'].includes(effect)} aria-hidden="true"/>}
+      <Seat index={i} out={out}/>
+      <span>{nameOf(s, id)}</span>
+      <b>{out ? 'Out' : status[effect] || s.held[id] + (s.held[id] === 1 ? ' card' : ' cards')}</b>
       {hit && <strong className="ek-strike" key={s.turns}><Bolt/>×{s.turns}</strong>}
     </li>;
   })}</ol>;
