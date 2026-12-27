@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
 
-export { React, AnimatePresence, motion, useEffect, useMemo, useRef, useState };
+export { React, useEffect, useRef, useState };
 
 export const POSITIONS = 61;
 export const MIDPOINT = 30;
@@ -47,91 +46,84 @@ function wrappedSegments(start, end) {
   return [[start, end]];
 }
 
-function WrappedBand({ start, end, className }) {
-  return wrappedSegments(start, end).map(([from, to], index) => (
-    <path key={`${className}-${from}-${to}-${index}`} className={className} d={sectorPath(from, to)} />
-  ));
+export function Mascot({ team }) {
+  return <img className="mascot" alt="" draggable={false} src={team === 0 ? '/wavelength/sun.svg' : '/wavelength/sprout.svg'} />;
 }
 
-function labelPoint(index) { return pointFor(index, 262); }
-function needleRotation(index) { return -90 + (180 * index) / (POSITIONS - 1); }
-function cleanLabel(value, fallback) { return String(value || fallback).slice(0, 28); }
-
-function ScoreNumber({ index, value }) {
-  const p = labelPoint(wrappedIndex(index));
-  return <text className="wheel__score-number" x={p.x} y={p.y + 7}>{value}</text>;
+export function Ends({ prompt }) {
+  return <div className="ends"><strong>{prompt.low}</strong><strong>{prompt.high}</strong></div>;
 }
 
-/**
- * An original physical-dial interpretation: a cream tabletop body, scoring
- * windows, a movable shield, and a brass pivot needle. The interaction is
- * still driven by the server's discrete marker index.
- */
-export function SpectrumArc({ markerIndex = MIDPOINT, targetIndex = null, className = '', privateView = false, lowLabel, highLabel }) {
-  const showTarget = Number.isInteger(targetIndex);
-  const hasRevealed = useRef(false);
-  const rotation = needleRotation(markerIndex);
-  const left = cleanLabel(lowLabel, 'LOW');
-  const right = cleanLabel(highLabel, 'HIGH');
-  const target = targetIndex ?? MIDPOINT;
-  const shieldInitial = hasRevealed.current ? { rotate: 180, opacity: 1 } : { rotate: -8, opacity: 0 };
+const bands = [
+  [-7.5,-4.5,2,'#48d8ca'],[-4.5,-1.5,3,'#ffcf49'],[-1.5,1.5,4,'#ff7448'],
+  [1.5,4.5,3,'#ffcf49'],[4.5,7.5,2,'#48d8ca']
+];
 
-  useEffect(() => {
-    if (showTarget) hasRevealed.current = true;
-  }, [showTarget]);
+function Target({ target }) {
+  // Half-notch boundaries match pointsFor, including split zones at 0 and 60.
+  return <g className="wheel__target">{bands.map(([a,b,score,color]) =>
+    <g key={a}>{wrappedSegments(target+a,target+b).map(([from,to]) =>
+      <path key={from} d={sectorPath(from,to,360,104)} fill={color} stroke="#241d3c" strokeWidth="3"/>)}</g>)}</g>;
+}
 
-  return (
-    <svg className={`spectrum ${className}`} viewBox="0 0 1000 720" role="img"
-      aria-label={showTarget ? 'Spectrum target revealed' : `Guess needle at position ${markerIndex + 1} of ${POSITIONS}`}>
-      <defs>
-        <linearGradient id="shieldFace" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#456f91" /><stop offset="1" stopColor="#274f70" /></linearGradient>
-        <clipPath id="wheelStageClip"><path d={sectorPath(0, POSITIONS - 1, 406, 0)} /></clipPath>
-      </defs>
+function Scores({ target }) {
+  return bands.map(([a,b,value]) => {
+    const index = wrappedIndex(target+(a+b)/2);
+    const p = pointFor(index,308);
+    return <text key={a} className="wheel__score-number" x={p.x} y={Math.min(p.y,551)}>{value}</text>;
+  });
+}
 
-      <path className="wheel__track" d={arcPath(0, POSITIONS - 1, RADIUS)} />
+const Face = React.memo(function Face() {
+  return <>
+    <defs>
+      <radialGradient id="disc" cx=".5" cy="1" r=".64">
+        <stop stopColor="#20162f"/><stop offset=".62" stopColor="#493562"/><stop offset="1" stopColor="#251e40"/>
+      </radialGradient>
+      <linearGradient id="rim"><stop stopColor="#ffedbb"/><stop offset=".5" stopColor="#fff9eb"/><stop offset="1" stopColor="#ffdc99"/></linearGradient>
+      <clipPath id="opening"><path d={sectorPath(0,60,364,0)}/></clipPath>
+    </defs>
+    <path d="M27 573a473 473 0 0 1 946 0v19q0 16-17 16H44q-17 0-17-16Z" fill="#715073" stroke="#231b39" strokeWidth="9"/>
+    <path d="M27 570a473 473 0 0 1 946 0v10q0 11-11 11H38q-11 0-11-11Z" fill="url(#rim)" stroke="#231b39" strokeWidth="9"/>
+    <path d={sectorPath(0,60,449,0)} fill="#251d3c" stroke="#231b39" strokeWidth="8"/>
+    {['#33aba9','#4dd0ba','#9dddd0','#ffcf43','#ffa243','#ff7440','#f1514f'].map((ink,i) =>
+      <path key={i} d={sectorPath(i*60/7,(i+1)*60/7,444,400)} fill={ink}/>)}
+    <path d={sectorPath(0,60,365,0)} fill="url(#disc)"/>
+    {Array.from({length:POSITIONS},(_,i)=>{
+      const a=pointFor(i, i%5 === 0 ? 432 : 395), b=pointFor(i,i%5===0 ? 365 : 381);
+      return <path key={i} d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke={i%5===0 ? '#fff6dc' : '#d6cde8'} strokeWidth={i%5===0 ? 6:2.8} strokeLinecap="round"/>;
+    })}
+    {Array.from({length:13},(_,i)=><path key={i} d={arcPath(0,60,110+i*20)} stroke="#f7d8ff" strokeOpacity=".085" strokeWidth="2" fill="none"/>)}
+    <path d={arcPath(0,60,345)} stroke="#a48aba" strokeWidth="3" strokeDasharray="3 13" fill="none"/>
+    <path d="M53 571H947" stroke="#231b39" strokeWidth="7"/>
+    {[55,945].map(x=><g key={x}><circle cx={x} cy="553" r="9" stroke="#231b39" strokeWidth="3" fill="#cea16a"/><path d={`M${x-6} 557l12-8`} stroke="#251c39" strokeWidth="3"/></g>)}
+  </>;
+});
 
-      {Array.from({ length: 25 }, (_, i) => i * 2 + 6).map((index) => {
-        const a = pointFor(index, 402); const b = pointFor(index, index % 10 === 0 ? 383 : 391);
-        return <path className="wheel__tick" key={index} d={`M ${a.x} ${a.y} L ${b.x} ${b.y}`} />;
-      })}
-
-      <AnimatePresence initial={false}>
-        {showTarget && <motion.g key={`target-${target}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .2, ease: 'easeOut' }}>
-          <WrappedBand className="wheel__band wheel__band--two" start={target - 8} end={target - 4.5} />
-          <WrappedBand className="wheel__band wheel__band--three" start={target - 4.5} end={target - 1.8} />
-          <WrappedBand className="wheel__band wheel__band--four" start={target - 1.8} end={target + 1.8} />
-          <WrappedBand className="wheel__band wheel__band--three" start={target + 1.8} end={target + 4.5} />
-          <WrappedBand className="wheel__band wheel__band--two" start={target + 4.5} end={target + 8} />
-          <ScoreNumber index={target - 6.25} value="2" /><ScoreNumber index={target - 3.15} value="3" />
-          <ScoreNumber index={target} value="4" /><ScoreNumber index={target + 3.15} value="3" /><ScoreNumber index={target + 6.25} value="2" />
-        </motion.g>}
-      </AnimatePresence>
-
-      <g clipPath="url(#wheelStageClip)">
-        <AnimatePresence initial={false}>
-          {!showTarget && <motion.g key="shield" className="wheel__shield" initial={shieldInitial} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 180, opacity: 1 }} transition={{ duration: 1.06, ease: [0.22, 0.78, 0.18, 1] }} style={{ originX: .5, originY: 1 }}>
-          <path className="wheel__shield-panel" d={sectorPath(0, POSITIONS - 1, 404, 132)} />
-          <path className="wheel__shield-arc" d={arcPath(4, POSITIONS - 5, 365)} />
-          <text x="500" y="317">SECRET TARGET</text><text x="500" y="343">SEALED FOR THE CLUE-GIVER</text>
-          </motion.g>}
-        </AnimatePresence>
-      </g>
-
-      <motion.g className="wheel__needle" initial={false} animate={{ rotate: rotation }} style={{ originX: .5, originY: 1 }} transition={{ type: 'spring', stiffness: 310, damping: 27, mass: .9 }}>
-        <path d="M 500 569 L 494 178 L 506 178 Z" />
-        <path className="wheel__needle-highlight" d="M 500 550 L 498 196 L 502 196 Z" />
-        <circle cx="500" cy="570" r=".1" fill="transparent" />
-      </motion.g>
-      <circle className="wheel__pivot-shadow" cx="500" cy="570" r="34" />
-      <circle className="wheel__pivot" cx="500" cy="570" r="27" /><circle className="wheel__pivot-cap" cx="500" cy="570" r="10" />
-
-      <g className="wheel__cards"><rect x="80" y="626" width="352" height="68" rx="6" /><rect x="568" y="626" width="352" height="68" rx="6" />
-        <text x="104" y="652">{left}</text><text x="104" y="676">LEFT END</text>
-        <text x="896" y="652" textAnchor="end">{right}</text><text x="896" y="676" textAnchor="end">RIGHT END</text>
-      </g>
-      {privateView && <text className="wheel__private" x="500" y="606">CLUE-GIVER PHONE · KEEP THIS SCREEN PRIVATE</text>}
-    </svg>
-  );
+export function SpectrumArc({ markerIndex = MIDPOINT, targetIndex = null, privateView = false, demo = false }) {
+  const shown = Number.isInteger(targetIndex);
+  const angle = -90 + 180*markerIndex/SPECTRUM_SPAN;
+  return <svg className="spectrum" viewBox="0 86 1000 571" role="img"
+    aria-label={shown ? `Target at position ${targetIndex + 1} of ${POSITIONS}` : `Dial at position ${markerIndex + 1} of ${POSITIONS}`}>
+    <Face/>
+    {shown && <g clipPath="url(#opening)">
+      <g className={privateView ? '' : 'sweep'}><Target target={targetIndex}/></g>
+    </g>}
+    <g className={'needle'+(demo ? ' demo' : '')} style={{transform:`rotate(${angle}deg)`}}>
+      {privateView ? <path d="M486 155L500 134L514 155L500 205Z" fill="#fff8dc" stroke="#211a39" strokeWidth="5"/> :
+      <><path d="M485 572L493 155L500 134L507 155L515 572Z" fill="#fff8dc" stroke="#211a39" strokeWidth="5" strokeLinejoin="round"/>
+      <path d="M494 552L500 183L506 552Z" fill="#ff6140"/></>}
+      <circle cx="500" cy="161" r="10" stroke="#211a39" strokeWidth="4" fill="#ff6a43"/>
+    </g>
+    {shown && <g className={privateView ? '' : 'dial-numbers'}><Scores target={targetIndex}/></g>}
+    <g stroke="#231b39" strokeWidth="7">
+      <circle cx="500" cy="570" r="78" fill="#ffdd96"/>
+      <circle cx="500" cy="570" r="63" fill="#241c3d"/>
+      <circle cx="500" cy="570" r="53" stroke="#fff3ce" strokeWidth="6" strokeDasharray="3 8"/>
+      <circle cx="500" cy="570" r="41" fill="#ff7041"/>
+      <path d="M472 564Q480 536 512 545" stroke="#ffb45a" strokeWidth="8" strokeLinecap="round" fill="none"/>
+    </g>
+  </svg>;
 }
 
 export function useRoomSocket(onState) {
@@ -158,5 +150,5 @@ export function useRoomSocket(onState) {
 }
 
 export function readRoomFromUrl() { return new URLSearchParams(window.location.search).get('room')?.toUpperCase() || ''; }
-export function teamName(team) { return `TEAM ${Number(team) + 1}`; }
-export function scoreWords(points) { return points === 4 ? 'DEAD CENTER' : points === 3 ? 'CLOSE READ' : points === 2 ? 'IN THE WINDOW' : 'JUST OUTSIDE'; }
+export function teamName(team) { return `Team ${Number(team) + 1}`; }
+export function scoreWords(points) { return points === 4 ? 'Bullseye!' : points === 3 ? 'So close!' : points === 2 ? 'On the board!' : 'Missed it!'; }

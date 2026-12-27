@@ -97,13 +97,24 @@ window.WavelengthSFX = (() => {
       tone(notes[step], 0, .3, .05, 'triangle');
       tone(notes[step] * 1.5, .075, .38, .035, 'sine');
     },
-    tick() {
+    tick(notch) {
       if (!live()) return;
       const now = ctx.currentTime;
       if (now - lastTickAt < .045) return;
       lastTickAt = now;
       click(0, .021, 2100);
-      tone(1046.5, 0, .055, .019, 'triangle');
+      tone(620 * 2 ** (notch / 60), 0, .055, .019, 'triangle');
+    },
+    lock() {
+      if (!live()) return;
+      click(0,.055,950);
+      tone(130.81,0,.27,.085,'triangle');
+      // Accelerating ratchet as the cover slides away.
+      for (let n = 0; n < 9; n++) {
+        const delay = .08 + n * .15 - n*n * .006;
+        click(delay,.02,1100 + 150*n);
+        tone(261.63 * 2 ** (n/8),delay,.09,.016,'sine');
+      }
     },
     reveal(points) {
       if (!live()) return;

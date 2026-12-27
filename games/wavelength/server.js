@@ -173,13 +173,17 @@ function removePlayer(room, player) {
   broadcast(room);
 }
 
+function broadcastBoard(room) {
+  room.lastTouched = Date.now();
+  nsp.to(`room:${room.code}`).emit('state', publicState(room));
+}
+
 function broadcast(room) {
   if (!room.players.some(p => p.id === room.hostId && p.socketId)) {
     room.hostId = room.players.find(p => p.socketId)?.id || null;
   }
   roomControls.publish(nsp, room, 'The seat will open for a replacement phone.');
-  room.lastTouched = Date.now();
-  nsp.to(`room:${room.code}`).emit('state', publicState(room));
+  broadcastBoard(room);
   room.teams.forEach((team) => {
     PHONE_ROLES.forEach((role) => {
       const session = team[role];
@@ -204,6 +208,17 @@ function drawPrompt(room) {
 function beginTurn(room) {
   drawPrompt(room);
   room.phase = 'clue';
+}
+
+// The drag control sends an absolute notch. Keep nudges for older phones.
+function markerPosition(current, payload) {
+  if (!payload) return null;
+  const { index, delta } = payload;
+  if (index !== undefined) {
+    return Number.isInteger(index) && index >= 0 && index < POSITIONS ? index : null;
+  }
+  if (delta !== -1 && delta !== 1) return null;
+  return Math.max(0, Math.min(POSITIONS - 1, current + delta));
 }
 
 function pointsFor(marker, target) {
@@ -409,10 +424,12 @@ nsp.on('connection', (socket) => {
   socket.on('move_marker', (payload = {}, ack) => {
     const target = room(); const session = target && phone(target, ack);
     if (!session || target.phase !== 'guess' || session.team !== target.activeTeam) return ack?.({ error: 'Only the guessing team can move the marker.' });
-    const delta = Number(payload.delta);
-    if (delta !== -1 && delta !== 1) return ack?.({ error: 'Move one notch at a time.' });
-    target.markerIndex = Math.max(0, Math.min(POSITIONS - 1, target.markerIndex + delta));
-    broadcast(target); ack?.({ ok: true, markerIndex: target.markerIndex });
+    const index = markerPosition(target.markerIndex, payload);
+    if (index === null) return ack?.({ error: 'Choose a position on the dial.' });
+    target.markerIndex = index;
+    // Tuning never changes the roster or the private clues.
+    broadcastBoard(target);
+    ack?.({ ok: true, markerIndex: target.markerIndex });
   });
 
   socket.on('lock_guess', (payload = {}, ack) => {
@@ -466,5 +483,5 @@ setInterval(() => {
 
 module.exports = {
   onListen() { console.log(`  \u00b7 Wavelength   ${BASE}`); },
-  _test: { PROMPTS, drawPrompt, activeSession, newRoom, pointsFor, privateState, publicState, resetRoom },
+  _test: { markerPosition, advance, PROMPTS, drawPrompt, activeSession, newRoom, pointsFor, privateState, publicState, resetRoom },
 };

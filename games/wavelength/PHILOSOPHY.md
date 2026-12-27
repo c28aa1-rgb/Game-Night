@@ -1,9 +1,9 @@
-# Spectral Assembly
+# Wavelength
 
-Spectral Assembly treats colour as a field of measurement rather than a surface treatment. Bands of light are layered with the patience of a laboratory exposure: each one has a distinct pressure, edge, and interval, and together they describe an invisible reading. The work is meticulously constructed so that its most vivid gestures still feel calibrated rather than decorative.
+The TV is a shared radio dial. The phone changes hands, moving from a private clue to a live tuner.
 
-Form behaves like a precision instrument. Broad arcs carry the visual weight while fine ticks, rails, and markers record the human act of choosing. Space is dark enough to make the chromatic signal legible; empty regions are not absence but a carefully controlled chamber around the event. Every alignment should feel like the product of deep expertise and repeated measurement.
-
-Colour moves from nocturnal housing through mineral teal, signal amber, warm coral, and faded violet. It is never applied as a generic accent. Each colour has a role in the assembly: orientation, intensity, confirmation, or residual afterimage. Texture stays restrained -- paper grain, phosphor bloom, and faint registration drift -- so the physical craft is felt without clouding the measurement.
-
-Typography is an instrument label beside a large collective gesture. Wide display forms name the event; monospaced captions specify its conditions; nothing explains what the composition can make clear through rhythm and scale. The finished surface should look painstakingly refined, as though every gap, arc, and quiet calibration mark has been considered by someone at the top of their field.
+- Keep the prompt ends, needle and team scores readable across the room. Team 1 has an orange score panel and a sun mascot. Team 2 has a teal mascot with glasses.
+- Show the target only after the clue giver asks to see it. Hide it before the phone changes hands and whenever the app goes into the background.
+- Let players drag for big changes and tap or hold for small ones. Each of the 61 positions corresponds to a tick on the dial.
+- Keep the needle still when the target opens. The scoring bands wrap at the two bottom corners. Their boundaries fall halfway between ticks so a guess always has a clear score.
+- Let the score land on the TV before enabling the next round. Keep sound on the TV and use text and shapes alongside color for every result.

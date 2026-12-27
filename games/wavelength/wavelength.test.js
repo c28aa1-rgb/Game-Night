@@ -28,11 +28,13 @@ test('one phone per team shows the target only until the clue is given', () => {
   assert.equal(privateState(room, mine).canSkip, true);
   assert.equal(privateState(room, theirs).targetIndex, null);
   assert.equal(privateState(room, theirs).canSkip, false);
+  assert.equal(publicState(room).reveal, null);
   assert.equal(publicState(room).teams[0].connected, true);
   assert.equal(room.players.length, 2);
 
   // Passed to the guessers: the same phone moves the marker but no longer has the target.
   room.phase = 'guess';
+  assert.equal(publicState(room).reveal, null);
   assert.equal(privateState(room, mine).targetIndex, null);
   assert.equal(privateState(room, mine).canMove, true);
   assert.equal(privateState(room, theirs).canMove, false);
@@ -73,4 +75,53 @@ test('the 64 prompt pairs fit the dial and cycle without repeats', () => {
   assert.equal(seen.size, PROMPTS.length);
   drawPrompt(room);
   assert.equal(room.usedPrompts.size, 1);
+});
+
+test('the tuner accepts every notch and keeps single-step controls within the dial', () => {
+  const { markerPosition } = wavelength._test;
+  for (let index = 0; index <= 60; index++) {
+    assert.equal(markerPosition(30, { index }), index);
+  }
+  assert.equal(markerPosition(0, { delta: -1 }), 0);
+  assert.equal(markerPosition(60, { delta: 1 }), 60);
+  assert.equal(markerPosition(30, { delta: -1 }), 29);
+  assert.equal(markerPosition(30, { delta: 1 }), 31);
+  for (const payload of [null, {}, { delta: 4 }, { index: -1 }, { index: 61 }, { index: 1.5 }, { index: '8' }]) {
+    assert.equal(markerPosition(30, payload), null);
+  }
+});
+
+test('the dial awards points at the edges of each colored band', () => {
+  for (const target of [0, 1, 30, 59, 60]) {
+    for (const direction of [-1, 1]) {
+      [4, 4, 3, 3, 3, 2, 2, 2, 0].forEach((expected, offset) => {
+        const marker = (target + offset * direction + 60) % 60;
+        assert.equal(pointsFor(marker, target).points, expected);
+      });
+    }
+  }
+});
+
+test('both teams get a tiebreak turn before declaring a winner', () => {
+  const { advance } = wavelength._test;
+  const room = newRoom();
+  room.phase = 'reveal';
+  room.turn = room.roundCount;
+  room.activeTeam = 0;
+  room.scores = [4, 4];
+  advance(room);
+  assert.equal(room.tiebreakTurnsRemaining, 2);
+  assert.equal(room.activeTeam, 1);
+  assert.equal(room.phase, 'clue');
+  room.phase = 'reveal';
+  room.scores[1] += 3;
+  advance(room);
+  assert.equal(room.tiebreakTurnsRemaining, 1);
+  assert.equal(room.activeTeam, 0);
+  assert.equal(room.phase, 'clue');
+  assert.equal(publicState(room).winner, null);
+  room.phase = 'reveal';
+  advance(room);
+  assert.equal(room.phase, 'game_over');
+  assert.equal(publicState(room).winner, 1);
 });
