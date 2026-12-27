@@ -103,7 +103,6 @@
     <div class="panel-view" id="clueView" hidden>
       <p class="readout" id="clueLabel">First clue</p>
       <p class="lead" id="clueLead">Say one word out loud. Then open the board.</p>
-      <ul class="roster roster--tight" id="clueRoster"></ul>
       <button class="btn btn--go btn--block" type="button" id="openBtn">Start guessing</button>
     </div>
 
@@ -157,7 +156,6 @@
           <b class="coord" id="mineCoord">—</b>
         </span>
       </div>
-      <ul class="roster roster--tight" id="waitRoster"></ul>
     </div>
 
     <!-- Reveal -->
@@ -173,17 +171,16 @@
       <div class="pin-review" id="pinReview" hidden></div>
       <p class="gained figure" id="revealGained">+0</p>
       <p class="lead" id="revealLead">&nbsp;</p>
-      <ul class="roster roster--tight" id="revealRoster"></ul>
     </div>
 
     <!-- Over -->
     <div class="panel-view" id="overView" hidden>
       <p class="readout">Winner</p>
       <p class="display over__name" id="overWinner">—</p>
-      <ul class="roster roster--tight" id="overRoster"></ul>
     </div>
 
     <!-- Host controls, always within reach -->
+    <ul class="roster roster--tight" id="hostAttention" hidden></ul>
     <footer class="hostbar" id="hostBar" hidden>
       <button class="btn btn--ghost btn--small" type="button" id="skipBtn">Skip ahead</button>
       <button class="btn btn--ghost btn--small" type="button" id="resetBtn">New game</button>

@@ -373,10 +373,10 @@ function renderLobby() {
 
   el('guests-label').textContent = `Other players (${pub.players.length - 1})`;
   const guests = el('lobby-town').parentElement;
-  guests.hidden = pub.players.length === 1;
+  guests.hidden = !iAmHost() || pub.players.length === 1;
   if (guests.dataset.host !== pub.hostId) {
     guests.dataset.host = pub.hostId;
-    guests.open = !iAmHost();
+    guests.open = false;
   }
   el('lobby-town').innerHTML = pub.players
     .filter((player) => player.id !== mine.id)
@@ -530,11 +530,11 @@ function renderPlay() {
     case 'night_doctor':
       return quiet(EYES_GLYPH, 'Eyes closed', 'An officer is working. Keep them shut.');
     case 'morning':
-      return quiet(TALK_GLYPH, morningTitle(), 'Look up. The TV has the report.');
+      return quiet(TALK_GLYPH, 'Morning report', 'Watch the TV.');
     case 'discussion':
       return discussionQuiet();
     case 'elimination':
-      return quiet(TALK_GLYPH, eliminationTitle(), 'Watch the TV.');
+      return quiet(TALK_GLYPH, 'The verdict', 'Watch the TV.');
     case 'revenge':
       return quiet(TALK_GLYPH, 'Parting shot', `${pub.revengeBy?.name || 'Vigilante'} is naming someone.`);
     default:
@@ -549,20 +549,6 @@ function deadNote() {
     : mine.deathBy === 'revenge' ? 'Taken along by Vigilante.'
       : 'Voted out.';
   return `${how} You keep your phone, you lose your voice. No talking, no voting — just watching.`;
-}
-
-function morningTitle() {
-  const beat = pub.beat || {};
-  if (beat.kind === 'morning_hit') return `${beat.victim.name} was taken`;
-  return 'Nobody was taken';
-}
-
-function eliminationTitle() {
-  const beat = pub.beat || {};
-  if (beat.kind === 'vote_out') return `${beat.victim.name} was voted out`;
-  if (beat.kind === 'revenge_kill') return `${beat.victim.name} went too`;
-  if (beat.kind === 'revenge_none') return 'No one was named';
-  return 'No majority';
 }
 
 function discussionQuiet() {
@@ -781,9 +767,6 @@ function renderOver() {
   el('over-eyebrow').textContent = iWon ? 'You win' : 'You lose';
   el('over-line').textContent = priv?.roleLabel ? `You were the ${priv.roleLabel}.` : '';
 
-  el('over-town').innerHTML = winner.roster
-    .map((player) => townRow(player, player.roleLabel, player.team === 'mafia' ? 'is-hostile' : ''))
-    .join('');
 }
 
 // --- Clock -----------------------------------------------------------------

@@ -60,6 +60,8 @@ html, body { height: 100%; overflow: hidden; background: var(--night); overscrol
 .ph-map { position: absolute; inset: 0; background: var(--sea); }
 .ph-map__scroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
 .ph-map__inner { min-width: 100%; }
+.ph-map:not(.ph-pick__map) .ph-map__scroll { display: flex; flex-direction: column; }
+.ph-map__inner:not(.ph-pick__inner) { flex: none; margin-block: auto; }
 .ph-map__zoom { position: absolute; right: 10px; bottom: 10px; display: flex; border-radius: 99px; background: rgba(23,37,43,.85); padding: 3px; }
 .ph-map__zoom button { min-width: 44px; min-height: 36px; border: 0; border-radius: 99px; background: transparent; color: var(--paper); font-weight: 800; cursor: pointer; }
 .ph-map__zoom button[aria-pressed=true] { background: var(--paper); color: var(--ink); }

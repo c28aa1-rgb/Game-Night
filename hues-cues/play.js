@@ -311,7 +311,7 @@
   // -------------------------------------------------------------------------
 
   function roster(host, rows) {
-    host.replaceChildren(...rows.map(({ player, tag, done, active }) => {
+    host.replaceChildren(...rows.map(({ player, tag, active }) => {
       const li = document.createElement('li');
       li.style.setProperty('--tone', player.colour.hex);
       li.classList.toggle('is-off', !player.connected);
@@ -322,7 +322,7 @@
       name.className = 'who__name';
       name.textContent = player.name;
       const mark = document.createElement('span');
-      mark.className = `roster__tag${done ? ' is-in' : ''}`;
+      mark.className = 'roster__tag';
       mark.textContent = tag;
       li.append(dot, name, mark);
 
@@ -381,55 +381,6 @@
     return btn;
   }
 
-  /**
-   * The running order for this cycle — who has gone, who is up, who is next.
-   * Shown in the order they actually play, which reverses on the second clue.
-   */
-  function guessRows() {
-    const queue = state.guessQueue || [];
-    const waiting = new Set(state.waitingOn || []);
-    const active = state.activeGuesserId;
-
-    const ordered = queue.length
-      ? queue.map((id) => playerById(id)).filter(Boolean)
-      : state.players.filter((p) => p.id !== state.clueGiverId);
-
-    /*
-     * Outside the guessing phase there is no queue and nobody owes a pin, so
-     * the "has everyone gone?" test would mark the whole room as done. On the
-     * clue screen that read as "Pinned" beside people who had not been given
-     * the chance yet.
-     */
-    if (state.phase !== 'guess') {
-      return ordered.map((player) => ({
-        player,
-        done: false,
-        tag: player.connected ? 'Ready' : 'Away',
-      }));
-    }
-
-    /*
-     * Whether a pin is in comes from the pins, not from the queue. "Not still
-     * waiting" is not the same fact — somebody the host skipped is no longer
-     * waiting either, and reading that as Pinned told the room a pin had landed
-     * that never did.
-     */
-    const pinned = new Set((state.guesses?.[state.cycle - 1] || []).map((g) => g.playerId));
-
-    return ordered.map((player) => ({
-      player,
-      active: player.id === active,
-      done: pinned.has(player.id),
-      // The player who is up and offline is the one the room is stuck behind,
-      // so that reads as the problem rather than as two neutral facts.
-      tag: player.id === active
-        ? (player.connected ? 'Pinning now' : 'Up · offline')
-        : pinned.has(player.id) ? 'Pinned'
-          : !player.connected ? 'Away'
-            : waiting.has(player.id) ? 'Up next' : 'Skipped',
-    }));
-  }
-
   // -------------------------------------------------------------------------
   // Panels
   // -------------------------------------------------------------------------
@@ -452,8 +403,6 @@
       el('mineChip').style.setProperty('--tone', cell.hex);
       el('mineCoord').textContent = `${mine.row}${mine.col} · ${cell.name}`;
     }
-
-    roster(el('waitRoster'), state.clueGiverId ? guessRows() : []);
   }
 
   function renderLobby() {
@@ -461,13 +410,13 @@
     show('lobbyView');
     el('playerCount').textContent = state.players.length + ' / ' + state.maxPlayers;
 
-    roster(el('lobbyRoster'), state.players.map((player) => ({
+    const isHost = priv?.isHost;
+    const seats = state.players.filter(player => isHost || player.id === priv?.playerId);
+    roster(el('lobbyRoster'), seats.map((player) => ({
       player,
-      done: false,
       tag: player.id === state.hostId ? 'Host' : player.colour.name,
     })));
 
-    const isHost = priv?.isHost;
     el('hostSetup').hidden = !isHost;
     el('goalValue').textContent = state.config.targetScore;
     el('startBtn').disabled = state.players.filter((p) => p.connected).length < state.minPlayers;
@@ -522,7 +471,6 @@
       ? 'Say a different word — same colour. Then open the board again.'
       : 'Say one word out loud. Then open the board.';
     el('openBtn').textContent = second ? 'Start guessing again' : 'Start guessing';
-    roster(el('clueRoster'), guessRows());
   }
 
   function renderGuess() {
@@ -597,9 +545,6 @@
       el('revealLead').textContent = 'No pins in from you that turn.';
     }
 
-    roster(el('revealRoster'), [...state.players]
-      .sort((a, b) => b.score - a.score)
-      .map((player) => ({ player, done: false, tag: `${player.score}` })));
   }
 
   function renderOver() {
@@ -607,9 +552,6 @@
     const winner = playerById(state.winnerId);
     el('overWinner').textContent = winner ? `${winner.name} wins` : 'Game over';
     el('overWinner').style.setProperty('--tone', winner?.colour.hex || 'var(--chalk)');
-    roster(el('overRoster'), [...state.players]
-      .sort((a, b) => b.score - a.score)
-      .map((player) => ({ player, done: false, tag: `${player.score}` })));
   }
 
   function route() {
@@ -625,6 +567,15 @@
     renderHeld();
     el('hostBar').hidden = !priv?.isHost || state.phase === 'lobby';
     el('skipBtn').disabled = state.phase === 'game_over';
+    const attention = el('hostAttention');
+    const available = priv?.isHost && ['guess', 'clue', 'pick_target'].includes(state.phase);
+    const stalled = available ? state.players.filter(removable) : [];
+    attention.hidden = !stalled.length;
+    roster(attention, stalled.map(player => ({
+      player,
+      tag: player.connected ? 'Pinning now' : 'Offline',
+      active: player.id === state.activeGuesserId,
+    })));
 
     switch (state.phase) {
       case 'lobby':
