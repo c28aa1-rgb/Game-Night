@@ -1,13 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Hitster">
-  <rect width="32" height="32" rx="7" fill="#110c0a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hitster">
+  <rect width="64" height="64" rx="14" fill="#ff603b"/>
 
-  <!-- The timeline. -->
-  <rect x="4" y="26" width="24" height="2.2" rx="1.1" fill="#ff603b"/>
+  <!-- The timeline, with a gap where the song goes. -->
+  <path d="M7 55h13M44 55h13" stroke="#110c0a" stroke-width="5" stroke-linecap="round"/>
 
-  <!-- Already placed, with the slot open between them. -->
-  <rect x="5"    y="14.5" width="6.5" height="11.5" rx="1.2" fill="#fff6e8"/>
-  <rect x="20.5" y="14.5" width="6.5" height="11.5" rx="1.2" fill="#fff6e8"/>
+  <!-- The record, dropping into the gap. -->
+  <circle cx="32" cy="28" r="22" fill="#110c0a"/>
+  <circle cx="32" cy="28" r="16.5" fill="none" stroke="#3a2a24" stroke-width="1.4"/>
+  <!-- Light catching the grooves. -->
+  <path d="M16.5 20A17.5 17.5 0 0 1 25.5 11.5" fill="none" stroke="#fff6e8" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Label and spindle hole. -->
+  <circle cx="32" cy="28" r="9" fill="#ffc143"/>
+  <circle cx="32" cy="28" r="2.6" fill="#110c0a"/>
 
-  <!-- In your hand. -->
-  <rect x="12.75" y="3" width="6.5" height="9" rx="1.2" fill="#ffc143"/>
+  <!-- Drop marker under the record. -->
+  <path d="M27 51.5l5 5 5-5" fill="none" stroke="#fff6e8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
