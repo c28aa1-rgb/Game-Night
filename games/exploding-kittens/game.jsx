@@ -5,6 +5,7 @@ import { buzz } from '../party/src/haptics';
 import { cards, decks, order, composition, flavorHelp, play } from './cards';
 import { Card, color, Crest } from './look';
 import { CardBack, DeckEffect, Flights, FlipKitten, Stamp } from './effects';
+import { Sidelines } from './sidelines';
 import { Attack, Burst, Danger, Hide, Players, Receipt, Risk, FaceDownHand } from './scenes';
 export { Victory as ExplodingKittensWin } from './scenes';
 
@@ -266,6 +267,7 @@ function Table({ s }) {
 export default function ExplodingKittens({ s, act }) {
   if (!tv) return <Phone s={s} act={act}/>;
   return <section className={'su-table ' + s.phase}>
+    <Sidelines/>
     <Players s={s}/>
     <Table s={s}/>
     <Flights key={s.event?.n} s={s}/>

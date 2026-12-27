@@ -6,8 +6,15 @@ export function CardBack() {
 }
 
 export function seatPoint(ids, id) {
-  const angle = ids.indexOf(id) / ids.length * Math.PI * 2;
-  return [50 + Math.sin(angle)*41, 50 - Math.cos(angle)*42];
+  // Clockwise across the top and back along the bottom. Eliminated seats
+  // stay put so a revival or a card flight always lands in the same spot.
+  const index = ids.indexOf(id);
+  const split = Math.ceil(ids.length / 2);
+  const top = index < split;
+  const count = top ? split : ids.length - split;
+  const column = top ? index : ids.length - 1 - index;
+  const spacing = Math.min(27, 94 / count);
+  return [50 + (column - (count - 1) / 2) * spacing, top ? 8.6 : 91.4];
 }
 
 // Keep the markers on the original cards through the crossing. The bottom

@@ -30,7 +30,7 @@ export function Players({ s }) {
     const revived = s.event?.revived === id;
     const target = s.event?.victim || s.event?.target;
     const pulse = revived || s.event?.winner === id || (target === id && s.phase !== 'react');
-    return <li key={id} className={out ? 'out' : active ? 'active' : ''} style={style} data-hit={hit}>
+    return <li key={id} className={out ? 'out' : active ? 'active' : ''} style={style} data-row={y < 50 ? 'top' : 'bottom'} data-hit={hit}>
       {pulse && <span key={s.event.n} className="ek-seat-pulse" data-good={revived || s.event.winner===id} aria-hidden="true"/>}
       <Seat index={i}/><span>{nameOf(s, id)}</span>
       <b>{out ? 'Out' : s.held[id] + (s.held[id] === 1 ? ' card' : ' cards')}</b>

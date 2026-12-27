@@ -173,8 +173,13 @@ export function Fan() {
     <div key={type} style={{'--angle': (i-2)*15+'deg'}}><Card type={type}/></div>)}</div>;
 }
 
+const seatColors = [
+  '#ffba81', '#a6dfdd', '#f4df96', '#e7b5d4', '#a6d395',
+  '#adbeff', '#ff877e', '#70dcad', '#d2a0ff', '#f6e9ce',
+];
+
 export function Seat({ index }) {
-  return <i className="ek-seat" aria-hidden="true" style={{'--seat': ['#ffba81','#a6dfdd','#f4df96','#e7b5d4','#a6d395'][index%5]}}>
+  return <i className="ek-seat" aria-hidden="true" style={{'--seat': seatColors[index % seatColors.length]}}>
     <Crest/><b>{index+1}</b>
   </i>;
 }
