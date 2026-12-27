@@ -495,7 +495,12 @@ function TicketChooser({ offer, minKeep, setup, onKeep, claims }) {
   };
   const go = (i) => {
     const el = strip.current;
-    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+    if (!el || i === at || !offer[i]) return;
+    // A quick tap on Keep must apply to the new ticket, even before the
+    // next scroll event. Swiping still follows the native snap position.
+    el.scrollTo({ left: i * el.clientWidth, behavior: 'instant' });
+    setAt(i);
+    sfx.flick();
   };
   function onStrip() {
     const el = strip.current;

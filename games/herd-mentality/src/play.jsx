@@ -153,7 +153,7 @@ function Lobby({ state, priv, act }) {
     <p>{missing ? `${missing} more ${missing === 1 ? 'player' : 'players'} needed to begin.` : `${state.hostName} can start when everyone is settled.`}</p>
     <div className="roster phone-roster">
       <AnimatePresence mode="popLayout">
-        {state.players.map((player) => <EarTag key={player.id} player={player} />)}
+        {state.players.filter((player) => priv.isHost || player.id === priv.playerId).map((player) => <EarTag key={player.id} player={player} />)}
       </AnimatePresence>
     </div>
     <div className="rulestrip">

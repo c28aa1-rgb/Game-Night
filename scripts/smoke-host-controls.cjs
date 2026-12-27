@@ -36,7 +36,7 @@ async function exercise(game, count) {
     const players = await Promise.all(Array.from({ length: count }, connect));
     const seats = [];
     for (const [i, player] of players.entries()) {
-      const args = wavelength ? { code, team: i >> 1, role: i % 2 ? 'guess' : 'clue' } : { code, name: 'Guest ' + i };
+      const args = wavelength ? { code, team: i } : { code, name: 'Guest ' + i };
       seats.push({ ...args, ...check(await emit(player, wavelength ? 'join_team' : 'join_game', args)) });
     }
     const [first, second, third] = players;
@@ -44,20 +44,44 @@ async function exercise(game, count) {
     const roster = first.roster;
     assert.equal(roster.players.length, count);
     const id = index => ({ playerId: roster.players[index].id });
-    assert.ok((await emit(third, 'kick_player', id(0))).error);
+    assert.ok((await emit(second, 'kick_player', id(0))).error);
     assert.ok((await emit(first, 'kick_player', id(0))).error);
     assert.ok((await emit(tv, 'transfer_host', id(1))).error);
     if (!wavelength) assert.ok((await emit(await connect(), 'rejoin', { code, ...id(0) })).error);
     check(await emit(first, 'transfer_host', id(1)));
     assert.equal(first.roster, null);
-    assert.ok((await emit(first, 'kick_player', id(2))).error);
+    assert.ok((await emit(first, 'kick_player', id(1))).error);
     check(await emit(second, 'start_game'));
     assert.equal(second.roster.hostId, id(1).playerId);
+    if (wavelength) {
+      // The active team passes its one phone from clue giver to guessers.
+      await until(() => players.some(p => p.private?.canShowTarget), 'private clue');
+      const active = players.find(p => p.private.canShowTarget);
+      const other = players.find(p => p !== active);
+      assert.ok(Number.isInteger(active.private.targetIndex));
+      assert.equal(other.private.targetIndex, null);
+      assert.ok((await emit(other, 'clue_given')).error);
+      check(await emit(active, 'clue_given'));
+      await until(() => active.private.canMove, 'guess controls');
+      assert.equal(active.private.targetIndex, null);
+      assert.equal(other.private.targetIndex, null);
+      check(await emit(active, 'lock_guess'));
+    }
     const kicked = once(first, 'kicked', { signal: AbortSignal.timeout(4000) });
     check(await emit(second, 'kick_player', id(0)));
     await kicked;
     assert.equal(second.roster.players.length, count - 1);
     assert.ok((await emit(first, wavelength ? 'join_team' : 'rejoin', seats[0])).error);
+    if (wavelength) {
+      check(await emit(first, 'join_team', { code, team: 0 }));
+      await until(() => second.roster?.players.length === count, 'replacement phone');
+      const replacement = second.roster.players.find(p => p.id !== id(1).playerId);
+      assert.notEqual(replacement.id, id(0).playerId);
+      check(await emit(second, 'transfer_host', { playerId: replacement.id }));
+      await until(() => first.private.canHost, 'replacement host');
+      console.log(game, count, 'passed');
+      return;
+    }
     const last = players.at(-1);
     const offline = once(second, 'host_roster', { signal: AbortSignal.timeout(4000) });
     last.disconnect();
@@ -66,7 +90,6 @@ async function exercise(game, count) {
     assert.ok((await emit(second, 'transfer_host', id(count - 1))).error);
     check(await emit(second, 'kick_player', id(count - 1)));
     check(await emit(second, 'transfer_host', id(2)));
-    if (wavelength) check(await emit(first, 'join_team', { code, team: 0, role: 'clue' }));
     await until(() => third.roster?.hostId === id(2).playerId, 'second handoff');
     const remaining = players.slice(1, -1);
     if (game === 'hitster') assert.equal(third.state.currentPlayerId, id(1).playerId);
@@ -123,7 +146,7 @@ async function exercise(game, count) {
     console.log(game, count, 'passed');
   } finally { sockets.forEach(socket => socket.disconnect()); }
 }
-Promise.all(Object.entries({ hitster: 10, mafia: 12, 'hues-cues': 10, chameleon: 12, 'herd-mentality': 12, wavelength: 4 })
+Promise.all(Object.entries({ hitster: 10, mafia: 12, 'hues-cues': 10, chameleon: 12, 'herd-mentality': 12, wavelength: 2 })
   .map(([game, count]) => exercise(game, count).catch(err => {
     console.error(game, err); process.exitCode = 1;
   })));

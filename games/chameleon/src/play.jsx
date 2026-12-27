@@ -146,7 +146,7 @@ function PhoneLobby({ state, priv, act }) {
   const update = (next) => act('set_config', next);
   return <PhaseShell phase="lobby" className="phonepanel lobbyphone">
     <div><span className="kicker">Room {state.code}</span><h1>{state.players.length < state.minPlayers ? 'Waiting for players' : 'The room is ready.'}</h1><p>{state.players.length}/{state.maxPlayers} players · {state.hostName} is host</p></div>
-    <div className="phoneroster">{state.players.map((player) => <PlayerChip key={player.id} player={player} />)}</div>
+    <div className="phoneroster">{state.players.filter((player) => priv.isHost || player.id === priv.playerId).map((player) => <PlayerChip key={player.id} player={player} />)}</div>
     {priv.isHost ? <div className="setupcard">
       <div className="setting"><div><b>First to</b><small>5–20 points</small></div><div className="stepper"><button aria-label="Lower target" onClick={() => { const value = Math.max(5, target - 1); setTarget(value); update({ targetScore: value }); }}>−</button><strong>{target}</strong><button aria-label="Raise target" onClick={() => { const value = Math.min(20, target + 1); setTarget(value); update({ targetScore: value }); }}>+</button></div></div>
       <div className="setting setting--stack"><div><b>Clue rounds</b><small>One clue each per round</small></div><div className="segments">{[1, 2, 3].map((value) => <button key={value} className={clues === value ? 'is-on' : ''} onClick={() => { setClues(value); update({ clueRounds: value }); }}>{value}</button>)}</div></div>

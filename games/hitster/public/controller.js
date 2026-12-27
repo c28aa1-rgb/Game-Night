@@ -298,6 +298,7 @@ function renderLobby() {
   const list = el('lobby-list');
   list.innerHTML = '';
   for (const p of state.players) {
+    if (!me.isHost && p.id !== me.id) continue;
     const item = document.createElement('li');
     item.className = `roster__item${p.id === me.id ? ' roster__item--you' : ''}${p.connected ? '' : ' roster__item--offline'}`;
     item.innerHTML = `<span>${escapeHtml(p.name)}</span>`;
@@ -337,16 +338,13 @@ function renderWaiting() {
   const stealerName = state.stealClaim?.playerName;
 
   if (verdict) {
-    const mine = verdict.playerName === me.name;
-    el('waiting-eyebrow').textContent = verdict.success ? 'Stolen' : 'Denied';
-    el('waiting-title').textContent = verdict.success
-      ? (mine ? 'You got it' : `${verdict.playerName} got it`)
-      : (mine ? 'Not this time' : `${verdict.playerName} missed`);
-    el('waiting-note').textContent = verdict.success
-      ? 'The card goes to them to place.'
-      : verdict.lostCard
-        ? `A wrong steal costs a card: ${verdict.lostCard.year} — ${verdict.lostCard.title} goes back in the crate.`
-        : 'The song picks up where it left off.';
+    const mine = state.stealClaim?.playerId === me.id;
+    el('waiting-eyebrow').textContent = 'Steal';
+    el('waiting-title').textContent = !mine ? 'Check the TV' : verdict.success ? 'You got it' : 'Not this time';
+    el('waiting-note').textContent = !mine ? 'The next turn will appear here.'
+      : verdict.success ? 'Get ready to place the song.'
+        : verdict.lostCard ? `You lost ${verdict.lostCard.title} (${verdict.lostCard.year}).`
+          : 'The song will resume.';
   } else {
     el('waiting-eyebrow').textContent = intro ? 'Next up' : playing ? 'Listening' : 'Hold on';
     el('waiting-title').textContent = playing || intro
@@ -713,13 +711,11 @@ function renderReveal() {
 
   const mine = reveal.placerId === me.id;
   const tone = reveal.correct ? 'good' : 'bad';
-  const headline = reveal.timedOut ? 'Time’s up' : reveal.correct
-    ? (mine ? 'You got it' : `${reveal.placerName} got it`)
-    : (mine ? 'Not quite' : `${reveal.placerName} missed`);
+  const headline = !mine ? 'Song revealed' : reveal.timedOut ? 'Time’s up' : reveal.correct ? 'You got it' : 'Not quite';
 
-  el('reveal-body').className = `reveal reveal--${tone}`;
+  el('reveal-body').className = mine ? `reveal reveal--${tone}` : 'reveal';
   el('reveal-body').innerHTML = `
-    <p class="reveal__headline reveal__headline--${tone}">${escapeHtml(mine ? headline : 'Song revealed')}</p>
+    <p class="reveal__headline${mine ? ' reveal__headline--' + tone : ''}">${headline}</p>
     <p class="note">${mine && reveal.correct ? '+1 card · ' : ''}See the song and year on TV.</p>`;
 
   // The game advances itself; this button only cuts the wait short.

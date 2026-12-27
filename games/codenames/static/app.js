@@ -173,13 +173,10 @@ const el = {
   startGameButton: $("startGameButton"),
   leaveTeamButton: $("leaveTeamButton"),
   keyTabButton: $("keyTabButton"),
-  boardTabButton: $("boardTabButton"),
   listTabButton: $("listTabButton"),
   keyTabPanel: $("keyTabPanel"),
-  boardTabPanel: $("boardTabPanel"),
   listTabPanel: $("listTabPanel"),
   spymasterBoard: $("spymasterBoard"),
-  spymasterPublicBoard: $("spymasterPublicBoard"),
   spymasterListView: $("spymasterListView"),
 
   cardActionMenu: $("cardActionMenu"),
@@ -477,7 +474,6 @@ function bindEvents() {
   el.startGameButton.addEventListener("click", primaryGameAction);
   el.leaveTeamButton.addEventListener("click", leaveTeam);
   el.keyTabButton.addEventListener("click", () => setTab("key"));
-  el.boardTabButton.addEventListener("click", () => setTab("board"));
   el.listTabButton.addEventListener("click", () => setTab("list"));
 
   el.revealCardButton.addEventListener("click", () => revealCard(view.menuIndex));
@@ -1404,11 +1400,9 @@ function renderSpymasterScreen() {
 
   if (started) {
     paintBoard(el.spymasterBoard, room, { showKey: true, interactive: true });
-    paintBoard(el.spymasterPublicBoard, room, { showKey: false, interactive: false });
     renderList(room);
   } else {
     clearBoard(el.spymasterBoard);
-    clearBoard(el.spymasterPublicBoard);
     el.spymasterListView.innerHTML = "";
     closeCardMenu();
   }
@@ -1634,7 +1628,7 @@ function resetAnim(boardVersion, room = null) {
   boardViews.forEach((entry) => {
     entry.dealt = false;
   });
-  [el.board, el.spymasterBoard, el.spymasterPublicBoard].forEach((b) => b.classList.remove("board-exposed"));
+  [el.board, el.spymasterBoard].forEach((b) => b.classList.remove("board-exposed"));
 }
 
 /**
@@ -1696,9 +1690,8 @@ function exposeBoard(room, withSound) {
   }
   // Not the spymaster's key board — it already shows every identity, so there
   // is nothing to expose there, and flipping it only risked mirrored text.
-  const boards = [el.board, el.spymasterPublicBoard];
   const turnOver = () => {
-    boards.forEach((b) => b.classList.add("board-exposed"));
+    el.board.classList.add("board-exposed");
 
     if (withSound) {
       const hidden = room.cards.filter((_, i) => !isRevealed(room, i)).length;
@@ -1771,7 +1764,7 @@ function spawnConfetti(team) {
 
 /** Every painted copy of one card — the board, and both spymaster views. */
 function cardNodes(index) {
-  return [el.board, el.spymasterPublicBoard, el.spymasterBoard]
+  return [el.board, el.spymasterBoard]
     .map((mount) => mount?.querySelector(`.card[data-index="${index}"]`))
     .filter(Boolean);
 }
@@ -2028,7 +2021,6 @@ function setTab(tab) {
 function syncTabs() {
   [
     ["key", el.keyTabButton, el.keyTabPanel],
-    ["board", el.boardTabButton, el.boardTabPanel],
     ["list", el.listTabButton, el.listTabPanel]
   ].forEach(([name, button, panel]) => {
     const active = view.tab === name;

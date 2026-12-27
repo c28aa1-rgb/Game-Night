@@ -66,6 +66,10 @@ function Lobby({ s, send }) {
   const need = left > 0 ? 'Waiting for ' + left + ' more' : offline ? 'Waiting for offline players' : '';
   if (game === 'exploding-kittens') return <KittenLobby s={s} send={send} need={need} host={host} tv={tv}
     qr={[api, game, 'api', 'qr', s.code].join('/')} />;
+  if (!tv && !own(s)) return <PhoneStatus
+    title={s.watching ? 'You’re in the audience' : nameOf(s, s.me) + ', you’re in!'}
+    note={s.watching ? 'You’ll vote on every face-off. Watch the TV for the first prompt.'
+      : need || (host ? host + ' starts the game.' : 'Waiting for a host.')} />;
   return <div className="lobby">
     {tv && <section>
       <Poster />
@@ -76,8 +80,8 @@ function Lobby({ s, send }) {
     </section>}
     <section className="roll">
       <div className="eyebrow">{info.range} · {info.length}</div>
-      <h1>{tv ? theme.room : s.watching ? 'You’re in the audience' : theme.seat}</h1>
-      {!tv && <p>{s.watching ? 'You’ll vote on every face-off. Sit back until the show starts.' : info.tagline}</p>}
+      <h1>{tv ? theme.room : theme.seat}</h1>
+      {!tv && <p>{info.tagline}</p>}
       <div className="roster">
         {s.players.map((p, i) => <Entrance type="pop" key={p.id}>
           <small>{String(i + 1).padStart(2,'0')}</small>
