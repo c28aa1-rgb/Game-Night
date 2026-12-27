@@ -1,12 +1,14 @@
 (() => {
   const roomServer = document.documentElement.dataset.backend || '';
 
-  async function readRevision(url, timeout) {
+  async function readOnce(url, timeout) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
+      // No keepalive: some browsers (Safari in particular) fail keepalive
+      // requests to another site, which left the server version "Unknown".
       const response = await fetch(url, {
-        cache: 'no-store', credentials: 'omit', keepalive: true, signal: controller.signal,
+        cache: 'no-store', credentials: 'omit', signal: controller.signal,
       });
       if (!response.ok) return null;
       const { revision } = await response.json();
@@ -16,6 +18,13 @@
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  // One retry covers a request lost while the server wakes up or the
+  // network changes.
+  async function readRevision(url, timeout) {
+    return await readOnce(url, timeout) ||
+      new Promise(resolve => setTimeout(resolve, 1500)).then(() => readOnce(url, timeout));
   }
 
   // Reuse the early health check that wakes Render while the library loads.
