@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The alarm glyph, which is the only thing this ship has left to say. -->
-  <rect width="32" height="32" rx="7" fill="#0A0D0F"/>
-  <path d="M16 5.5 L29 27 H3 Z" fill="none" stroke="#FF3B1F" stroke-width="2.6" stroke-linejoin="round"/>
-  <path d="M16 13 V19.5" stroke="#FF3B1F" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="16" cy="23.2" r="1.7" fill="#FF3B1F"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="13" fill="#180f15"/>
+  <g transform="rotate(-10 32 32)">
+    <path fill="#ffe3a6" d="M13 31 19 9Q21 5 27 8L33 11 42 8Q46 7 47 12L51 31Z"/>
+    <path fill="#de362a" d="M15 22Q32 26 49 22L51 31H13Z"/>
+    <path fill="#ffe3a6" d="M4 30Q32 27 60 30V35Q32 41 4 35Z"/>
+  </g>
+  <path fill="#fff3cc" d="m16 43 13 3Q22 56 16 43m32-4-13 6q10 8 13-6"/>
+  <path fill="#de362a" d="M6 59 12 48 26 59Zm52 0-6-14-14 14Z"/>
 </svg>

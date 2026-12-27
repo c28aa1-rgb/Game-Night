@@ -21,7 +21,7 @@ for (const id of ['quiplash', 'secret-hitler', 'dixit', 'liars-dice', 'farkle', 
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#100f19">
   <title>${title}</title>
-  <link rel="icon" href="/hub/favicon.svg">
+  <link rel="icon" href="/${id}/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/hub/party/game.css">
   ${page === 'start' ? '<script defer src="/hub/tv-guide/launcher.js"></script>' : `<script src="/socket.io/socket.io.js"></script>
   <script src="/hub/${page === 'tv' ? 'game-menu' : 'room-controls'}.js"></script>`}

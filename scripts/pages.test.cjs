@@ -52,13 +52,30 @@ test('all game routes, metadata and local assets are present under the Pages pre
   assert.ok(hub.includes('pattern="[A-Za-z0-9]{2,8}"'));
   assert.ok(!read('callback/index.html').includes(notice));
   assert.ok(hub.includes('href="' + site.href + '"'));
+  // Resolve relative icons on static pages as well as site-prefixed game icons.
+  function favicon(file) {
+    const href = read(file).match(/<link rel="icon"[^>]*href="([^"]+)"/)?.[1];
+    assert.ok(href, 'Missing favicon link in ' + file);
+    const url = new URL(href, new URL(file, site));
+    assert.ok(url.href.startsWith(site.href), 'Invalid favicon path in ' + file);
+    return read(url.pathname.slice(site.pathname.length));
+  }
+  const icons = new Set([favicon('index.html')]);
   for (const game of games) {
+    const icon = favicon(game.id + '/index.html');
+    assert.match(icon, /<svg\b/, game.id);
+    assert.ok(!icons.has(icon), 'Duplicate favicon for ' + game.id);
+    icons.add(icon);
+    const tv = game.id + (game.type === 'node' ? '/tv/index.html' : '/index.html');
+    assert.equal(favicon('samsung/' + tv), icon, tv);
+    if (game.id === 'draft') assert.equal(favicon('draft/phone.html'), icon);
     if (!game.tool) assert.ok(hub.includes('href="/Game-Night/' + game.id + '/"'));
     assert.ok(files.includes(game.id + '/index.html'));
     assert.ok(read(game.id + '/index.html').includes(notice));
     if (game.type === 'node') {
       for (const page of ['play', 'tv']) {
         const pageFile = game.id + '/' + page + '/index.html';
+        assert.equal(favicon(pageFile), icon, pageFile);
         assert.ok(!read(pageFile).includes(notice));
         assert.ok(read(pageFile).includes('/Game-Night/socket.io/socket.io.js'), pageFile);
       }
